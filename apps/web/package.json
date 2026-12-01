@@ -1,0 +1,47 @@
+{
+  "name": "web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "eslint .",
+    "i18n:check": "node scripts/audit-translations.cjs --broad --check",
+    "i18n:dashboard-check": "node scripts/audit-translations.cjs --workspace --broad --check",
+    "typecheck": "tsc --noEmit",
+    "start": "next start",
+    "test:responsive": "bun test tests/responsive"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@traos/shared": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "country-state-city": "^3.2.1",
+    "driver.js": "^1.10.2",
+    "exceljs": "^4.4.0",
+    "gsap": "^3.15.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.47.0",
+    "next": "16.4.6",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "three": "^0.186.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.3.6",
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@types/three": "^0.186.0",
+    "eslint": "^10.10.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.12.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.69.0"
+  }
+}

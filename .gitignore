@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.vscode/
+.agents
+.claude
+.windsurf
+.next-*/
+*.log
+.playwright-cli/
+dogfood-output/

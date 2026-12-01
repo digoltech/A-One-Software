@@ -1,0 +1,11 @@
+{
+  "name": "@traos/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ticket": "./src/ticket.ts",
+    "./team-access": "./src/team-access.ts"
+  }
+}

@@ -1,0 +1,1109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PrivacyRequestType {
+  ACCESS
+  ERASURE
+}
+
+enum PrivacyRequestStatus {
+  PENDING
+  VERIFIED
+  COMPLETED
+  RETAINED
+  REJECTED
+}
+
+enum RoleScope {
+  GLOBAL
+  BRANCH
+}
+
+enum BusType {
+  SEATER
+  SLEEPER
+  SEATER_SLEEPER
+}
+
+enum BusClimate {
+  AC
+  NON_AC
+}
+
+enum TripStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TripType {
+  TRANSPORT
+  TOUR
+}
+
+enum PointType {
+  BOARDING
+  DROP_OFF
+  BOTH
+}
+
+enum DiscountType {
+  FIXED
+  PERCENTAGE
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+enum TripSeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+}
+
+enum FinanceMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  UPI
+  OTHER
+}
+
+enum SettlementParty {
+  AGENT
+  OPERATOR
+}
+
+enum LedgerType {
+  PAYMENT
+  REFUND
+  COMMISSION
+  COMMISSION_REVERSAL
+  COMMISSION_ADJUSTMENT
+  SETTLEMENT
+  OPERATOR_PAYABLE
+}
+
+model User {
+  deletedAt                DateTime?
+  purgeAt                  DateTime?
+  deletionGroupId          String?
+  purgedAt                 DateTime?
+  id                       String                     @id @default(cuid())
+  email                    String                     @unique
+  passwordHash             String
+  firstName                String
+  lastName                 String
+  phone                    String?
+  roleId                   String
+  branchId                 String?
+  branchIds                String[]                   @default([])
+  status                   RecordStatus               @default(ACTIVE)
+  onboardingCompleted      Boolean                    @default(false)
+  walkthroughVersion       Int                        @default(0)
+  walkthroughOutcome       String?
+  emailVerifiedAt          DateTime?
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  role                     Role                       @relation(fields: [roleId], references: [id])
+  branch                   Branch?                    @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  passwordResetOtps        PasswordResetOtp[]
+  emailVerificationTokens  EmailVerificationToken[]
+  sentInvitations          Invitation[]               @relation("SentInvitations")
+  receivedInvitation       Invitation?                @relation("InvitedUser")
+  agentCommissions         AgentCommission[]
+  notifications            Notification[]
+  notificationPreference   NotificationPreference?
+  notificationTestCooldown NotificationTestCooldown?
+  browserPushSubscriptions BrowserPushSubscription[]
+  auditLogs                AuditLog[]
+  sessions                 Session[]
+  privacyRequests          PrivacyRequest[]           @relation("PrivacyRequester")
+  reviewedPrivacyRequests  PrivacyRequest[]           @relation("PrivacyReviewer")
+  securityEvents           SecurityEvent[]
+  accountMfa               AccountMfa?
+  securityChallenges       AccountSecurityChallenge[]
+
+  personalDetails UserPersonalDetails?
+  documents       UserDocument[]
+
+  @@index([branchId])
+  @@index([branchIds], type: Gin)
+  @@index([roleId])
+  @@index([branchId, status])
+  @@index([purgeAt])
+}
+
+model UserPersonalDetails {
+  userId                String    @id
+  dateOfBirth           DateTime? @db.Date
+  gender                String?
+  jobTitle              String?
+  address               String?
+  city                  String?
+  state                 String?
+  country               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model NotificationTestCooldown {
+  userId String   @id
+  sentAt DateTime
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserDocument {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String    @id @default(cuid())
+  userId          String
+  label           String
+  documentType    String
+  fileName        String
+  mimeType        String
+  size            Int
+  content         Bytes
+  uploadedById    String
+  createdAt       DateTime  @default(now())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([purgeAt])
+}
+
+model ContactInquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phoneNumber String?
+  subject     String
+  message     String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model CompanyProfile {
+  id               String       @id @default("default")
+  isInitialized    Boolean      @default(false)
+  legalName        String?
+  tradeName        String?
+  name             String       @default("A-One")
+  email            String?
+  phone            String?
+  address          String?
+  city             String?
+  state            String?
+  country          String?
+  brandColor       String       @default("#D32F2F")
+  logoUrl          String?
+  signatureUrl     String?
+  gstNumber        String?
+  websiteUrl       String?
+  facebookUrl      String?
+  instagramUrl     String?
+  xUrl             String?
+  linkedinUrl      String?
+  currency         String       @default("INR")
+  defaultFare      Decimal      @default(0) @db.Decimal(10, 2)
+  maxDiscountType  DiscountType @default(PERCENTAGE)
+  maxDiscountValue Decimal      @default(0) @db.Decimal(10, 2)
+  discountEnabled  Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Session {
+  realm                    String                    @default("CUSTOMER")
+  lastSeenAt               DateTime                  @default(now())
+  mfaVerifiedAt            DateTime?
+  reauthenticatedAt        DateTime?
+  id                       String                    @id @default(cuid())
+  userId                   String
+  tokenHash                String                    @unique
+  expiresAt                DateTime
+  revokedAt                DateTime?
+  createdAt                DateTime                  @default(now())
+  user                     User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  browserPushSubscriptions BrowserPushSubscription[]
+
+  @@index([userId, expiresAt])
+}
+
+model AccountMfa {
+  userId          String   @id
+  method          String
+  encryptedSecret String?
+  lastUsedStep    BigInt?
+  recoveryHashes  String[] @default([])
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AccountSecurityChallenge {
+  id              String    @id @default(cuid())
+  userId          String
+  purpose         String
+  tokenHash       String    @unique
+  codeHash        String?
+  encryptedSecret String?
+  pendingEmail    String?
+  passwordVersion String
+  attempts        Int       @default(0)
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model PrivacyRequest {
+  id           String               @id @default(cuid())
+  type         PrivacyRequestType
+  status       PrivacyRequestStatus @default(PENDING)
+  userId       String?
+  bookingPnr   String?
+  contactEmail String?
+  contactPhone String?
+  subjectName  String
+  reason       String?
+  reviewNote   String?
+  verifiedAt   DateTime?
+  completedAt  DateTime?
+  reviewedById String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  user         User?                @relation("PrivacyRequester", fields: [userId], references: [id], onDelete: SetNull)
+  reviewedBy   User?                @relation("PrivacyReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([reviewedById])
+}
+
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  route     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+}
+
+model Branch {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  customers       Customer[]
+  id              String          @id @default(cuid())
+  name            String
+  code            String          @unique
+  email           String?
+  phone           String?
+  address         String?
+  city            String?
+  state           String?
+  country         String?
+  status          RecordStatus    @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  users           User[]
+  invitations     Invitation[]
+  buses           Bus[]
+  drivers         Driver[]
+  trips           Trip[]
+  bookings        Booking[]
+  settlements     Settlement[]
+  ledger          FinanceLedger[]
+
+  @@index([purgeAt])
+}
+
+model Role {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String           @id @default(cuid())
+  code            String           @unique
+  name            String
+  scope           RoleScope        @default(BRANCH)
+  isSystem        Boolean          @default(true)
+  users           User[]
+  permissions     RolePermission[]
+  invitations     Invitation[]
+
+  @@index([isSystem])
+  @@index([purgeAt])
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Bus {
+  deletedAt          DateTime?
+  purgeAt            DateTime?
+  deletionGroupId    String?
+  purgedAt           DateTime?
+  id                 String         @id @default(cuid())
+  branchId           String
+  branchIds          String[]       @default([])
+  registrationNumber String?        @unique
+  busNumber          String         @unique
+  operatorName       String?
+  operatorId         String?
+  busType            BusType
+  climate            BusClimate     @default(AC)
+  totalSeats         Int
+  make               String?
+  model              String?
+  year               Int?
+  color              String?
+  description        String?
+  amenities          String[]       @default([])
+  photos             String[]       @default([])
+  status             RecordStatus   @default(ACTIVE)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  operator           Operator?      @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  branch             Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  trips              Trip[]
+  seatLayout         BusSeatLayout?
+
+  @@index([branchId])
+  @@index([operatorId])
+  @@index([branchIds], type: Gin)
+  @@index([status])
+  @@index([purgeAt])
+}
+
+model Operator {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String    @id @default(cuid())
+  name            String    @unique
+  contactPhone    String?
+  contactPerson   String?
+  alternatePhone  String?
+  email           String?
+  address         String?
+  gstin           String?
+  pan             String?
+  website         String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  buses           Bus[]
+  drivers         Driver[]
+
+  @@index([createdAt])
+  @@index([purgeAt])
+}
+
+model Driver {
+  deletedAt         DateTime?
+  purgeAt           DateTime?
+  deletionGroupId   String?
+  purgedAt          DateTime?
+  id                String       @id @default(cuid())
+  operatorId        String?
+  branchId          String
+  branchIds         String[]     @default([])
+  firstName         String
+  lastName          String
+  phone             String
+  email             String?
+  licenseNumber     String       @unique
+  licenseExpiryDate DateTime?
+  status            RecordStatus @default(ACTIVE)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  operator          Operator?    @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  branch            Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  trips             Trip[]
+
+  @@index([branchId])
+  @@index([operatorId])
+  @@index([branchIds], type: Gin)
+  @@index([status])
+  @@index([purgeAt])
+}
+
+model Route {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String       @id @default(cuid())
+  name            String
+  code            String       @unique
+  source          String
+  destination     String
+  description     String?
+  type            TripType     @default(TRANSPORT)
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  stops           Stop[]
+  trips           Trip[]
+
+  @@index([status])
+  @@index([type, status])
+  @@index([purgeAt])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Route_name_trgm_idx")
+}
+
+model Stop {
+  deletedAt                     DateTime?
+  purgeAt                       DateTime?
+  deletionGroupId               String?
+  purgedAt                      DateTime?
+  id                            String          @id @default(cuid())
+  routeId                       String
+  name                          String
+  category                      String          @default("STOP")
+  address                       String?
+  city                          String?
+  latitude                      Decimal?        @db.Decimal(10, 7)
+  longitude                     Decimal?        @db.Decimal(10, 7)
+  sequence                      Int
+  estimatedMinutesFromOrigin    Int?
+  estimatedMinutesToDestination Int?
+  status                        RecordStatus    @default(ACTIVE)
+  createdAt                     DateTime        @default(now())
+  updatedAt                     DateTime        @updatedAt
+  route                         Route           @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  points                        BoardingPoint[]
+  boardingBookings              Booking[]       @relation("BookingBoardingStop")
+  dropOffBookings               Booking[]       @relation("BookingDropOffStop")
+
+  @@unique([routeId, sequence])
+  @@index([routeId, status])
+  @@index([purgeAt])
+}
+
+model BoardingPoint {
+  id         String       @id @default(cuid())
+  stopId     String
+  pointType  PointType
+  timeOffset Int?
+  status     RecordStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  stop       Stop         @relation(fields: [stopId], references: [id], onDelete: Cascade)
+
+  @@unique([stopId, pointType])
+  @@index([stopId, status])
+}
+
+model Trip {
+  deletedAt           DateTime?
+  purgeAt             DateTime?
+  deletionGroupId     String?
+  purgedAt            DateTime?
+  interestedCustomers Customer[]
+  id                  String              @id @default(cuid())
+  branchId            String
+  branchIds           String[]            @default([])
+  routeId             String
+  busId               String?
+  driverId            String?
+  type                TripType            @default(TRANSPORT)
+  capacity            Int?
+  tripCode            String              @unique
+  seriesId            String?
+  travelDate          DateTime            @db.Date
+  returnDate          DateTime?           @db.Date
+  durationDays        Int?
+  departureTime       DateTime?
+  arrivalTime         DateTime?
+  status              TripStatus          @default(SCHEDULED)
+  fare                Decimal             @default(0) @db.Decimal(10, 2)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  branch              Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  route               Route               @relation(fields: [routeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bus                 Bus?                @relation(fields: [busId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  driver              Driver?             @relation(fields: [driverId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  itinerary           TripItineraryStop[]
+  prices              TripPrice[]
+  tourHolds           TourHold[]
+  seats               TripSeat[]
+  bookings            Booking[]
+
+  @@index([travelDate])
+  @@index([deletedAt, travelDate])
+  @@index([deletedAt, status, departureTime])
+  @@index([seriesId, travelDate])
+  @@index([busId, departureTime, arrivalTime])
+  @@index([driverId, departureTime, arrivalTime])
+  @@index([branchId, status])
+  @@index([branchIds], type: Gin)
+  @@index([status, departureTime])
+  @@index([branchId, status, departureTime])
+  @@index([routeId])
+  @@index([purgeAt])
+  @@index([tripCode(ops: raw("gin_trgm_ops"))], type: Gin, map: "Trip_tripCode_trgm_idx")
+}
+
+model TripItineraryStop {
+  id            String    @id @default(cuid())
+  tripId        String
+  sequence      Int
+  kind          String    @default("STOP")
+  city          String?
+  place         String?
+  title         String?
+  dayNumber     Int?
+  visitDate     DateTime? @db.Date
+  arrivalTime   DateTime?
+  departureTime DateTime?
+  overnight     String?
+  notes         String?
+  trip          Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, sequence])
+}
+
+model TripPrice {
+  id         String  @id @default(cuid())
+  tripId     String
+  sequence   Int
+  kind       String  @default("PRICE")
+  label      String
+  amount     Decimal @db.Decimal(10, 2)
+  amountType String  @default("FIXED")
+  basis      String  @default("PERSON")
+  audience   String?
+  details    String?
+  busType    String?
+  seatType   String?
+  berthType  String?
+  isDefault  Boolean @default(false)
+  trip       Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, sequence])
+}
+
+model TripDraft {
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String    @id @default(cuid())
+  createdById     String
+  tripCode        String
+  data            Json
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([updatedAt])
+  @@index([purgeAt])
+}
+
+model TourHold {
+  id        String   @id @default(cuid())
+  tripId    String
+  token     String   @unique
+  heldById  String
+  quantity  Int
+  expiresAt DateTime
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, expiresAt])
+}
+
+model PasswordResetOtp {
+  purpose    String    @default("CUSTOMER")
+  id         String    @id @default(cuid())
+  userId     String
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  verifiedAt DateTime?
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, createdAt])
+  @@index([userId, expiresAt])
+}
+
+model BusSeatLayout {
+  id            String   @id @default(cuid())
+  busId         String   @unique
+  rows          Int
+  columns       Int
+  disabledSeats String[] @default([])
+  seatDetails   Json     @default("{}")
+  mapData       Json     @default("{}")
+  updatedAt     DateTime @updatedAt
+  bus           Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
+}
+
+model TripSeat {
+  id            String         @id @default(cuid())
+  tripId        String
+  seatName      String
+  status        TripSeatStatus @default(AVAILABLE)
+  holdToken     String?
+  heldById      String?
+  holdExpiresAt DateTime?
+  bookingId     String?
+  trip          Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  booking       Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@unique([tripId, seatName])
+  @@index([tripId, status, holdExpiresAt])
+  @@index([holdToken])
+  @@index([bookingId])
+}
+
+model Booking {
+  id                    String                        @id @default(cuid())
+  pnr                   String                        @unique
+  idempotencyKey        String                        @unique
+  holdToken             String                        @unique
+  branchId              String
+  tripId                String
+  bookedById            String
+  boardingStopId        String?
+  dropOffStopId         String?
+  status                BookingStatus                 @default(CONFIRMED)
+  currency              String                        @default("INR")
+  baseFare              Decimal                       @db.Decimal(10, 2)
+  tourCategoryLabel     String?
+  tourCategoryFare      Decimal?                      @db.Decimal(10, 2)
+  tourDiscountAmount    Decimal                       @default(0) @db.Decimal(10, 2)
+  discountType          DiscountType?
+  discountValue         Decimal                       @default(0) @db.Decimal(10, 2)
+  discountAmount        Decimal                       @default(0) @db.Decimal(10, 2)
+  totalAmount           Decimal                       @db.Decimal(10, 2)
+  taxRate               Decimal                       @default(0) @db.Decimal(7, 4)
+  taxAmount             Decimal                       @default(0) @db.Decimal(10, 2)
+  commissionType        DiscountType?
+  commissionRate        Decimal                       @default(0) @db.Decimal(10, 2)
+  commissionAmount      Decimal                       @default(0) @db.Decimal(10, 2)
+  cancellationFee       Decimal                       @default(0) @db.Decimal(10, 2)
+  createdAt             DateTime                      @default(now())
+  branch                Branch                        @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  trip                  Trip                          @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  boardingStop          Stop?                         @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
+  dropOffStop           Stop?                         @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
+  passengers            BookingPassenger[]
+  seats                 TripSeat[]
+  payments              PaymentRecord[]
+  refunds               RefundRecord[]
+  commission            AgentCommission?
+  commissionSettlements CommissionSettlementBooking[]
+  ledgerEntries         FinanceLedger[]
+  cancellation          BookingCancellation?
+  cancellationRequest   CancellationRequest?
+  notifications         Notification[]
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([branchId, createdAt])
+  @@index([tripId, status])
+  @@index([tripId, createdAt])
+  @@index([bookedById, createdAt])
+  @@index([bookedById])
+  @@index([boardingStopId])
+  @@index([dropOffStopId])
+  @@index([pnr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Booking_pnr_trgm_idx")
+}
+
+model Customer {
+  id          String    @id @default(cuid())
+  branchId    String?
+  firstName   String
+  lastName    String    @default("")
+  phone       String
+  email       String?
+  leadSource  String
+  leadDetails String?
+  address     String?
+  notes       String?
+  tripId      String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  branch      Branch?   @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  trip        Trip?     @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([firstName, lastName, phone])
+  @@index([branchId, createdAt])
+  @@index([tripId, branchId])
+  @@index([deletedAt])
+  @@index([deletedAt, createdAt])
+}
+
+model BookingPassenger {
+  id                String   @id @default(cuid())
+  bookingId         String
+  seatName          String?
+  firstName         String
+  lastName          String
+  age               Int
+  gender            String
+  phone             String
+  email             String?
+  documentType      String?
+  documentReference String?
+  tourCategoryLabel String?
+  tourCategoryFare  Decimal? @db.Decimal(10, 2)
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, seatName])
+  @@index([phone])
+  @@index([phone, firstName, lastName, bookingId])
+  @@index([firstName(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookingPassenger_firstName_trgm_idx")
+  @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookingPassenger_lastName_trgm_idx")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookingPassenger_phone_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookingPassenger_email_trgm_idx")
+}
+
+model EmailVerificationToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tokenHash    String    @unique
+  pendingEmail String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  branchId    String?
+  roleId      String
+  invitedById String
+  email       String
+  firstName   String
+  lastName    String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation("InvitedUser", fields: [userId], references: [id], onDelete: Cascade)
+  branch      Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  role        Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy   User      @relation("SentInvitations", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([email, createdAt])
+  @@index([branchId])
+  @@index([roleId])
+  @@index([invitedById])
+}
+
+model FinanceSettings {
+  id               String       @id @default("default")
+  gstRate          Decimal      @default(0) @db.Decimal(7, 4)
+  gstAfterDiscount Boolean      @default(true)
+  commissionType   DiscountType @default(PERCENTAGE)
+  commissionValue  Decimal      @default(0) @db.Decimal(10, 2)
+  updatedAt        DateTime     @updatedAt
+}
+
+model CancellationTier {
+  id                   String  @id @default(cuid())
+  hoursBeforeDeparture Decimal @unique @db.Decimal(8, 2)
+  feePercent           Decimal @db.Decimal(7, 4)
+}
+
+model PaymentRecord {
+  id           String        @id @default(cuid())
+  bookingId    String
+  amount       Decimal       @db.Decimal(10, 2)
+  method       FinanceMethod
+  reference    String?
+  receivedAt   DateTime      @default(now())
+  recordedById String
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([receivedAt])
+  @@index([bookingId, receivedAt])
+}
+
+model RefundRecord {
+  id           String        @id @default(cuid())
+  bookingId    String
+  amount       Decimal       @db.Decimal(10, 2)
+  method       FinanceMethod
+  reference    String?
+  refundedAt   DateTime      @default(now())
+  recordedById String
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([refundedAt])
+  @@index([bookingId, refundedAt])
+}
+
+model BookingCancellation {
+  bookingId      String   @id
+  eligibleRefund Decimal  @db.Decimal(10, 2)
+  feeAmount      Decimal  @db.Decimal(10, 2)
+  cancelledById  String
+  cancelledAt    DateTime @default(now())
+  reason         String?
+  booking        Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model AgentCommission {
+  bookingId      String  @id
+  agentId        String
+  amount         Decimal @db.Decimal(10, 2)
+  reversedAmount Decimal @default(0) @db.Decimal(10, 2)
+  booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  agent          User    @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@index([agentId])
+}
+
+model Settlement {
+  id                 String                        @id @default(cuid())
+  branchId           String?
+  party              SettlementParty
+  partyId            String
+  amount             Decimal                       @db.Decimal(10, 2)
+  method             FinanceMethod
+  reference          String?
+  settledAt          DateTime                      @default(now())
+  recordedById       String
+  periodFrom         DateTime?
+  periodTo           DateTime?
+  periodTimezone     String?
+  commissionMode     String?
+  commissionValue    Decimal?                      @db.Decimal(12, 2)
+  eligibleBase       Decimal?                      @db.Decimal(12, 2)
+  targetCommission   Decimal?                      @db.Decimal(12, 2)
+  idempotencyKey     String?                       @unique
+  commissionBookings CommissionSettlementBooking[]
+  ledgerEntries      FinanceLedger[]
+  branch             Branch?                       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([party, partyId, settledAt])
+  @@index([branchId, settledAt])
+}
+
+model CommissionSettlementBooking {
+  settlementId      String
+  bookingId         String
+  entitlementBefore Decimal    @db.Decimal(12, 2)
+  entitlementAfter  Decimal    @db.Decimal(12, 2)
+  paidAmount        Decimal    @db.Decimal(12, 2)
+  settlement        Settlement @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  booking           Booking    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@id([settlementId, bookingId])
+  @@index([bookingId])
+}
+
+model FinanceLedger {
+  id           String           @id @default(cuid())
+  branchId     String?
+  bookingId    String?
+  settlementId String?
+  type         LedgerType
+  party        SettlementParty?
+  partyId      String?
+  amount       Decimal          @db.Decimal(10, 2)
+  description  String
+  createdAt    DateTime         @default(now())
+  booking      Booking?         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  settlement   Settlement?      @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  branch       Branch?          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([bookingId, createdAt])
+  @@index([settlementId])
+  @@index([branchId, createdAt])
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum CancellationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model NotificationPreference {
+  userId     String   @id
+  inApp      Boolean  @default(true)
+  email      Boolean  @default(true)
+  sms        Boolean  @default(false)
+  whatsapp   Boolean  @default(false)
+  browser    Boolean  @default(false)
+  categories Json     @default("{}")
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  purgeAt         DateTime?
+  deletionGroupId String?
+  purgedAt        DateTime?
+  id              String                 @id @default(cuid())
+  userId          String?
+  bookingId       String?
+  channel         NotificationChannel
+  status          DeliveryStatus         @default(PENDING)
+  recipient       String
+  subject         String
+  message         String
+  providerRef     String?
+  error           String?
+  createdAt       DateTime               @default(now())
+  sentAt          DateTime?
+  readAt          DateTime?
+  eventKey        String?                @unique
+  category        String?
+  branchId        String?
+  targetPath      String?
+  visibleInApp    Boolean                @default(true)
+  deletedAt       DateTime?
+  deliveries      NotificationDelivery[]
+  user            User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  booking         Booking?               @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([userId, channel, createdAt, id])
+  @@index([bookingId])
+  @@index([branchId, createdAt])
+  @@index([purgeAt])
+}
+
+model BrowserPushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sessionId])
+  @@index([sessionId])
+}
+
+model NotificationDelivery {
+  id             String        @id @default(cuid())
+  key            String        @unique
+  notificationId String?
+  userId         String?
+  branchId       String?
+  bookingId      String?
+  category       String
+  channel        String
+  essential      Boolean       @default(false)
+  recipient      String
+  subject        String
+  message        String
+  html           String?
+  targetPath     String
+  pushId         String?
+  status         String        @default("PENDING")
+  attempts       Int           @default(0)
+  lastError      String?
+  acceptedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  notification   Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([notificationId])
+  @@index([branchId, createdAt])
+}
+
+model CancellationRequest {
+  id          String                    @id @default(cuid())
+  bookingId   String                    @unique
+  requestedBy String
+  reason      String?
+  status      CancellationRequestStatus @default(PENDING)
+  reviewedBy  String?
+  reviewNote  String?
+  createdAt   DateTime                  @default(now())
+  reviewedAt  DateTime?
+  booking     Booking                   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  branchId   String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json     @default("{}")
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, action, createdAt])
+  @@index([branchId, createdAt])
+}
