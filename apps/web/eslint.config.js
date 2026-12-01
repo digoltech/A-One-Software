@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 export default defineConfig([
   globalIgnores(["dist", ".next", ".next-*/**"]),
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
@@ -16,5 +16,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+  },
+  {
+    files: ["**/*.{js,mjs,cjs}", "scripts/**/*"],
+    languageOptions: { globals: globals.node },
   },
 ]);

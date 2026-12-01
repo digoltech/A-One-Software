@@ -8,6 +8,14 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare": "node .husky/install.mjs",
+    "check:staged": "lint-staged",
+    "check:changed": "node scripts/check-files.mjs --diff",
+    "commitlint": "commitlint",
+    "lint:shared": "node apps/api/node_modules/eslint/bin/eslint.js --config eslint.config.mjs packages/shared/src",
+    "lint:tooling": "node apps/api/node_modules/eslint/bin/eslint.js --config eslint.config.mjs scripts tests/tooling *.mjs *.cjs .husky/install.mjs",
+    "check:all": "bun run lint && bun run lint:shared && bun run lint:tooling && bun run format:check && bun run typecheck && bun run test && bun run test:security-web && bun run i18n:check && bun run test:tooling",
+    "test:tooling": "node --test tests/tooling/*.test.mjs",
     "install:dependencies": "bun install",
     "dev": "concurrently \"bun run dev:web\" \"bun run dev:api\"",
     "dev:web": "bun --cwd apps/web dev",
@@ -43,8 +51,12 @@
     "perf:db": "bun scripts/perf-db-diagnostics.ts"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "concurrently": "^9.2.5",
     "dotenv": "^16.6.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
     "prettier": "^3.9.10",
     "prisma": "^7.10.1"
   },

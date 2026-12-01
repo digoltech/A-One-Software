@@ -99,6 +99,11 @@ bun run build
 
 ## Development conventions
 
+For contributor setup, PR workflow, and CI checks, read [CONTRIBUTING.md](CONTRIBUTING.md).
+The team rules are in [coding_standard.md](coding_standard.md),
+[ui_standar.md](ui_standar.md), and [pre-commit.md](pre-commit.md).
+Git hooks format and lint staged files and validate Conventional Commit messages.
+
 Keep route files thin and put business logic in services and repositories. Keep Prisma access centralized. Use strict TypeScript, shared contracts for cross-app types, environment variables for configuration, and tenant ownership fields on tenant-owned records. Finance changes belong in the finance service; posted payment, refund, and ledger history is retained as records.
 
 See [docs/phase-1-audit.md](docs/phase-1-audit.md) for checklist status and evidence.
