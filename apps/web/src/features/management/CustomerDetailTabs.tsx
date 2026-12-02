@@ -7,7 +7,6 @@ import {
   Clock,
   Users,
   ArrowRight,
-  ArrowUpRight,
   Eye,
   BarChart3,
   TrendingUp,
@@ -32,7 +31,12 @@ import "../../styles/customer-detail.css";
 export function CustomerBookingsTab({ id }: { id: string }) {
   const t = useTranslations();
   const [rows, setRows] = useState<CustomerBooking[]>([]);
-  const [meta, setMeta] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [meta, setMeta] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [type, setType] = useState("");
@@ -45,7 +49,14 @@ export function CustomerBookingsTab({ id }: { id: string }) {
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      void getCustomerBookings(id, { page, limit: 10, search, status, type, date })
+      void getCustomerBookings(id, {
+        page,
+        limit: 10,
+        search,
+        status,
+        type,
+        date,
+      })
         .then((result) => {
           if (active) {
             setRows(result.data);
@@ -54,7 +65,12 @@ export function CustomerBookingsTab({ id }: { id: string }) {
           }
         })
         .catch((cause) => {
-          if (active) setError(cause instanceof Error ? cause.message : "Unable to load bookings");
+          if (active)
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : "Unable to load bookings",
+            );
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -81,7 +97,8 @@ export function CustomerBookingsTab({ id }: { id: string }) {
         <div className="customer-bookings-header-stat">
           <Ticket size={16} className="text-red-600" />
           <span>
-            {meta.total} {meta.total === 1 ? t("total booking") : t("total bookings")}
+            {meta.total}{" "}
+            {meta.total === 1 ? t("total booking") : t("total bookings")}
           </span>
         </div>
         <div className="flex items-center gap-3 text-xs font-semibold">
@@ -203,7 +220,7 @@ export function CustomerBookingsTab({ id }: { id: string }) {
                     {new Date(row.trip.travelDate).toLocaleDateString()}
                   </span>
                   <span className="customer-trip-type-tag">
-                    {row.trip.type === "TOUR" ? t("Tour") : t("Transport")}
+                    {t("Tour package")}
                   </span>
                 </div>
               </div>
@@ -216,11 +233,18 @@ export function CustomerBookingsTab({ id }: { id: string }) {
               <div className="customer-booking-cell">
                 <span className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
                   <Users size={13} className="text-slate-400 shrink-0" />
-                  {row.passengers.length} {row.passengers.length === 1 ? t("passenger") : t("passengers")}
+                  {row.passengers.length}{" "}
+                  {row.passengers.length === 1
+                    ? t("passenger")
+                    : t("passengers")}
                 </span>
                 {row.passengers.some((p) => p.seatName) && (
                   <small className="text-slate-500">
-                    Seats: {row.passengers.map((p) => p.seatName).filter(Boolean).join(", ")}
+                    Seats:{" "}
+                    {row.passengers
+                      .map((p) => p.seatName)
+                      .filter(Boolean)
+                      .join(", ")}
                   </small>
                 )}
               </div>
@@ -232,7 +256,9 @@ export function CustomerBookingsTab({ id }: { id: string }) {
             render: (row) => (
               <div className="customer-booking-cell">
                 <strong className="customer-amount-pill">
-                  {row.currency === "INR" || !row.currency ? "₹" : `${row.currency} `}
+                  {row.currency === "INR" || !row.currency
+                    ? "₹"
+                    : `${row.currency} `}
                   {Number(row.totalAmount).toLocaleString("en-IN", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
@@ -245,7 +271,9 @@ export function CustomerBookingsTab({ id }: { id: string }) {
             id: "status",
             header: "Status",
             render: (row) => (
-              <span className={`customer-booking-status ${row.status.toLowerCase()}`}>
+              <span
+                className={`customer-booking-status ${row.status.toLowerCase()}`}
+              >
                 <span className="customer-status-dot" />
                 {row.status === "CONFIRMED" ? t("Confirmed") : t("Cancelled")}
               </span>
@@ -255,7 +283,10 @@ export function CustomerBookingsTab({ id }: { id: string }) {
             id: "ownership",
             header: "Branch · added by",
             render: (row) => (
-              <RecordOwnershipCell branchNames={[row.branchName]} addedBy={row.addedBy} />
+              <RecordOwnershipCell
+                branchNames={[row.branchName]}
+                addedBy={row.addedBy}
+              />
             ),
           },
           {
@@ -296,7 +327,11 @@ export function CustomerStatsTab({ id }: { id: string }) {
       })
       .catch((cause) => {
         if (active)
-          setError(cause instanceof Error ? cause.message : "Unable to load customer stats");
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load customer stats",
+          );
       });
     return () => {
       active = false;
@@ -328,7 +363,9 @@ export function CustomerStatsTab({ id }: { id: string }) {
 
   const totalTripTypes = stats.type.transport + stats.type.tour;
   const transportPercent =
-    totalTripTypes > 0 ? Math.round((stats.type.transport / totalTripTypes) * 100) : 0;
+    totalTripTypes > 0
+      ? Math.round((stats.type.transport / totalTripTypes) * 100)
+      : 0;
   const tourPercent = totalTripTypes > 0 ? 100 - transportPercent : 0;
 
   return (
@@ -343,7 +380,8 @@ export function CustomerStatsTab({ id }: { id: string }) {
             <span>{t("Total bookings")}</span>
             <strong>{stats.totalBookings}</strong>
             <small>
-              {stats.status.confirmed} {t("confirmed")} · {stats.status.cancelled} {t("cancelled")}
+              {stats.status.confirmed} {t("confirmed")} ·{" "}
+              {stats.status.cancelled} {t("cancelled")}
             </small>
           </div>
         </div>
@@ -355,7 +393,10 @@ export function CustomerStatsTab({ id }: { id: string }) {
           <div className="customer-stat-kpi-copy">
             <span>{t("Booking value")}</span>
             <strong>
-              ₹{stats.totalValue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              ₹
+              {stats.totalValue.toLocaleString("en-IN", {
+                maximumFractionDigits: 2,
+              })}
             </strong>
             <small>{t("Lifetime total spend")}</small>
           </div>
@@ -368,7 +409,10 @@ export function CustomerStatsTab({ id }: { id: string }) {
           <div className="customer-stat-kpi-copy">
             <span>{t("Average booking")}</span>
             <strong>
-              ₹{stats.averageValue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              ₹
+              {stats.averageValue.toLocaleString("en-IN", {
+                maximumFractionDigits: 2,
+              })}
             </strong>
             <small>{t("Average per reservation")}</small>
           </div>
@@ -410,7 +454,9 @@ export function CustomerStatsTab({ id }: { id: string }) {
             >
               {stats.monthly.map((item) => (
                 <div key={item.month} className="customer-month-bar-col">
-                  <span className="customer-bar-count-chip">{item.bookings}</span>
+                  <span className="customer-bar-count-chip">
+                    {item.bookings}
+                  </span>
                   <div className="customer-bar-track">
                     <div
                       className="customer-bar-fill"
@@ -444,11 +490,15 @@ export function CustomerStatsTab({ id }: { id: string }) {
               <div className="customer-segmented-track">
                 <div
                   className="customer-segment confirmed"
-                  style={{ width: `${(stats.status.confirmed / statusMax) * 100}%` }}
+                  style={{
+                    width: `${(stats.status.confirmed / statusMax) * 100}%`,
+                  }}
                 />
                 <div
                   className="customer-segment cancelled"
-                  style={{ width: `${(stats.status.cancelled / statusMax) * 100}%` }}
+                  style={{
+                    width: `${(stats.status.cancelled / statusMax) * 100}%`,
+                  }}
                 />
               </div>
               <div className="customer-breakdown-legend">
@@ -493,7 +543,9 @@ export function CustomerStatsTab({ id }: { id: string }) {
               <div className="customer-segmented-track">
                 <div
                   className="customer-segment transport"
-                  style={{ width: `${totalTripTypes > 0 ? transportPercent : 50}%` }}
+                  style={{
+                    width: `${totalTripTypes > 0 ? transportPercent : 50}%`,
+                  }}
                 />
                 <div
                   className="customer-segment tour"
@@ -508,7 +560,9 @@ export function CustomerStatsTab({ id }: { id: string }) {
                   </div>
                   <div className="customer-legend-right">
                     <strong>{stats.type.transport}</strong>
-                    <span className="customer-legend-percent">{transportPercent}%</span>
+                    <span className="customer-legend-percent">
+                      {transportPercent}%
+                    </span>
                   </div>
                 </div>
 
@@ -519,7 +573,9 @@ export function CustomerStatsTab({ id }: { id: string }) {
                   </div>
                   <div className="customer-legend-right">
                     <strong>{stats.type.tour}</strong>
-                    <span className="customer-legend-percent">{tourPercent}%</span>
+                    <span className="customer-legend-percent">
+                      {tourPercent}%
+                    </span>
                   </div>
                 </div>
               </div>

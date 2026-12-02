@@ -27,9 +27,8 @@ export async function loadUpcomingTrips(): Promise<{
   error?: string;
 }> {
   try {
-    const departureAfter = encodeURIComponent(new Date().toISOString());
     const result = await serverApiRequest<{ data: Trip[] }>(
-      `/api/trips?status=SCHEDULED&type=TRANSPORT&departureAfter=${departureAfter}&limit=6`,
+      `/api/trips?status=SCHEDULED&limit=6`,
     );
     return { trips: result.data.filter((trip) => isUpcomingDeparture(trip)) };
   } catch (error) {
@@ -42,7 +41,6 @@ export async function loadUpcomingTrips(): Promise<{
     };
   }
 }
-
 
 export async function loadInitialTripsPage(): Promise<{
   page: PageResult<Trip> | null;

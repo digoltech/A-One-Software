@@ -1,10 +1,7 @@
 "use client";
 import { useState } from "react";
 import { CheckCircle2, Download } from "lucide-react";
-import {
-  createTicketDocument,
-  renderTicketMarkup,
-} from "@traos/shared/ticket";
+import { createTicketDocument, renderTicketMarkup } from "@traos/shared/ticket";
 import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
@@ -27,35 +24,52 @@ export function TicketView({
     setDownloading(true);
     setDownloadError("");
     try {
-      await downloadTicketPdf(createTicketDocument(booking), "standard", locale, t);
+      await downloadTicketPdf(
+        createTicketDocument(booking),
+        "standard",
+        locale,
+        t,
+      );
     } catch (cause) {
-      setDownloadError(cause instanceof Error ? cause.message : "Unable to download ticket");
+      setDownloadError(
+        cause instanceof Error ? cause.message : "Unable to download ticket",
+      );
     } finally {
       setDownloading(false);
     }
   }
   return (
     <div className="ticket-view">
-      {confirmed && booking.status === "CONFIRMED" && booking.trip.status !== "CANCELLED" && (
-        <div className="ticket-success" role="status">
-          <CheckCircle2 size={28} />
-          <div className="ticket-success-copy">
-            <strong>{t("Booking confirmed")}</strong>
-            <p>
-              {t(
-                booking.trip.type === "TOUR"
-                  ? "Your tour places are reserved. Save or print the confirmation."
-                  : "Your seats are reserved. Save or print the ticket for boarding.",
-              )}
-            </p>
+      {confirmed &&
+        booking.status === "CONFIRMED" &&
+        booking.trip.status !== "CANCELLED" && (
+          <div className="ticket-success" role="status">
+            <CheckCircle2 size={28} />
+            <div className="ticket-success-copy">
+              <strong>{t("Booking confirmed")}</strong>
+              <p>
+                {t(
+                  "Your tour places are reserved. Save or print the confirmation.",
+                )}
+              </p>
+            </div>
+            <Button
+              className="ticket-success-download"
+              variant="secondary"
+              loading={downloading}
+              disabled={downloading}
+              onClick={() => void download()}
+            >
+              <Download size={16} aria-hidden="true" />
+              {t(downloading ? "Downloading…" : "Download ticket")}
+            </Button>
           </div>
-          <Button className="ticket-success-download" variant="secondary" loading={downloading} disabled={downloading} onClick={() => void download()}>
-            <Download size={16} aria-hidden="true" />
-            {t(downloading ? "Downloading…" : "Download ticket")}
-          </Button>
-        </div>
+        )}
+      {downloadError && (
+        <p className="state-message state-error" role="alert">
+          {t(downloadError)}
+        </p>
       )}
-      {downloadError && <p className="state-message state-error" role="alert">{t(downloadError)}</p>}
       <div
         className="ticket-document"
         dangerouslySetInnerHTML={{

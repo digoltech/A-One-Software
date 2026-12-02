@@ -66,7 +66,10 @@ const CancellationRequests = dynamic(
     ssr: false,
   },
 );
-const CommissionWorkspace = dynamic(() => import("./CommissionWorkspace").then((mod) => mod.CommissionWorkspace), { loading: () => <Skeleton className="h-64 w-full" />, ssr: false });
+const CommissionWorkspace = dynamic(
+  () => import("./CommissionWorkspace").then((mod) => mod.CommissionWorkspace),
+  { loading: () => <Skeleton className="h-64 w-full" />, ssr: false },
+);
 
 const QuickTripCreateModal = dynamic(
   () =>
@@ -100,7 +103,6 @@ type AgentOption = {
   email?: string;
 };
 type TripOption = {
-  type: "TOUR" | "TRANSPORT";
   branchId?: string;
   agencyId?: string;
   id: string;
@@ -135,7 +137,11 @@ type LedgerRecord = {
   amount?: number | string;
   description?: string | null;
   createdAt: string | Date;
-  booking?: { pnr?: string; branchId?: string | null; bookedById?: string | null } | null;
+  booking?: {
+    pnr?: string;
+    branchId?: string | null;
+    bookedById?: string | null;
+  } | null;
   branch?: { id?: string; name?: string } | null;
 };
 
@@ -249,22 +255,27 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [reportSearch, setReportSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [reportStatus, setReportStatus] = useState("");
-  const [reportSort, setReportSort] = useState<{ id: string; direction: "asc" | "desc" }>({
+  const [reportSort, setReportSort] = useState<{
+    id: string;
+    direction: "asc" | "desc";
+  }>({
     id: "",
     direction: "asc",
   });
   const [reportPosition, setReportPosition] = useState({ scope: "", page: 1 });
   const branchScoped = user?.roleScope === "BRANCH";
   const [settings, setSettings] = useState(defaultSettings);
-  const [loadedSettingsAgency, setLoadedSettingsAgency] = useState<string | null>(
-    null,
-  );
+  const [loadedSettingsAgency, setLoadedSettingsAgency] = useState<
+    string | null
+  >(null);
   const [settingsLoadError, setSettingsLoadError] = useState<{
     agencyId: string;
     message: string;
   } | null>(null);
   const [settingsRetry, setSettingsRetry] = useState(0);
-  const [discountCapType, setDiscountCapType] = useState<"FIXED" | "PERCENTAGE">("FIXED");
+  const [discountCapType, setDiscountCapType] = useState<
+    "FIXED" | "PERCENTAGE"
+  >("FIXED");
   const [discountCapValue, setDiscountCapValue] = useState("0");
   const [discountEnabled, setDiscountEnabled] = useState(false);
   const [discountCapReady, setDiscountCapReady] = useState(false);
@@ -275,8 +286,12 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const [branchId, setBranchId] = useState("");
   const [agentId, setAgentId] = useState("");
   const [tripId, setTripId] = useState("");
-  const [datePreset, setDatePreset] = useState<"all" | "7d" | "30d" | "90d" | "custom">("all");
-  const [quickTripType, setQuickTripType] = useState<"TRANSPORT" | "TOUR" | null>(null);
+  const [datePreset, setDatePreset] = useState<
+    "all" | "7d" | "30d" | "90d" | "custom"
+  >("all");
+  const [quickTripType, setQuickTripType] = useState<
+    "TRANSPORT" | "TOUR" | null
+  >(null);
   const [agencies, setAgencies] = useState<AgencyOption[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [agents, setAgents] = useState<AgentOption[]>([]);
@@ -297,8 +312,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       user?.permissions.includes("finance:settings"));
   const selectedPolicyAgencyId = user?.agencyId ?? agencyId;
   const policyReady = Boolean(
-    selectedPolicyAgencyId &&
-      loadedSettingsAgency === selectedPolicyAgencyId,
+    selectedPolicyAgencyId && loadedSettingsAgency === selectedPolicyAgencyId,
   );
   const filters = useMemo(
     () => ({
@@ -476,11 +490,15 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   useEffect(() => {
     if (tab !== "policy" || user?.role !== "AGENCY_ADMIN") return;
     let active = true;
-    setDiscountCapReady(false);
-    setDiscountCapLoadError("");
-    void getBookingDiscountCap()
-      .then((value) => {
+    Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setDiscountCapReady(false);
+        setDiscountCapLoadError("");
+        return getBookingDiscountCap();
+      })
+      .then((value) => {
+        if (!active || !value) return;
         setDiscountCapType(value.type);
         setDiscountCapValue(String(value.value));
         setDiscountEnabled(value.enabled);
@@ -489,7 +507,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       .catch((cause) => {
         if (!active) return;
         setDiscountCapLoadError(
-          cause instanceof Error ? cause.message : "Unable to load discount limit",
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load discount limit",
         );
       });
     return () => {
@@ -567,17 +587,6 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     setFrom(localDate(today));
   }
 
-  function setDateRange(days: number) {
-    if (days === 7) setDatePreset("7d");
-    else if (days === 30) setDatePreset("30d");
-    else if (days === 90) setDatePreset("90d");
-    else setDatePreset("custom");
-    const today = new Date();
-    setTo(localDate(today));
-    today.setDate(today.getDate() - days + 1);
-    setFrom(localDate(today));
-  }
-
   function clearFilters() {
     setDatePreset("all");
     setFrom("");
@@ -600,7 +609,16 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     if (reportStatus) count++;
     if (reportSort.id) count++;
     return count;
-  }, [from, to, agencyId, branchId, agentId, tripId, reportStatus, reportSort.id]);
+  }, [
+    from,
+    to,
+    agencyId,
+    branchId,
+    agentId,
+    tripId,
+    reportStatus,
+    reportSort.id,
+  ]);
 
   const ledgerProcessed: ProcessedLedgerEntry[] = useMemo(() => {
     const rawList = (ledger as unknown as LedgerRecord[]) ?? [];
@@ -627,12 +645,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       let debit = 0;
       let credit = 0;
 
-      if (type === "PAYMENT" || type === "COMMISSION_REVERSAL" || (type === "COMMISSION_ADJUSTMENT" && rawAmt < 0)) {
+      if (
+        type === "PAYMENT" ||
+        type === "COMMISSION_REVERSAL" ||
+        (type === "COMMISSION_ADJUSTMENT" && rawAmt < 0)
+      ) {
         credit = abs;
       } else if (
         type === "REFUND" ||
         type === "COMMISSION" ||
-        type === "SETTLEMENT" || (type === "COMMISSION_ADJUSTMENT" && rawAmt >= 0)
+        type === "SETTLEMENT" ||
+        (type === "COMMISSION_ADJUSTMENT" && rawAmt >= 0)
       ) {
         debit = abs;
       } else if (type === "OPERATOR_PAYABLE") {
@@ -643,7 +666,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
         else debit = abs;
       }
 
-      cumulative += (credit - debit);
+      cumulative += credit - debit;
       balanceMap.set(String(entry.id), {
         debit,
         credit,
@@ -851,10 +874,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       return;
     }
     await act(
-      () => saveBookingDiscountCap({ type: discountCapType, value, enabled: discountEnabled }),
+      () =>
+        saveBookingDiscountCap({
+          type: discountCapType,
+          value,
+          enabled: discountEnabled,
+        }),
       "Discount limit saved",
       {
-        title: discountEnabled ? "Enable booking discounts?" : "Disable booking discounts?",
+        title: discountEnabled
+          ? "Enable booking discounts?"
+          : "Disable booking discounts?",
         description: discountEnabled
           ? `New bookings will allow discounts up to ${discountCapType === "PERCENTAGE" ? `${formatDecimal(value)}%` : money(value)}. Existing bookings are not changed.`
           : "Discounts will be unavailable for new bookings. Existing bookings are not changed.",
@@ -920,7 +950,11 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             : "Monitor agency finances and compare performance across branches."
         }
       />
-      <div className="workspace-tabs" role="tablist" aria-label="Finance sections">
+      <div
+        className="workspace-tabs"
+        role="tablist"
+        aria-label="Finance sections"
+      >
         {[
           { id: "overview", label: "Overview", icon: LayoutDashboard },
           { id: "reports", label: "Reports & bookings", icon: FileSpreadsheet },
@@ -930,7 +964,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             ? [{ id: "cancellations", label: "Cancellations", icon: Ban }]
             : []),
           ...(canSettings
-            ? [{ id: "policy", label: "Agency policy", icon: SlidersHorizontal }]
+            ? [
+                {
+                  id: "policy",
+                  label: "Agency policy",
+                  icon: SlidersHorizontal,
+                },
+              ]
             : []),
         ].map((item) => {
           const Icon = item.icon;
@@ -953,7 +993,11 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       </div>
 
       {tab === "overview" && (
-        <div className={cn("dashboard-stats finance-stat-grid finance-stat-single-row")}>
+        <div
+          className={cn(
+            "dashboard-stats finance-stat-grid finance-stat-single-row",
+          )}
+        >
           {stats.map(({ label, value, detail, icon: Icon, color }) => (
             <Card className={cn("finance-stat-card")} key={label}>
               <div className={cn(`finance-stat-icon ${color}`)}>
@@ -979,10 +1023,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
         <div className={cn("finance-toolbar-card")}>
           <div className={cn("finance-toolbar-header")}>
             <div className={cn("finance-toolbar-left")}>
-              <div className={cn("finance-presets")} aria-label="Date presets" role="group">
+              <div
+                className={cn("finance-presets")}
+                aria-label="Date presets"
+                role="group"
+              >
                 <button
                   type="button"
-                  className={cn("finance-preset-btn", datePreset === "all" || (!from && !to) ? "active" : "")}
+                  className={cn(
+                    "finance-preset-btn",
+                    datePreset === "all" || (!from && !to) ? "active" : "",
+                  )}
                   aria-pressed={datePreset === "all" || (!from && !to)}
                   onClick={() => applyDatePreset("all")}
                 >
@@ -990,7 +1041,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </button>
                 <button
                   type="button"
-                  className={cn("finance-preset-btn", datePreset === "7d" ? "active" : "")}
+                  className={cn(
+                    "finance-preset-btn",
+                    datePreset === "7d" ? "active" : "",
+                  )}
                   aria-pressed={datePreset === "7d"}
                   onClick={() => applyDatePreset("7d")}
                 >
@@ -998,7 +1052,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </button>
                 <button
                   type="button"
-                  className={cn("finance-preset-btn", datePreset === "30d" ? "active" : "")}
+                  className={cn(
+                    "finance-preset-btn",
+                    datePreset === "30d" ? "active" : "",
+                  )}
                   aria-pressed={datePreset === "30d"}
                   onClick={() => applyDatePreset("30d")}
                 >
@@ -1006,7 +1063,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </button>
                 <button
                   type="button"
-                  className={cn("finance-preset-btn", datePreset === "90d" ? "active" : "")}
+                  className={cn(
+                    "finance-preset-btn",
+                    datePreset === "90d" ? "active" : "",
+                  )}
                   aria-pressed={datePreset === "90d"}
                   onClick={() => applyDatePreset("90d")}
                 >
@@ -1070,7 +1130,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   title="Export to Excel"
                 >
                   <FileSpreadsheet size={14} />
-                  <span><Translate text={"Export Excel"} /></span>
+                  <span>
+                    <Translate text={"Export Excel"} />
+                  </span>
                 </a>
                 <a
                   className={cn("button button-secondary finance-action-btn")}
@@ -1086,7 +1148,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   title="Export to PDF"
                 >
                   <Download size={14} />
-                  <span><Translate text={"Export PDF"} /></span>
+                  <span>
+                    <Translate text={"Export PDF"} />
+                  </span>
                 </a>
               </div>
             </div>
@@ -1220,7 +1284,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </select>
               </label>
             )}
-            <label className={cn("finance-filter-field finance-filter-field-wide")}>
+            <label
+              className={cn("finance-filter-field finance-filter-field-wide")}
+            >
               <span className={cn("finance-field-label")}>
                 <SlidersHorizontal size={13} />
                 <Translate text={"Trip or tour package"} />
@@ -1228,8 +1294,15 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               <select
                 value={tripId}
                 onChange={(event) => {
-                  if (event.target.value === "__add_trip__" || event.target.value === "__add_tour__") {
-                    setQuickTripType(event.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT");
+                  if (
+                    event.target.value === "__add_trip__" ||
+                    event.target.value === "__add_tour__"
+                  ) {
+                    setQuickTripType(
+                      event.target.value === "__add_tour__"
+                        ? "TOUR"
+                        : "TRANSPORT",
+                    );
                     return;
                   }
                   setTripId(event.target.value);
@@ -1246,13 +1319,14 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   )
                   .map((trip) => (
                     <option key={trip.id} value={trip.id}>
-                      {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.route.name} ·{" "}
+                      Tour package · {trip.route.name} ·{" "}
                       {new Date(trip.travelDate).toLocaleDateString(
                         getFormattingLocale(),
                       )}
                     </option>
                   ))}
-                {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && (
+                {(user?.role === "SUPER_ADMIN" ||
+                  user?.permissions.includes("trip:create")) && (
                   <>
                     <QuickAddOption resource="trip" />
                     <QuickAddOption resource="tour" />
@@ -1361,11 +1435,11 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             hideSearch
             externalFiltersActive={Boolean(
               from ||
-                to ||
-                branchId ||
-                agentId ||
-                tripId ||
-                (user?.role === "SUPER_ADMIN" && agencyId),
+              to ||
+              branchId ||
+              agentId ||
+              tripId ||
+              (user?.role === "SUPER_ADMIN" && agencyId),
             )}
             data={branchTableData}
             rowKey={(row) => row.id}
@@ -1426,7 +1500,6 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
         className={cn("finance-chart-grid")}
         id="finance-overview"
       >
-
         <Card className={cn("finance-panel finance-mix-panel")}>
           <SectionHeader
             eyebrow={<Translate text={"CASH FLOW"} />}
@@ -1516,7 +1589,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             title={<Translate text={"Revenue allocation & net realization"} />}
             description={
               <Translate
-                text={"Distribution of gross booking intake across commissions, refunds, and retained earnings."}
+                text={
+                  "Distribution of gross booking intake across commissions, refunds, and retained earnings."
+                }
               />
             }
             action={
@@ -1635,11 +1710,15 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           </div>
           <div className={cn("finance-chart-footnote")}>
             <span>
-              <CreditCard size={13} style={{ display: "inline", verticalAlign: "middle" }} />{" "}
+              <CreditCard
+                size={13}
+                style={{ display: "inline", verticalAlign: "middle" }}
+              />{" "}
               <Translate text={"Operating margin health"} />
             </span>
             <span>
-              {financialRealization.netRetainedPct}% <Translate text={"retained"} />
+              {financialRealization.netRetainedPct}%{" "}
+              <Translate text={"retained"} />
             </span>
           </div>
         </Card>
@@ -1669,16 +1748,30 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           <DataTable
             mobileCards
             title="Recent bookings"
-            exportRows={(scope) => fetchAllPages(async (nextPage) => {
-              const result = await getFinanceReports(
-                scope === "filtered" ? from || undefined : undefined,
-                scope === "filtered" ? to || undefined : undefined,
-                scope === "filtered" ? filters : {},
-                { page: nextPage, limit: 100, search: scope === "filtered" ? reportSearch : "", status: scope === "filtered" ? reportStatus : "", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-              );
-              return { data: result.bookings, meta: result.meta };
-            })}
-            externalFiltersActive={Boolean(from || to || reportSearch || reportStatus || Object.values(filters).some(Boolean))}
+            exportRows={(scope) =>
+              fetchAllPages(async (nextPage) => {
+                const result = await getFinanceReports(
+                  scope === "filtered" ? from || undefined : undefined,
+                  scope === "filtered" ? to || undefined : undefined,
+                  scope === "filtered" ? filters : {},
+                  {
+                    page: nextPage,
+                    limit: 100,
+                    search: scope === "filtered" ? reportSearch : "",
+                    status: scope === "filtered" ? reportStatus : "",
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  },
+                );
+                return { data: result.bookings, meta: result.meta };
+              })
+            }
+            externalFiltersActive={Boolean(
+              from ||
+              to ||
+              reportSearch ||
+              reportStatus ||
+              Object.values(filters).some(Boolean),
+            )}
             data={reports?.bookings ?? []}
             rowKey={(row) => row.id}
             loading={loading}
@@ -1811,7 +1904,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           />
         </Card>
       </div>
-      {tab === "commission" && <CommissionWorkspace agencies={agencies} branches={branches} agents={agents} />}
+      {tab === "commission" && (
+        <CommissionWorkspace
+          agencies={agencies}
+          branches={branches}
+          agents={agents}
+        />
+      )}
       <div
         hidden={tab !== "policy" && tab !== "ledger"}
         className={cn("finance-lower-grid finance-tab-content")}
@@ -1824,15 +1923,32 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   <Translate text={"Agency policy"} />
                 </h2>
                 <p>
-                  <Translate text={"Choose a section to review and update its rules."} />
+                  <Translate
+                    text={"Choose a section to review and update its rules."}
+                  />
                 </p>
               </div>
               <div className="finance-policy-top-actions">
                 <Button
-                  onClick={() => void (activePolicySection === "discount" ? saveDiscountLimit() : saveSettings())}
-                  disabled={busy || (activePolicySection === "discount" ? !discountCapReady : !policyReady)}
+                  onClick={() =>
+                    void (activePolicySection === "discount"
+                      ? saveDiscountLimit()
+                      : saveSettings())
+                  }
+                  disabled={
+                    busy ||
+                    (activePolicySection === "discount"
+                      ? !discountCapReady
+                      : !policyReady)
+                  }
                 >
-                  <Translate text={activePolicySection === "discount" ? "Save discount limit" : "Save policy changes"} />
+                  <Translate
+                    text={
+                      activePolicySection === "discount"
+                        ? "Save discount limit"
+                        : "Save policy changes"
+                    }
+                  />
                 </Button>
               </div>
             </div>
@@ -1841,7 +1957,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             {user?.role === "SUPER_ADMIN" && (
               <div className="finance-agency-picker-card">
                 <label>
-                  <span><Translate text={"Agency"} /></span>
+                  <span>
+                    <Translate text={"Agency"} />
+                  </span>
                   <select
                     value={agencyId}
                     onChange={(event) => setAgencyId(event.target.value)}
@@ -1860,7 +1978,8 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             )}
 
             {/* Error or Loading Status */}
-            {selectedPolicyAgencyId && !policyReady &&
+            {selectedPolicyAgencyId &&
+              !policyReady &&
               (settingsLoadError?.agencyId === selectedPolicyAgencyId ? (
                 <div role="alert" className="state-message state-error">
                   {settingsLoadError.message}{" "}
@@ -1881,13 +2000,26 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               ))}
 
             <div hidden={!policyReady} className="finance-policy-layout">
-              <div className="workspace-tabs finance-policy-tabs" role="tablist" aria-label="Policy sections">
-                {([
-                  { id: "tax", label: "Tax and GST" },
-                  { id: "commission", label: "Agent commission" },
-                  { id: "cancellation", label: "Cancellation" },
-                  ...(user?.role === "AGENCY_ADMIN" ? [{ id: "discount" as const, label: "Booking discounts" }] : []),
-                ] as const).map((section) => (
+              <div
+                className="workspace-tabs finance-policy-tabs"
+                role="tablist"
+                aria-label="Policy sections"
+              >
+                {(
+                  [
+                    { id: "tax", label: "Tax and GST" },
+                    { id: "commission", label: "Agent commission" },
+                    { id: "cancellation", label: "Cancellation" },
+                    ...(user?.role === "AGENCY_ADMIN"
+                      ? [
+                          {
+                            id: "discount" as const,
+                            label: "Booking discounts",
+                          },
+                        ]
+                      : []),
+                  ] as const
+                ).map((section) => (
                   <button
                     key={section.id}
                     type="button"
@@ -1895,410 +2027,507 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     role="tab"
                     aria-controls={`policy-${section.id}`}
                     aria-selected={activePolicySection === section.id}
-                    onClick={() => setActivePolicySection(section.id as "tax" | "commission" | "cancellation" | "discount")}
+                    onClick={() =>
+                      setActivePolicySection(
+                        section.id as
+                          "tax" | "commission" | "cancellation" | "discount",
+                      )
+                    }
                   >
                     <Translate text={section.label} />
                   </button>
                 ))}
               </div>
               <div className="finance-policy-section-content">
-              {/* SECTION 1: TAXATION & GST POLICY */}
-              {activePolicySection === "tax" && <Card className="finance-panel finance-policy-card" id="policy-tax">
-                <div className="finance-policy-card-header">
-                  <div className="finance-policy-card-title-group">
-                    <div>
-                      <h3>
-                        <Translate text={"Tax and GST"} />
-                      </h3>
-                      <p>
-                        <Translate
-                          text={
-                            "Set the GST rate and choose when discounts are deducted."
-                          }
-                        />
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="finance-policy-grid">
-                  <div className="finance-policy-field">
-                    <div className="finance-policy-field-header">
-                      <label className="finance-policy-field-label" htmlFor="policy-gst-rate">
-                        <Translate text={"GST rate (%)"} />
-                      </label>
-                    </div>
-                    <input
-                      id="policy-gst-rate"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={settings.gstRate}
-                      onChange={(event) =>
-                        setSettings({ ...settings, gstRate: event.target.value })
-                      }
-                      placeholder="e.g. 5"
-                    />
-                  </div>
-
-                  <div className="finance-policy-field">
-                    <div className="finance-policy-field-header">
-                      <label className="finance-policy-field-label" htmlFor="policy-gst-basis">
-                        <Translate text={"GST calculation basis"} />
-                      </label>
-                    </div>
-                    <select
-                      id="policy-gst-basis"
-                      value={String(settings.gstAfterDiscount)}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          gstAfterDiscount: event.target.value === "true",
-                        })
-                      }
-                    >
-                      <option value="true">
-                        After discount
-                      </option>
-                      <option value="false">
-                        Before discount
-                      </option>
-                    </select>
-                    <p className="text-[12px] text-slate-500 mt-1">
-                      {settings.gstAfterDiscount
-                        ? "Tax is calculated on the actual amount payable after promotional or staff discounts."
-                        : "Tax is calculated on full seat price before deducting discounts."}
-                    </p>
-                  </div>
-                </div>
-
-              </Card>}
-
-              {/* SECTION 2: AGENT COMMISSION POLICY */}
-              {activePolicySection === "commission" && <Card className="finance-panel finance-policy-card" id="policy-commission">
-                <div className="finance-policy-card-header">
-                  <div className="finance-policy-card-title-group">
-                    <div>
-                      <h3>
-                        <Translate text={"Agent commission"} />
-                      </h3>
-                      <p>
-                        <Translate
-                          text={
-                            "Set the commission agents earn on confirmed bookings."
-                          }
-                        />
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="finance-policy-grid">
-                  <div className="finance-policy-field">
-                    <div className="finance-policy-field-header">
-                      <label className="finance-policy-field-label" htmlFor="policy-commission-model">
-                        <Translate text={"Commission model"} />
-                      </label>
-                    </div>
-                    <select
-                      id="policy-commission-model"
-                      value={settings.commissionType}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          commissionType: event.target
-                            .value as FinanceSettings["commissionType"],
-                        })
-                      }
-                    >
-                      <option value="PERCENTAGE">
-                        Percentage of fare
-                      </option>
-                      <option value="FIXED">
-                        Fixed amount per seat
-                      </option>
-                    </select>
-                  </div>
-
-                  <div className="finance-policy-field">
-                    <div className="finance-policy-field-header">
-                      <label className="finance-policy-field-label" htmlFor="policy-commission-value">
-                        <Translate
-                          text={
-                            settings.commissionType === "PERCENTAGE"
-                              ? "Commission rate (%)"
-                              : "Commission amount (₹ per seat)"
-                          }
-                        />
-                      </label>
-                    </div>
-                    <input
-                      id="policy-commission-value"
-                      type="number"
-                      min="0"
-                      max={settings.commissionType === "PERCENTAGE" ? 100 : 10000}
-                      step="0.01"
-                      value={settings.commissionValue}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          commissionValue: event.target.value,
-                        })
-                      }
-                      placeholder={
-                        settings.commissionType === "PERCENTAGE"
-                          ? "e.g. 5"
-                          : "e.g. 50"
-                      }
-                    />
-                  </div>
-                </div>
-
-              </Card>}
-
-              {/* SECTION 3: CANCELLATION CHARGES & REFUND TIERS */}
-              {activePolicySection === "cancellation" && <Card className="finance-panel finance-policy-card" id="policy-cancellation">
-                <div className="finance-policy-card-header">
-                  <div className="finance-policy-card-title-group">
-                    <div>
-                      <h3>
-                        <Translate text={"Cancellation windows"} />
-                      </h3>
-                      <p>
-                        <Translate
-                          text={
-                            "Set fees according to the time left before departure."
-                          }
-                        />
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="finance-tiers-container">
-                  <div className="finance-tiers-list">
-                    {settings.tiers.length === 0 ? (
-                      <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-300 rounded-xl">
-                        <p className="text-sm font-semibold text-slate-700">
-                          No cancellation windows defined
-                        </p>
-                        <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                          Without tiers, bookings cancelled at any time are charged 100% cancellation fee by default.
-                        </p>
-                        <Button
-                          variant="secondary"
-                          className="mt-4"
-                          onClick={() => loadStandardCancellationTiers()}
-                        >
-                          Load standard template
-                        </Button>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="finance-tier-columns" aria-hidden="true">
-                          <span>Time before departure</span>
-                          <span>Cancellation fee</span>
-                          <span>Passenger refund</span>
-                          <span></span>
+                {/* SECTION 1: TAXATION & GST POLICY */}
+                {activePolicySection === "tax" && (
+                  <Card
+                    className="finance-panel finance-policy-card"
+                    id="policy-tax"
+                  >
+                    <div className="finance-policy-card-header">
+                      <div className="finance-policy-card-title-group">
+                        <div>
+                          <h3>
+                            <Translate text={"Tax and GST"} />
+                          </h3>
+                          <p>
+                            <Translate
+                              text={
+                                "Set the GST rate and choose when discounts are deducted."
+                              }
+                            />
+                          </p>
                         </div>
-                        {settings.tiers.map((tier, index) => {
-                          const feeNum = Number(tier.feePercent) || 0;
-                          const refundPct = Math.max(0, 100 - feeNum);
-                          return (
-                            <div key={index} className="finance-tier-item">
-                              <label className="finance-tier-control">
-                                <span className="finance-tier-mobile-label">Time before departure</span>
-                                <span className="finance-tier-input-wrap">
-                                  <span className="finance-tier-input-prefix">Over</span>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="720"
-                                    step="1"
-                                    value={tier.hoursBeforeDeparture}
-                                    onChange={(event) =>
-                                      updateCancellationTier(index, "hoursBeforeDeparture", event.target.value)
-                                    }
-                                    aria-label={`Hours before departure for cancellation window ${index + 1}`}
-                                  />
-                                  <span className="finance-tier-input-suffix">hours before</span>
-                                </span>
-                              </label>
-                              <label className="finance-tier-control">
-                                <span className="finance-tier-mobile-label">Cancellation fee</span>
-                                <span className="finance-tier-input-wrap">
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.1"
-                                    value={tier.feePercent}
-                                    onChange={(event) =>
-                                      updateCancellationTier(index, "feePercent", event.target.value)
-                                    }
-                                    aria-label={`Cancellation fee for window ${index + 1}, percent`}
-                                  />
-                                  <span className="finance-tier-input-suffix">%</span>
-                                </span>
-                              </label>
-                              <div className="finance-tier-refund">
-                                <span className="finance-tier-mobile-label">Passenger refund</span>
-                                <span className="finance-tier-refund-value">{refundPct}%</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="finance-tier-remove"
-                                onClick={() => removeCancellationTier(index)}
-                                aria-label={`Remove cancellation window ${index + 1}`}
-                                title="Remove window"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </>
-                    )}
-                  </div>
-
-                  <div className="finance-tiers-toolbar">
-                    <div className="finance-tiers-actions">
-                      <Button
-                        variant="secondary"
-                        onClick={() => addCancellationTier()}
-                      >
-                        <Translate text={"Add window"} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => loadStandardCancellationTiers()}
-                      >
-                        <Translate text={"Load standard template"} />
-                      </Button>
-                    </div>
-                    {settings.tiers.length > 0 && (
-                      <button
-                        type="button"
-                        className="button button-ghost finance-tiers-clear"
-                        onClick={() =>
-                          setSettings((prev) => ({ ...prev, tiers: [] }))
-                        }
-                      >
-                        <Translate text={"Clear all"} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </Card>}
-
-              {/* SECTION 4: BOOKING DISCOUNT POLICY */}
-              {activePolicySection === "discount" && user?.role === "AGENCY_ADMIN" && (
-                <Card className="finance-panel finance-policy-card" id="policy-discount">
-                  <div className="finance-policy-card-header">
-                    <div className="finance-policy-card-title-group">
-                      <div>
-                        <h3>
-                          <Translate text={"Booking discounts"} />
-                        </h3>
-                        <p>
-                          <Translate
-                            text={
-                            "Choose whether staff and agents can apply an additional discount to a booking, then set the maximum allowed amount."
-                            }
-                          />
-                        </p>
                       </div>
                     </div>
-                  </div>
 
-                  {discountCapLoadError ? (
-                    <p role="alert" className="finance-discount-policy-error">
-                      {discountCapLoadError}
-                    </p>
-                  ) : (
                     <div className="finance-policy-grid">
-                      <label className={cn("finance-discount-toggle", discountEnabled && "is-enabled")}>
-                        <span className="finance-discount-toggle-copy">
-                          <strong>Allow booking discounts</strong>
-                          <small>{discountEnabled ? "Staff can apply discounts up to the limit below." : "Discounts are currently unavailable for new bookings."}</small>
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={discountEnabled}
-                          disabled={!discountCapReady}
-                          onChange={(event) => setDiscountEnabled(event.target.checked)}
-                        />
-                      </label>
                       <div className="finance-policy-field">
                         <div className="finance-policy-field-header">
-                      <label className="finance-policy-field-label" htmlFor="policy-discount-type">
-                            <Translate text={"Discount limit type"} />
+                          <label
+                            className="finance-policy-field-label"
+                            htmlFor="policy-gst-rate"
+                          >
+                            <Translate text={"GST rate (%)"} />
+                          </label>
+                        </div>
+                        <input
+                          id="policy-gst-rate"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={settings.gstRate}
+                          onChange={(event) =>
+                            setSettings({
+                              ...settings,
+                              gstRate: event.target.value,
+                            })
+                          }
+                          placeholder="e.g. 5"
+                        />
+                      </div>
+
+                      <div className="finance-policy-field">
+                        <div className="finance-policy-field-header">
+                          <label
+                            className="finance-policy-field-label"
+                            htmlFor="policy-gst-basis"
+                          >
+                            <Translate text={"GST calculation basis"} />
                           </label>
                         </div>
                         <select
-                          id="policy-discount-type"
-                          value={discountCapType}
-                          disabled={!discountCapReady}
+                          id="policy-gst-basis"
+                          value={String(settings.gstAfterDiscount)}
                           onChange={(event) =>
-                            setDiscountCapType(
-                              event.target.value as "FIXED" | "PERCENTAGE",
-                            )
+                            setSettings({
+                              ...settings,
+                              gstAfterDiscount: event.target.value === "true",
+                            })
                           }
                         >
-                          <option value="FIXED">
-                            Fixed amount per booking
-                          </option>
-                          <option value="PERCENTAGE">
-                            Percentage of fare
-                          </option>
+                          <option value="true">After discount</option>
+                          <option value="false">Before discount</option>
+                        </select>
+                        <p className="text-[12px] text-slate-500 mt-1">
+                          {settings.gstAfterDiscount
+                            ? "Tax is calculated on the actual amount payable after promotional or staff discounts."
+                            : "Tax is calculated on full seat price before deducting discounts."}
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                {/* SECTION 2: AGENT COMMISSION POLICY */}
+                {activePolicySection === "commission" && (
+                  <Card
+                    className="finance-panel finance-policy-card"
+                    id="policy-commission"
+                  >
+                    <div className="finance-policy-card-header">
+                      <div className="finance-policy-card-title-group">
+                        <div>
+                          <h3>
+                            <Translate text={"Agent commission"} />
+                          </h3>
+                          <p>
+                            <Translate
+                              text={
+                                "Set the commission agents earn on confirmed bookings."
+                              }
+                            />
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="finance-policy-grid">
+                      <div className="finance-policy-field">
+                        <div className="finance-policy-field-header">
+                          <label
+                            className="finance-policy-field-label"
+                            htmlFor="policy-commission-model"
+                          >
+                            <Translate text={"Commission model"} />
+                          </label>
+                        </div>
+                        <select
+                          id="policy-commission-model"
+                          value={settings.commissionType}
+                          onChange={(event) =>
+                            setSettings({
+                              ...settings,
+                              commissionType: event.target
+                                .value as FinanceSettings["commissionType"],
+                            })
+                          }
+                        >
+                          <option value="PERCENTAGE">Percentage of fare</option>
+                          <option value="FIXED">Fixed amount per seat</option>
                         </select>
                       </div>
 
                       <div className="finance-policy-field">
                         <div className="finance-policy-field-header">
-                          <label className="finance-policy-field-label" htmlFor="policy-discount-value">
+                          <label
+                            className="finance-policy-field-label"
+                            htmlFor="policy-commission-value"
+                          >
                             <Translate
                               text={
-                                discountCapType === "PERCENTAGE"
-                                  ? "Maximum discount (%)"
-                                  : "Maximum discount (₹)"
+                                settings.commissionType === "PERCENTAGE"
+                                  ? "Commission rate (%)"
+                                  : "Commission amount (₹ per seat)"
                               }
                             />
                           </label>
                         </div>
                         <input
-                          id="policy-discount-value"
+                          id="policy-commission-value"
                           type="number"
-                          min={discountEnabled ? "0.01" : "0"}
-                          max={discountCapType === "PERCENTAGE" ? 100 : 100000}
+                          min="0"
+                          max={
+                            settings.commissionType === "PERCENTAGE"
+                              ? 100
+                              : 10000
+                          }
                           step="0.01"
-                          value={discountCapValue}
-                          disabled={!discountCapReady || !discountEnabled}
+                          value={settings.commissionValue}
                           onChange={(event) =>
-                            setDiscountCapValue(event.target.value)
+                            setSettings({
+                              ...settings,
+                              commissionValue: event.target.value,
+                            })
+                          }
+                          placeholder={
+                            settings.commissionType === "PERCENTAGE"
+                              ? "e.g. 5"
+                              : "e.g. 50"
                           }
                         />
                       </div>
                     </div>
+                  </Card>
+                )}
+
+                {/* SECTION 3: CANCELLATION CHARGES & REFUND TIERS */}
+                {activePolicySection === "cancellation" && (
+                  <Card
+                    className="finance-panel finance-policy-card"
+                    id="policy-cancellation"
+                  >
+                    <div className="finance-policy-card-header">
+                      <div className="finance-policy-card-title-group">
+                        <div>
+                          <h3>
+                            <Translate text={"Cancellation windows"} />
+                          </h3>
+                          <p>
+                            <Translate
+                              text={
+                                "Set fees according to the time left before departure."
+                              }
+                            />
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="finance-tiers-container">
+                      <div className="finance-tiers-list">
+                        {settings.tiers.length === 0 ? (
+                          <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-300 rounded-xl">
+                            <p className="text-sm font-semibold text-slate-700">
+                              No cancellation windows defined
+                            </p>
+                            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                              Without tiers, bookings cancelled at any time are
+                              charged 100% cancellation fee by default.
+                            </p>
+                            <Button
+                              variant="secondary"
+                              className="mt-4"
+                              onClick={() => loadStandardCancellationTiers()}
+                            >
+                              Load standard template
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <div
+                              className="finance-tier-columns"
+                              aria-hidden="true"
+                            >
+                              <span>Time before departure</span>
+                              <span>Cancellation fee</span>
+                              <span>Passenger refund</span>
+                              <span></span>
+                            </div>
+                            {settings.tiers.map((tier, index) => {
+                              const feeNum = Number(tier.feePercent) || 0;
+                              const refundPct = Math.max(0, 100 - feeNum);
+                              return (
+                                <div key={index} className="finance-tier-item">
+                                  <label className="finance-tier-control">
+                                    <span className="finance-tier-mobile-label">
+                                      Time before departure
+                                    </span>
+                                    <span className="finance-tier-input-wrap">
+                                      <span className="finance-tier-input-prefix">
+                                        Over
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max="720"
+                                        step="1"
+                                        value={tier.hoursBeforeDeparture}
+                                        onChange={(event) =>
+                                          updateCancellationTier(
+                                            index,
+                                            "hoursBeforeDeparture",
+                                            event.target.value,
+                                          )
+                                        }
+                                        aria-label={`Hours before departure for cancellation window ${index + 1}`}
+                                      />
+                                      <span className="finance-tier-input-suffix">
+                                        hours before
+                                      </span>
+                                    </span>
+                                  </label>
+                                  <label className="finance-tier-control">
+                                    <span className="finance-tier-mobile-label">
+                                      Cancellation fee
+                                    </span>
+                                    <span className="finance-tier-input-wrap">
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.1"
+                                        value={tier.feePercent}
+                                        onChange={(event) =>
+                                          updateCancellationTier(
+                                            index,
+                                            "feePercent",
+                                            event.target.value,
+                                          )
+                                        }
+                                        aria-label={`Cancellation fee for window ${index + 1}, percent`}
+                                      />
+                                      <span className="finance-tier-input-suffix">
+                                        %
+                                      </span>
+                                    </span>
+                                  </label>
+                                  <div className="finance-tier-refund">
+                                    <span className="finance-tier-mobile-label">
+                                      Passenger refund
+                                    </span>
+                                    <span className="finance-tier-refund-value">
+                                      {refundPct}%
+                                    </span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="finance-tier-remove"
+                                    onClick={() =>
+                                      removeCancellationTier(index)
+                                    }
+                                    aria-label={`Remove cancellation window ${index + 1}`}
+                                    title="Remove window"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </>
+                        )}
+                      </div>
+
+                      <div className="finance-tiers-toolbar">
+                        <div className="finance-tiers-actions">
+                          <Button
+                            variant="secondary"
+                            onClick={() => addCancellationTier()}
+                          >
+                            <Translate text={"Add window"} />
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => loadStandardCancellationTiers()}
+                          >
+                            <Translate text={"Load standard template"} />
+                          </Button>
+                        </div>
+                        {settings.tiers.length > 0 && (
+                          <button
+                            type="button"
+                            className="button button-ghost finance-tiers-clear"
+                            onClick={() =>
+                              setSettings((prev) => ({ ...prev, tiers: [] }))
+                            }
+                          >
+                            <Translate text={"Clear all"} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                {/* SECTION 4: BOOKING DISCOUNT POLICY */}
+                {activePolicySection === "discount" &&
+                  user?.role === "AGENCY_ADMIN" && (
+                    <Card
+                      className="finance-panel finance-policy-card"
+                      id="policy-discount"
+                    >
+                      <div className="finance-policy-card-header">
+                        <div className="finance-policy-card-title-group">
+                          <div>
+                            <h3>
+                              <Translate text={"Booking discounts"} />
+                            </h3>
+                            <p>
+                              <Translate
+                                text={
+                                  "Choose whether staff and agents can apply an additional discount to a booking, then set the maximum allowed amount."
+                                }
+                              />
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {discountCapLoadError ? (
+                        <p
+                          role="alert"
+                          className="finance-discount-policy-error"
+                        >
+                          {discountCapLoadError}
+                        </p>
+                      ) : (
+                        <div className="finance-policy-grid">
+                          <label
+                            className={cn(
+                              "finance-discount-toggle",
+                              discountEnabled && "is-enabled",
+                            )}
+                          >
+                            <span className="finance-discount-toggle-copy">
+                              <strong>Allow booking discounts</strong>
+                              <small>
+                                {discountEnabled
+                                  ? "Staff can apply discounts up to the limit below."
+                                  : "Discounts are currently unavailable for new bookings."}
+                              </small>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={discountEnabled}
+                              disabled={!discountCapReady}
+                              onChange={(event) =>
+                                setDiscountEnabled(event.target.checked)
+                              }
+                            />
+                          </label>
+                          <div className="finance-policy-field">
+                            <div className="finance-policy-field-header">
+                              <label
+                                className="finance-policy-field-label"
+                                htmlFor="policy-discount-type"
+                              >
+                                <Translate text={"Discount limit type"} />
+                              </label>
+                            </div>
+                            <select
+                              id="policy-discount-type"
+                              value={discountCapType}
+                              disabled={!discountCapReady}
+                              onChange={(event) =>
+                                setDiscountCapType(
+                                  event.target.value as "FIXED" | "PERCENTAGE",
+                                )
+                              }
+                            >
+                              <option value="FIXED">
+                                Fixed amount per booking
+                              </option>
+                              <option value="PERCENTAGE">
+                                Percentage of fare
+                              </option>
+                            </select>
+                          </div>
+
+                          <div className="finance-policy-field">
+                            <div className="finance-policy-field-header">
+                              <label
+                                className="finance-policy-field-label"
+                                htmlFor="policy-discount-value"
+                              >
+                                <Translate
+                                  text={
+                                    discountCapType === "PERCENTAGE"
+                                      ? "Maximum discount (%)"
+                                      : "Maximum discount (₹)"
+                                  }
+                                />
+                              </label>
+                            </div>
+                            <input
+                              id="policy-discount-value"
+                              type="number"
+                              min={discountEnabled ? "0.01" : "0"}
+                              max={
+                                discountCapType === "PERCENTAGE" ? 100 : 100000
+                              }
+                              step="0.01"
+                              value={discountCapValue}
+                              disabled={!discountCapReady || !discountEnabled}
+                              onChange={(event) =>
+                                setDiscountCapValue(event.target.value)
+                              }
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </Card>
                   )}
-                </Card>
-              )}
               </div>
             </div>
           </div>
         )}
         {tab === "ledger" && (
           <div className="finance-ledger-wrapper">
-            <div className={cn("dashboard-stats finance-stat-grid finance-ledger-summary-grid")}>
+            <div
+              className={cn(
+                "dashboard-stats finance-stat-grid finance-ledger-summary-grid",
+              )}
+            >
               <Card className={cn("finance-stat-card")}>
                 <div className={cn("finance-stat-icon mint")}>
                   <TrendingUp size={18} />
                 </div>
                 <div className={cn("finance-stat-copy")}>
-                  <span><Translate text={"Total Credits (Cr)"} /></span>
-                  <strong>{loading ? <Skeleton className="skeleton-value" /> : money(ledgerTotals.credit)}</strong>
-                  <small><Translate text={"Receipts & reversals inflow"} /></small>
+                  <span>
+                    <Translate text={"Total Credits (Cr)"} />
+                  </span>
+                  <strong>
+                    {loading ? (
+                      <Skeleton className="skeleton-value" />
+                    ) : (
+                      money(ledgerTotals.credit)
+                    )}
+                  </strong>
+                  <small>
+                    <Translate text={"Receipts & reversals inflow"} />
+                  </small>
                 </div>
               </Card>
               <Card className={cn("finance-stat-card")}>
@@ -2306,17 +2535,33 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   <ArrowDownRight size={18} />
                 </div>
                 <div className={cn("finance-stat-copy")}>
-                  <span><Translate text={"Total Debits (Dr)"} /></span>
-                  <strong>{loading ? <Skeleton className="skeleton-value" /> : money(ledgerTotals.debit)}</strong>
-                  <small><Translate text={"Refunds, comm. & payouts"} /></small>
+                  <span>
+                    <Translate text={"Total Debits (Dr)"} />
+                  </span>
+                  <strong>
+                    {loading ? (
+                      <Skeleton className="skeleton-value" />
+                    ) : (
+                      money(ledgerTotals.debit)
+                    )}
+                  </strong>
+                  <small>
+                    <Translate text={"Refunds, comm. & payouts"} />
+                  </small>
                 </div>
               </Card>
               <Card className={cn("finance-stat-card")}>
-                <div className={cn(`finance-stat-icon ${ledgerTotals.net >= 0 ? "teal" : "amber"}`)}>
+                <div
+                  className={cn(
+                    `finance-stat-icon ${ledgerTotals.net >= 0 ? "teal" : "amber"}`,
+                  )}
+                >
                   <Wallet size={18} />
                 </div>
                 <div className={cn("finance-stat-copy")}>
-                  <span><Translate text={"Closing Balance"} /></span>
+                  <span>
+                    <Translate text={"Closing Balance"} />
+                  </span>
                   <strong>
                     {loading ? (
                       <Skeleton className="skeleton-value" />
@@ -2338,11 +2583,19 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                   <Activity size={18} />
                 </div>
                 <div className={cn("finance-stat-copy")}>
-                  <span><Translate text={"Audit Trail"} /></span>
+                  <span>
+                    <Translate text={"Audit Trail"} />
+                  </span>
                   <strong>
-                    {loading ? <Skeleton className="skeleton-value" /> : `${ledgerTotals.count} Entries`}
+                    {loading ? (
+                      <Skeleton className="skeleton-value" />
+                    ) : (
+                      `${ledgerTotals.count} Entries`
+                    )}
                   </strong>
-                  <small><Translate text={"Posted vouchers audited"} /></small>
+                  <small>
+                    <Translate text={"Posted vouchers audited"} />
+                  </small>
                 </div>
               </Card>
             </div>
@@ -2396,7 +2649,10 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     allLabel: "All branches",
                     value: branchId,
                     onChange: setBranchId,
-                    options: branches.map((b) => ({ value: b.id, label: b.name })),
+                    options: branches.map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                    })),
                     matches: (row, value) =>
                       !value ||
                       row.branch?.id === value ||
@@ -2428,8 +2684,14 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       { value: "PAYMENT", label: "Receipts (PAYMENT)" },
                       { value: "REFUND", label: "Refunds (REFUND)" },
                       { value: "COMMISSION", label: "Agent Commissions" },
-                      { value: "COMMISSION_REVERSAL", label: "Commission Reversals" },
-                      { value: "COMMISSION_ADJUSTMENT", label: "Commission Adjustments" },
+                      {
+                        value: "COMMISSION_REVERSAL",
+                        label: "Commission Reversals",
+                      },
+                      {
+                        value: "COMMISSION_ADJUSTMENT",
+                        label: "Commission Adjustments",
+                      },
                       { value: "SETTLEMENT", label: "Settlements" },
                       { value: "OPERATOR_PAYABLE", label: "Operator Payables" },
                     ],
@@ -2443,22 +2705,24 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       { value: "CR", label: "Credits only (Cr)" },
                       { value: "DR", label: "Debits only (Dr)" },
                     ],
-                    matches: (row, value) => (value === "CR" ? row.credit > 0 : row.debit > 0),
+                    matches: (row, value) =>
+                      value === "CR" ? row.credit > 0 : row.debit > 0,
                   },
                 ]}
                 externalFiltersActive={Boolean(
                   from ||
-                    to ||
-                    branchId ||
-                    agentId ||
-                    tripId ||
-                    (user?.role === "SUPER_ADMIN" && agencyId),
+                  to ||
+                  branchId ||
+                  agentId ||
+                  tripId ||
+                  (user?.role === "SUPER_ADMIN" && agencyId),
                 )}
                 columns={[
                   {
                     id: "date",
                     header: "Posting Date",
-                    sortValue: (entry) => new Date(String(entry.createdAt)).getTime(),
+                    sortValue: (entry) =>
+                      new Date(String(entry.createdAt)).getTime(),
                     filterValue: () => "",
                     render: (entry) => {
                       const d = new Date(String(entry.createdAt));
@@ -2515,11 +2779,15 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                     filterValue: () => "",
                     render: (entry) => (
                       <div className="ledger-branch-cell flex items-center gap-1.5 whitespace-nowrap">
-                        <Building2 size={12} className="text-slate-400 shrink-0" />
+                        <Building2
+                          size={12}
+                          className="text-slate-400 shrink-0"
+                        />
                         <span className="font-semibold text-slate-800 text-xs">
                           {entry.branchName ??
                             entry.branch?.name ??
-                            branches.find((b) => b.id === entry.branchId)?.name ??
+                            branches.find((b) => b.id === entry.branchId)
+                              ?.name ??
                             "Main Agency"}
                         </span>
                       </div>
@@ -2654,7 +2922,23 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           </div>
         )}
       </div>
-      {quickTripType && <QuickTripCreateModal type={quickTripType} onClose={() => setQuickTripType(null)} onCreated={(trip) => { setTrips((rows) => [{ ...trip, branchId: trip.branch.id, agencyId: trip.branch.agencyId }, ...rows]); setTripId(trip.id); setQuickTripType(null); }} />}
+      {quickTripType && (
+        <QuickTripCreateModal
+          onClose={() => setQuickTripType(null)}
+          onCreated={(trip) => {
+            setTrips((rows) => [
+              {
+                ...trip,
+                branchId: trip.branch.id,
+                agencyId: trip.branch.agencyId,
+              },
+              ...rows,
+            ]);
+            setTripId(trip.id);
+            setQuickTripType(null);
+          }}
+        />
+      )}
     </>
   );
 }

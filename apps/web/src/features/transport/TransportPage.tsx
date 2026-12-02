@@ -13,13 +13,12 @@ import "../../styles/transport.css";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Armchair, BusFront, Plus, Users } from "lucide-react";
+import { BusFront, Plus, Users } from "lucide-react";
 import { EditRecordLink } from "../../ui/RecordPage";
 import { Badge } from "../../ui/Badge";
 import { PageHeader } from "../../ui/PageHeader";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { useAuth } from "../auth/components/AuthProvider";
-import { BusSeatLayoutModal } from "./BusSeatLayoutModal";
 import { cn } from "../../lib/utils";
 import {
   getBuses,
@@ -84,7 +83,6 @@ export function TransportPage({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [viewingSeatBus, setViewingSeatBus] = useState<Bus | null>(null);
 
   const handleSwitchResource = (target: Resource) => {
     setCurrentResource(target);
@@ -184,7 +182,11 @@ export function TransportPage({
       .catch(() => setBranches([]));
   }, [user?.agencyId, user?.role]);
   const permissionBase =
-    currentResource === "buses" ? "bus" : currentResource === "drivers" ? "driver" : "route";
+    currentResource === "buses"
+      ? "bus"
+      : currentResource === "drivers"
+        ? "driver"
+        : "route";
   const can = (action: string) =>
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes(`${permissionBase}:${action}`));
@@ -196,7 +198,11 @@ export function TransportPage({
         description={copy[currentResource][2]}
       />
       {(resource === "buses" || resource === "drivers") && (
-        <div className="workspace-tabs" role="tablist" aria-label="Fleet sections">
+        <div
+          className="workspace-tabs"
+          role="tablist"
+          aria-label="Fleet sections"
+        >
           <button
             type="button"
             role="tab"
@@ -204,7 +210,9 @@ export function TransportPage({
             onClick={() => handleSwitchResource("buses")}
           >
             <BusFront size={16} />
-            <span><Translate text={"Buses"} /></span>
+            <span>
+              <Translate text={"Buses"} />
+            </span>
           </button>
           <button
             type="button"
@@ -213,7 +221,9 @@ export function TransportPage({
             onClick={() => handleSwitchResource("drivers")}
           >
             <Users size={16} />
-            <span><Translate text={"Drivers"} /></span>
+            <span>
+              <Translate text={"Drivers"} />
+            </span>
           </button>
         </div>
       )}
@@ -238,20 +248,42 @@ export function TransportPage({
         compactCards
         className="ownership-table transport-ownership-table"
         title={copy[currentResource][1]}
-        exportRows={(scope) => fetchAllPages(async (nextPage) => {
-          const params = {
-            page: String(nextPage), limit: "100",
-            search: scope === "filtered" ? search : "",
-            visibility,
-            status: scope === "filtered" ? statusFilter : "",
-            branchId: scope === "filtered" ? branchFilter : "",
-            employee: scope === "filtered" ? employeeFilter : "",
-          };
-          if (currentResource === "buses") return getBuses({ ...params, climate: scope === "filtered" ? busTypeFilter : "", operatorId }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          if (currentResource === "drivers") return getDrivers(params) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          return getRoutes({ page: params.page, limit: params.limit, search: params.search, status: params.status, visibility, branchId: params.branchId, employee: params.employee }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-        })}
-        deletionResource={can("delete") && visibility === "active" ? currentResource : undefined}
+        exportRows={(scope) =>
+          fetchAllPages(async (nextPage) => {
+            const params = {
+              page: String(nextPage),
+              limit: "100",
+              search: scope === "filtered" ? search : "",
+              visibility,
+              status: scope === "filtered" ? statusFilter : "",
+              branchId: scope === "filtered" ? branchFilter : "",
+              employee: scope === "filtered" ? employeeFilter : "",
+            };
+            if (currentResource === "buses")
+              return getBuses({
+                ...params,
+                climate: scope === "filtered" ? busTypeFilter : "",
+                operatorId,
+              }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+            if (currentResource === "drivers")
+              return getDrivers(params) as Promise<{
+                data: Row[];
+                meta: { totalPages: number };
+              }>;
+            return getRoutes({
+              page: params.page,
+              limit: params.limit,
+              search: params.search,
+              status: params.status,
+              visibility,
+              branchId: params.branchId,
+              employee: params.employee,
+            }) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          })
+        }
+        deletionResource={
+          can("delete") && visibility === "active" ? currentResource : undefined
+        }
         onBulkDeleteComplete={() => void load()}
         data={rows}
         rowKey={(row) => row.id}
@@ -260,8 +292,20 @@ export function TransportPage({
         onSearchChange={setSearch}
         searchPlaceholder={`Search ${currentResource}`}
         filters={[
-          { id: "visibility", label: "Records", value: visibility, onChange: (value) => { setVisibility(value); setPage(1); },
-            options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
+          {
+            id: "visibility",
+            label: "Records",
+            value: visibility,
+            onChange: (value) => {
+              setVisibility(value);
+              setPage(1);
+            },
+            options: [
+              { value: "active", label: "Active records" },
+              { value: "deleted", label: "Deleted records" },
+              { value: "all", label: "All records" },
+            ],
+          },
           {
             id: "branch",
             label: "Branch",
@@ -304,7 +348,10 @@ export function TransportPage({
                   label: "Type",
                   value: busTypeFilter,
                   onChange: setBusTypeFilter,
-                  options: ["AC", "NON_AC"].map((value) => ({ value, label: value === "AC" ? "AC" : "Non-AC" })),
+                  options: ["AC", "NON_AC"].map((value) => ({
+                    value,
+                    label: value === "AC" ? "AC" : "Non-AC",
+                  })),
                 },
               ]
             : []),
@@ -339,7 +386,13 @@ export function TransportPage({
           ...(currentResource === "buses"
             ? ["Bus", "Type / seats", "Branch · added by", "Operator"]
             : currentResource === "drivers"
-              ? ["Driver", "Contact", "License", "Branch · added by", "Operator"]
+              ? [
+                  "Driver",
+                  "Contact",
+                  "License",
+                  "Branch · added by",
+                  "Operator",
+                ]
               : ["Route · journey", "Used for", "Stops", "Branch · added by"]),
           "Status",
           "Actions",
@@ -382,7 +435,7 @@ export function TransportPage({
               (
                 {
                   "Route · journey": `${route.name} ${route.code} ${route.source} ${route.destination}`,
-                  "Used for": route.type === "TOUR" ? "Tour packages" : "Normal trips",
+                  "Used for": "Tour packages",
                   Stops: route._count?.stops ?? 0,
                   "Branch · added by": `Agency-wide ${route.addedBy ?? ""}`,
                 } as Record<string, string | number>
@@ -418,7 +471,6 @@ export function TransportPage({
                       {(row as Bus).climate === "AC" ? "AC" : "Non-AC"}
                     </span>
                     <span className="bus-seats-count">
-                      <Armchair size={13} className="text-slate-400 shrink-0" />
                       {(row as Bus).totalSeats} seats
                     </span>
                   </div>
@@ -443,7 +495,9 @@ export function TransportPage({
                     href={`/dashboard/operators/${encodeURIComponent((row as Bus).operator?.name ?? (row as Bus).operatorName ?? "Self")}`}
                     title={`View operator ${(row as Bus).operator?.name ?? (row as Bus).operatorName ?? "Self"}`}
                   >
-                    {(row as Bus).operator?.name ?? (row as Bus).operatorName ?? "Self"}
+                    {(row as Bus).operator?.name ??
+                      (row as Bus).operatorName ??
+                      "Self"}
                   </Link>
                 </td>
               </>
@@ -482,7 +536,10 @@ export function TransportPage({
                     </span>
                     {(row as Driver).licenseExpiryDate && (
                       <small className="text-slate-500">
-                        Exp: {new Date((row as Driver).licenseExpiryDate!).toLocaleDateString()}
+                        Exp:{" "}
+                        {new Date(
+                          (row as Driver).licenseExpiryDate!,
+                        ).toLocaleDateString()}
                       </small>
                     )}
                   </div>
@@ -498,7 +555,9 @@ export function TransportPage({
                         (row as Driver).branch?.name ||
                         "Main Branch"}
                     </Link>
-                    <small>Added by {(row as Driver).addedBy || "Unknown"}</small>
+                    <small>
+                      Added by {(row as Driver).addedBy || "Unknown"}
+                    </small>
                   </div>
                 </td>
                 <td>
@@ -531,11 +590,7 @@ export function TransportPage({
                     </small>
                   </div>
                 </td>
-                <td>
-                  {(row as Route).type === "TOUR"
-                    ? "Tour packages"
-                    : "Normal trips"}
-                </td>
+                <td>Tour packages</td>
                 <td>{(row as Route)._count?.stops ?? 0}</td>
                 <td>
                   <RecordOwnershipCell
@@ -560,26 +615,6 @@ export function TransportPage({
                 />
               ) : (
                 <div className="flex items-center gap-1.5 justify-end">
-                  {currentResource === "buses" && !row.deletedAt && (
-                    <button
-                      type="button"
-                      className="button button-secondary button-sm"
-                      style={{
-                        padding: "3px 8px",
-                        fontSize: "12px",
-                        height: "28px",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                      }}
-                      title="View seat layout"
-                      aria-label={`View seats for ${(row as Bus).busNumber}`}
-                      onClick={() => setViewingSeatBus(row as Bus)}
-                    >
-                      <Armchair size={13} />
-                      <span>Seats</span>
-                    </button>
-                  )}
                   {can("update") && !row.deletedAt && (
                     <EditRecordLink
                       href={`/dashboard/${currentResource}/${row.id}/edit`}
@@ -591,12 +626,6 @@ export function TransportPage({
           </tr>
         )}
       />
-      {viewingSeatBus && (
-        <BusSeatLayoutModal
-          bus={viewingSeatBus}
-          onClose={() => setViewingSeatBus(null)}
-        />
-      )}
     </>
   );
 }

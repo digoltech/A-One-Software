@@ -47,17 +47,6 @@ enum TripStatus {
   CANCELLED
 }
 
-enum TripType {
-  TRANSPORT
-  TOUR
-}
-
-enum PointType {
-  BOARDING
-  DROP_OFF
-  BOTH
-}
-
 enum DiscountType {
   FIXED
   PERCENTAGE
@@ -66,12 +55,6 @@ enum DiscountType {
 enum BookingStatus {
   CONFIRMED
   CANCELLED
-}
-
-enum TripSeatStatus {
-  AVAILABLE
-  HELD
-  BOOKED
 }
 
 enum FinanceMethod {
@@ -404,7 +387,6 @@ model Bus {
   operator           Operator?      @relation(fields: [operatorId], references: [id], onDelete: SetNull)
   branch             Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   trips              Trip[]
-  seatLayout         BusSeatLayout?
 
   @@index([branchId])
   @@index([operatorId])
@@ -478,7 +460,6 @@ model Route {
   source          String
   destination     String
   description     String?
-  type            TripType     @default(TRANSPORT)
   status          RecordStatus @default(ACTIVE)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
@@ -486,7 +467,6 @@ model Route {
   trips           Trip[]
 
   @@index([status])
-  @@index([type, status])
   @@index([purgeAt])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Route_name_trgm_idx")
 }
@@ -496,42 +476,25 @@ model Stop {
   purgeAt                       DateTime?
   deletionGroupId               String?
   purgedAt                      DateTime?
-  id                            String          @id @default(cuid())
+  id                            String       @id @default(cuid())
   routeId                       String
   name                          String
-  category                      String          @default("STOP")
+  category                      String       @default("STOP")
   address                       String?
   city                          String?
-  latitude                      Decimal?        @db.Decimal(10, 7)
-  longitude                     Decimal?        @db.Decimal(10, 7)
+  latitude                      Decimal?     @db.Decimal(10, 7)
+  longitude                     Decimal?     @db.Decimal(10, 7)
   sequence                      Int
   estimatedMinutesFromOrigin    Int?
   estimatedMinutesToDestination Int?
-  status                        RecordStatus    @default(ACTIVE)
-  createdAt                     DateTime        @default(now())
-  updatedAt                     DateTime        @updatedAt
-  route                         Route           @relation(fields: [routeId], references: [id], onDelete: Cascade)
-  points                        BoardingPoint[]
-  boardingBookings              Booking[]       @relation("BookingBoardingStop")
-  dropOffBookings               Booking[]       @relation("BookingDropOffStop")
+  status                        RecordStatus @default(ACTIVE)
+  createdAt                     DateTime     @default(now())
+  updatedAt                     DateTime     @updatedAt
+  route                         Route        @relation(fields: [routeId], references: [id], onDelete: Cascade)
 
   @@unique([routeId, sequence])
   @@index([routeId, status])
   @@index([purgeAt])
-}
-
-model BoardingPoint {
-  id         String       @id @default(cuid())
-  stopId     String
-  pointType  PointType
-  timeOffset Int?
-  status     RecordStatus @default(ACTIVE)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
-  stop       Stop         @relation(fields: [stopId], references: [id], onDelete: Cascade)
-
-  @@unique([stopId, pointType])
-  @@index([stopId, status])
 }
 
 model Trip {
@@ -546,7 +509,6 @@ model Trip {
   routeId             String
   busId               String?
   driverId            String?
-  type                TripType            @default(TRANSPORT)
   capacity            Int?
   tripCode            String              @unique
   seriesId            String?
@@ -566,7 +528,6 @@ model Trip {
   itinerary           TripItineraryStop[]
   prices              TripPrice[]
   tourHolds           TourHold[]
-  seats               TripSeat[]
   bookings            Booking[]
 
   @@index([travelDate])
@@ -668,36 +629,6 @@ model PasswordResetOtp {
   @@index([userId, expiresAt])
 }
 
-model BusSeatLayout {
-  id            String   @id @default(cuid())
-  busId         String   @unique
-  rows          Int
-  columns       Int
-  disabledSeats String[] @default([])
-  seatDetails   Json     @default("{}")
-  mapData       Json     @default("{}")
-  updatedAt     DateTime @updatedAt
-  bus           Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
-}
-
-model TripSeat {
-  id            String         @id @default(cuid())
-  tripId        String
-  seatName      String
-  status        TripSeatStatus @default(AVAILABLE)
-  holdToken     String?
-  heldById      String?
-  holdExpiresAt DateTime?
-  bookingId     String?
-  trip          Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  booking       Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-
-  @@unique([tripId, seatName])
-  @@index([tripId, status, holdExpiresAt])
-  @@index([holdToken])
-  @@index([bookingId])
-}
-
 model Booking {
   id                    String                        @id @default(cuid())
   pnr                   String                        @unique
@@ -706,8 +637,6 @@ model Booking {
   branchId              String
   tripId                String
   bookedById            String
-  boardingStopId        String?
-  dropOffStopId         String?
   status                BookingStatus                 @default(CONFIRMED)
   currency              String                        @default("INR")
   baseFare              Decimal                       @db.Decimal(10, 2)
@@ -727,10 +656,7 @@ model Booking {
   createdAt             DateTime                      @default(now())
   branch                Branch                        @relation(fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   trip                  Trip                          @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  boardingStop          Stop?                         @relation("BookingBoardingStop", fields: [boardingStopId], references: [id], onDelete: Restrict)
-  dropOffStop           Stop?                         @relation("BookingDropOffStop", fields: [dropOffStopId], references: [id], onDelete: Restrict)
   passengers            BookingPassenger[]
-  seats                 TripSeat[]
   payments              PaymentRecord[]
   refunds               RefundRecord[]
   commission            AgentCommission?
@@ -747,8 +673,6 @@ model Booking {
   @@index([tripId, createdAt])
   @@index([bookedById, createdAt])
   @@index([bookedById])
-  @@index([boardingStopId])
-  @@index([dropOffStopId])
   @@index([pnr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Booking_pnr_trgm_idx")
 }
 

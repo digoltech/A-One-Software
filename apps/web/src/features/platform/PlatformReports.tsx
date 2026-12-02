@@ -95,7 +95,6 @@ export function PlatformReports() {
   const [section, setSection] = useState<PlatformReportSection>("bookings");
   const [agencyId, setAgencyId] = useState("");
   const [branchId, setBranchId] = useState("");
-  const [tripType, setTripType] = useState<"" | "TRANSPORT" | "TOUR">("");
   const [page, setPage] = useState(1);
   const [agencies, setAgencies] = useState<Option[]>([]);
   const [branches, setBranches] = useState<Option[]>([]);
@@ -136,12 +135,11 @@ export function PlatformReports() {
             timezone: period.timezone,
             ...(agencyId ? { agencyId } : {}),
             ...(branchId ? { branchId } : {}),
-            ...(tripType ? { tripType } : {}),
             page,
             limit: 20,
           }
         : null,
-    [period, section, agencyId, branchId, tripType, page],
+    [period, section, agencyId, branchId, page],
   );
   useEffect(() => {
     if (!filters || !filters.from || !filters.to || filters.from > filters.to)
@@ -329,20 +327,6 @@ export function PlatformReports() {
               ))}
             </select>
           </label>
-          <label>
-            Trip type{" "}
-            <select
-              value={tripType}
-              onChange={(event) => {
-                setTripType(event.target.value as typeof tripType);
-                setPage(1);
-              }}
-            >
-              <option value="">Normal trips & tour packages</option>
-              <option value="TRANSPORT">Normal trips</option>
-              <option value="TOUR">Tour packages</option>
-            </select>
-          </label>
         </div>
       </div>
       {error ? (
@@ -437,7 +421,7 @@ export function PlatformReports() {
             section === "routes" ||
             section === "branches" ? (
               <Metric
-                label="Normal trips & tour packages"
+                label="Tour packages"
                 value={number.format(summary.trips)}
                 basis="Travel dates in period"
               />
@@ -495,14 +479,19 @@ export function PlatformReports() {
               </div>
               <small>{number.format(report.meta.total)} rows</small>
             </div>
-            <div className="platform-table-wrap" role="region" aria-label="Report data table" tabIndex={0}>
+            <div
+              className="platform-table-wrap"
+              role="region"
+              aria-label="Report data table"
+              tabIndex={0}
+            >
               <SortableTable className="platform-table platform-report-table">
                 <thead>
                   <tr>
                     <th>Name</th>
                     <th>Status</th>
                     <th>Bookings</th>
-                    <th>Normal trips & tour packages</th>
+                    <th>Tour packages</th>
                     <th>Occupancy</th>
                     <th>Gross booked</th>
                     <th>Net collections</th>

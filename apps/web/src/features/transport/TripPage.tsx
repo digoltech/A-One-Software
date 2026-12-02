@@ -85,10 +85,9 @@ export function TripPage({
   const { user } = useAuth();
   const [trips, setTrips] = useState<Trip[]>(initialPage?.data ?? []);
   const [drafts, setDrafts] = useState<TripDraft[]>([]);
-  const [tripType, setTripType] = useState("");
-  const [priceTrip, setPriceTrip] = useState<Trip|null>(null);
-  const [duplicateTrip, setDuplicateTrip] = useState<Trip|null>(null);
-  const [shareTrip, setShareTrip] = useState<Trip|null>(null);
+  const [priceTrip, setPriceTrip] = useState<Trip | null>(null);
+  const [duplicateTrip, setDuplicateTrip] = useState<Trip | null>(null);
+  const [shareTrip, setShareTrip] = useState<Trip | null>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -141,7 +140,6 @@ export function TripPage({
         visibility,
         travelDate: travelDateFilter,
         routeId: routeFilter,
-        type: tripType,
         ...(branchFilter ? { branchId: branchFilter } : {}),
         ...(employeeFilter ? { employee: employeeFilter } : {}),
       });
@@ -159,7 +157,18 @@ export function TripPage({
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, employeeFilter, page, pageSize, search, status, visibility, draftVisibility, travelDateFilter, routeFilter, tripType]);
+  }, [
+    branchFilter,
+    employeeFilter,
+    page,
+    pageSize,
+    search,
+    status,
+    visibility,
+    draftVisibility,
+    travelDateFilter,
+    routeFilter,
+  ]);
   useEffect(() => {
     if (mode !== "list") return;
     if (skipInitialLoad.current) {
@@ -171,8 +180,19 @@ export function TripPage({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load, mode]);
-  useEffect(()=>{ if(mode!=="list")return; void getTripDrafts(draftVisibility).then(setDrafts).catch(()=>{}); },[mode, draftVisibility]);
-  useEffect(()=>{ const timer=window.setTimeout(()=>{if(new URLSearchParams(window.location.search).has("draftSaved")) setMessage("Trip draft saved. Resume it from the Drafts list.");},0);return()=>window.clearTimeout(timer); },[]);
+  useEffect(() => {
+    if (mode !== "list") return;
+    void getTripDrafts(draftVisibility)
+      .then(setDrafts)
+      .catch(() => {});
+  }, [mode, draftVisibility]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).has("draftSaved"))
+        setMessage("Trip draft saved. Resume it from the Drafts list.");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (mode !== "list") return;
     const timer = window.setTimeout(() => {
@@ -356,7 +376,6 @@ export function TripPage({
         };
         setOriginalStatus(trip.status);
         setForm({
-          type: trip.type,
           tripCode: trip.tripCode,
           agencyId:
             (trip as Trip & { agencyId?: string }).agencyId ??
@@ -505,10 +524,9 @@ export function TripPage({
                 {routes
                   .filter(
                     (route) =>
-                      route.type === (form.type || "TRANSPORT") &&
-                      (user?.role !== "SUPER_ADMIN" ||
-                        (route as Route & { agencyId?: string }).agencyId ===
-                          form.agencyId),
+                      user?.role !== "SUPER_ADMIN" ||
+                      (route as Route & { agencyId?: string }).agencyId ===
+                        form.agencyId,
                   )
                   .map((route) => (
                     <option key={route.id} value={route.id}>
@@ -529,7 +547,9 @@ export function TripPage({
                 {buses
                   .filter(
                     (bus) =>
-                      (!form.branchId || bus.branch.id === form.branchId || bus.branchIds?.includes(form.branchId)) &&
+                      (!form.branchId ||
+                        bus.branch.id === form.branchId ||
+                        bus.branchIds?.includes(form.branchId)) &&
                       (user?.role !== "SUPER_ADMIN" ||
                         (bus as Bus & { agencyId?: string }).agencyId ===
                           form.agencyId),
@@ -553,7 +573,9 @@ export function TripPage({
                 {drivers
                   .filter(
                     (driver) =>
-                      (!form.branchId || driver.branch.id === form.branchId || driver.branchIds?.includes(form.branchId)) &&
+                      (!form.branchId ||
+                        driver.branch.id === form.branchId ||
+                        driver.branchIds?.includes(form.branchId)) &&
                       (user?.role !== "SUPER_ADMIN" ||
                         (driver as Driver & { agencyId?: string }).agencyId ===
                           form.agencyId),
@@ -729,36 +751,69 @@ export function TripPage({
           mobileCards
           compactCards
           className="ownership-table trip-ownership-table"
-          title="Normal trips & tour packages"
-          exportRows={(scope) => fetchAllPages((nextPage) => getTrips({
-            page: String(nextPage), limit: "100",
-            search: scope === "filtered" ? search : "",
-            status: scope === "filtered" ? status : "",
-            travelDate: scope === "filtered" ? travelDateFilter : "",
-            routeId: scope === "filtered" ? routeFilter : "",
-            type: scope === "filtered" ? tripType : "",
-            visibility,
-            ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
-            ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
-          }))}
-          deletionResource={can("cancel") && visibility === "active" ? "trips" : undefined}
+          title="Tour packages"
+          exportRows={(scope) =>
+            fetchAllPages((nextPage) =>
+              getTrips({
+                page: String(nextPage),
+                limit: "100",
+                search: scope === "filtered" ? search : "",
+                status: scope === "filtered" ? status : "",
+                travelDate: scope === "filtered" ? travelDateFilter : "",
+                routeId: scope === "filtered" ? routeFilter : "",
+                visibility,
+                ...(scope === "filtered" && branchFilter
+                  ? { branchId: branchFilter }
+                  : {}),
+                ...(scope === "filtered" && employeeFilter
+                  ? { employee: employeeFilter }
+                  : {}),
+              }),
+            )
+          }
+          deletionResource={
+            can("cancel") && visibility === "active" ? "trips" : undefined
+          }
           onBulkDeleteComplete={() => void load()}
-          selectionActions={(selectedRows) => can("create") && selectedRows.length === 1 ? (
-            <button type="button" className="data-table-selection-action" onClick={() => setDuplicateTrip(selectedRows[0])}>
-              <Copy size={16} /> Duplicate {selectedRows[0].type === "TOUR" ? "tour package" : "normal trip"}
-            </button>
-          ) : null}
+          selectionActions={(selectedRows) =>
+            can("create") && selectedRows.length === 1 ? (
+              <button
+                type="button"
+                className="data-table-selection-action"
+                onClick={() => setDuplicateTrip(selectedRows[0])}
+              >
+                <Copy size={16} /> Duplicate tour package
+              </button>
+            ) : null
+          }
           data={trips}
           rowKey={(trip) => trip.id}
           rowClassName={(trip) =>
-            trip.status === "CANCELLED" ? "trip-row-cancelled" : isPastTrip(trip) ? "trip-row-past" : undefined
+            trip.status === "CANCELLED"
+              ? "trip-row-cancelled"
+              : isPastTrip(trip)
+                ? "trip-row-past"
+                : undefined
           }
           loading={loading}
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search trip code or route"
           filters={[
-            { id: "visibility", label: "Records", value: visibility, onChange: value => {setVisibility(value);setPage(1);}, options:[{value:"active",label:"Active records"},{value:"deleted",label:"Deleted records"},{value:"all",label:"All records"}] },
+            {
+              id: "visibility",
+              label: "Records",
+              value: visibility,
+              onChange: (value) => {
+                setVisibility(value);
+                setPage(1);
+              },
+              options: [
+                { value: "active", label: "Active records" },
+                { value: "deleted", label: "Deleted records" },
+                { value: "all", label: "All records" },
+              ],
+            },
             {
               id: "branch",
               label: "Branch",
@@ -781,7 +836,6 @@ export function TripPage({
               },
               options: employees.map((e) => ({ value: e.name, label: e.name })),
             },
-            { id:"type", label:"Trip type", value:tripType, onChange:value=>{setTripType(value);setPage(1);}, options:[{value:"TOUR",label:"Tour packages"},{value:"TRANSPORT",label:"Normal trips"}] },
             {
               id: "status",
               label: "Status",
@@ -822,37 +876,126 @@ export function TripPage({
           toolbarActions={
             <>
               <details className="trip-drafts-menu">
-                <summary>Drafts{drafts.length > 0 ? ` (${drafts.length})` : ""}</summary>
+                <summary>
+                  Drafts{drafts.length > 0 ? ` (${drafts.length})` : ""}
+                </summary>
                 <div className="trip-drafts-menu-content">
-                  <label>Records <select value={draftVisibility} onChange={event => setDraftVisibility(event.target.value)}><option value="active">Active</option><option value="deleted">Deleted</option><option value="all">All</option></select></label>
-                  {drafts.length === 0 ? <p>No drafts in this view.</p> : <ul>{drafts.map(draft => {
-                    const data = draft.data as { draft?: { routeName?: string; source?: string } };
-                    return <li key={draft.id}><div><strong>{data.draft?.routeName || data.draft?.source || draft.tripCode}</strong><span>{draft.deletedAt ? `Deleted ${new Date(draft.deletedAt).toLocaleDateString(formattingLocale)}` : `Saved ${new Date(draft.updatedAt).toLocaleDateString(formattingLocale)}`}</span></div>{draft.deletedAt ? <RestoreRecordButton deletedAt={draft.deletedAt} purgeAt={draft.purgeAt} onRestore={async () => { await restoreTripDraft(draft.id); await load(); }} /> : <><Link className="button button-secondary" href={`/dashboard/trips/new?draft=${encodeURIComponent(draft.id)}`}>Resume</Link><button className="trip-draft-delete" type="button" aria-label={`Delete draft ${draft.tripCode}`} onClick={async () => { if (!window.confirm("Move this draft to Deleted? It can be restored for six months.")) return; await deleteTripDraft(draft.id); await load(); }}>Delete</button></>}</li>;
-                  })}</ul>}
+                  <label>
+                    Records{" "}
+                    <select
+                      value={draftVisibility}
+                      onChange={(event) =>
+                        setDraftVisibility(event.target.value)
+                      }
+                    >
+                      <option value="active">Active</option>
+                      <option value="deleted">Deleted</option>
+                      <option value="all">All</option>
+                    </select>
+                  </label>
+                  {drafts.length === 0 ? (
+                    <p>No drafts in this view.</p>
+                  ) : (
+                    <ul>
+                      {drafts.map((draft) => {
+                        const data = draft.data as {
+                          draft?: { routeName?: string; source?: string };
+                        };
+                        return (
+                          <li key={draft.id}>
+                            <div>
+                              <strong>
+                                {data.draft?.routeName ||
+                                  data.draft?.source ||
+                                  draft.tripCode}
+                              </strong>
+                              <span>
+                                {draft.deletedAt
+                                  ? `Deleted ${new Date(draft.deletedAt).toLocaleDateString(formattingLocale)}`
+                                  : `Saved ${new Date(draft.updatedAt).toLocaleDateString(formattingLocale)}`}
+                              </span>
+                            </div>
+                            {draft.deletedAt ? (
+                              <RestoreRecordButton
+                                deletedAt={draft.deletedAt}
+                                purgeAt={draft.purgeAt}
+                                onRestore={async () => {
+                                  await restoreTripDraft(draft.id);
+                                  await load();
+                                }}
+                              />
+                            ) : (
+                              <>
+                                <Link
+                                  className="button button-secondary"
+                                  href={`/dashboard/trips/new?draft=${encodeURIComponent(draft.id)}`}
+                                >
+                                  Resume
+                                </Link>
+                                <button
+                                  className="trip-draft-delete"
+                                  type="button"
+                                  aria-label={`Delete draft ${draft.tripCode}`}
+                                  onClick={async () => {
+                                    if (
+                                      !window.confirm(
+                                        "Move this draft to Deleted? It can be restored for six months.",
+                                      )
+                                    )
+                                      return;
+                                    await deleteTripDraft(draft.id);
+                                    await load();
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               </details>
               {can("create") && (
-              <Link
-                prefetch={false}
-                className="button button-primary"
-                href="/dashboard/trips/new"
-              >
-                <Plus size={16} />
-                <Translate text="Add trip" />
-              </Link>
+                <Link
+                  prefetch={false}
+                  className="button button-primary"
+                  href="/dashboard/trips/new"
+                >
+                  <Plus size={16} />
+                  <Translate text="Add tour package" />
+                </Link>
               )}
             </>
           }
           columns={[
             {
               id: "code",
-              header: "Trip & route",
-              sortValue: (trip) => `${trip.tripCode} ${trip.route.source} ${trip.route.destination} ${trip.route.name}`,
+              header: "Tour package & route",
+              sortValue: (trip) =>
+                `${trip.tripCode} ${trip.route.source} ${trip.route.destination} ${trip.route.name}`,
               render: (trip) => (
                 <div className="trip-table-journey">
-                  {trip.deletedAt ? <strong>{trip.tripCode}</strong> : <Link prefetch={false} className="text-link" href={`/dashboard/trips/${trip.id}`}><strong>{trip.tripCode}</strong></Link>}
-                  {isPastTrip(trip) && trip.status !== "CANCELLED" && <span className="trip-past-label">Past {trip.type === "TOUR" ? "tour package" : "normal trip"}</span>}
-                  <span>{trip.route.source} → {trip.route.destination || "Multiple locations"}</span>
+                  {trip.deletedAt ? (
+                    <strong>{trip.tripCode}</strong>
+                  ) : (
+                    <Link
+                      prefetch={false}
+                      className="text-link"
+                      href={`/dashboard/trips/${trip.id}`}
+                    >
+                      <strong>{trip.tripCode}</strong>
+                    </Link>
+                  )}
+                  {isPastTrip(trip) && trip.status !== "CANCELLED" && (
+                    <span className="trip-past-label">Past tour package</span>
+                  )}
+                  <span>
+                    {trip.route.source} →{" "}
+                    {trip.route.destination || "Multiple locations"}
+                  </span>
                   <small>{trip.route.name}</small>
                 </div>
               ),
@@ -860,69 +1003,165 @@ export function TripPage({
             {
               id: "type",
               header: "Type",
-              render: (trip) =>
-                <Badge className={trip.type === "TOUR" ? "trip-type-badge trip-type-tour" : "trip-type-badge trip-type-transport"}>{trip.type === "TOUR" ? "Tour package" : "Normal trip"}</Badge>,
+              render: () => (
+                <Badge className="trip-type-badge trip-type-tour">
+                  Tour package
+                </Badge>
+              ),
             },
             {
               id: "date",
               header: "Date · time · status",
               sortValue: (trip) => new Date(trip.travelDate),
-              render: (trip) =>
-                <div className="trip-date-status"><span>{new Date(trip.travelDate).toLocaleDateString(formattingLocale, {
-                  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-                })}</span><small>{trip.departureTime ? `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${trip.arrivalTime ? new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Arrival not set"}` : trip.returnDate ? `Return ${new Date(trip.returnDate).toLocaleDateString(formattingLocale,{day:"numeric",month:"short",timeZone:"UTC"})}` : "Time not set"}</small><Badge className={trip.status === "CANCELLED" ? "trip-status-cancelled" : "trip-status-active"}>{trip.status.replaceAll("_", " ")}</Badge>{isPastTrip(trip) && trip.status !== "CANCELLED" && <Badge className="trip-status-past">Past trip</Badge>}</div>,
+              render: (trip) => (
+                <div className="trip-date-status">
+                  <span>
+                    {new Date(trip.travelDate).toLocaleDateString(
+                      formattingLocale,
+                      {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      },
+                    )}
+                  </span>
+                  <small>
+                    {trip.departureTime
+                      ? `${new Date(trip.departureTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} – ${trip.arrivalTime ? new Date(trip.arrivalTime).toLocaleTimeString(formattingLocale, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "Arrival not set"}`
+                      : trip.returnDate
+                        ? `Return ${new Date(trip.returnDate).toLocaleDateString(formattingLocale, { day: "numeric", month: "short", timeZone: "UTC" })}`
+                        : "Time not set"}
+                  </small>
+                  <Badge
+                    className={
+                      trip.status === "CANCELLED"
+                        ? "trip-status-cancelled"
+                        : "trip-status-active"
+                    }
+                  >
+                    {trip.status.replaceAll("_", " ")}
+                  </Badge>
+                  {isPastTrip(trip) && trip.status !== "CANCELLED" && (
+                    <Badge className="trip-status-past">Past trip</Badge>
+                  )}
+                </div>
+              ),
             },
-            { id: "ownership", header: "Branch · added by", exportValue: (trip) => `${(trip.branchNames ?? [trip.branch.name]).join(", ")} · ${trip.addedBy ?? "Unknown"}`, render: (trip) => <RecordOwnershipCell branchNames={trip.branchNames ?? [trip.branch.name]} addedBy={trip.addedBy} /> },
+            {
+              id: "ownership",
+              header: "Branch · added by",
+              exportValue: (trip) =>
+                `${(trip.branchNames ?? [trip.branch.name]).join(", ")} · ${trip.addedBy ?? "Unknown"}`,
+              render: (trip) => (
+                <RecordOwnershipCell
+                  branchNames={trip.branchNames ?? [trip.branch.name]}
+                  addedBy={trip.addedBy}
+                />
+              ),
+            },
             {
               id: "resources",
               header: "Bus · driver",
-              sortValue: (trip) => `${trip.bus?.busNumber ?? ""} ${trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : ""}`,
-              render: (trip) => <div className="trip-table-resources"><span><small>Bus</small>{trip.bus?.busNumber ?? "—"}</span><span><small>Driver</small>{trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : "—"}</span></div>,
+              sortValue: (trip) =>
+                `${trip.bus?.busNumber ?? ""} ${trip.driver ? `${trip.driver.firstName} ${trip.driver.lastName}` : ""}`,
+              render: (trip) => (
+                <div className="trip-table-resources">
+                  <span>
+                    <small>Bus</small>
+                    {trip.bus?.busNumber ?? "—"}
+                  </span>
+                  <span>
+                    <small>Driver</small>
+                    {trip.driver
+                      ? `${trip.driver.firstName} ${trip.driver.lastName}`
+                      : "—"}
+                  </span>
+                </div>
+              ),
             },
             {
               id: "fare",
               header: "Prices",
               sortable: false,
-              render: (trip) => <button type="button" className="trip-check-prices" onClick={()=>setPriceTrip(trip)}>Check price</button>,
+              render: (trip) => (
+                <button
+                  type="button"
+                  className="trip-check-prices"
+                  onClick={() => setPriceTrip(trip)}
+                >
+                  Check price
+                </button>
+              ),
             },
             {
               id: "actions",
               header: "Actions",
               sortable: false,
-              render: (trip) => <div className="table-actions">
-                {trip.deletedAt ? (
-                  can("cancel") && <RestoreRecordButton deletedAt={trip.deletedAt} purgeAt={trip.purgeAt} onRestore={async()=>{await restoreTransportRecord("trips",trip.id);await load();}} />
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="button button-secondary record-edit-link"
-                      onClick={() => setShareTrip(trip)}
-                      title="Share trip/tour via WhatsApp or brochure"
-                    >
-                      <Share2 size={15} /> Share
-                    </button>
-                    {can("create") && (
+              render: (trip) => (
+                <div className="table-actions">
+                  {trip.deletedAt ? (
+                    can("cancel") && (
+                      <RestoreRecordButton
+                        deletedAt={trip.deletedAt}
+                        purgeAt={trip.purgeAt}
+                        onRestore={async () => {
+                          await restoreTransportRecord("trips", trip.id);
+                          await load();
+                        }}
+                      />
+                    )
+                  ) : (
+                    <>
                       <button
                         type="button"
-                        className="button button-secondary trip-duplicate-row"
-                        onClick={() => setDuplicateTrip(trip)}
-                        aria-label={`Duplicate ${trip.tripCode}`}
+                        className="button button-secondary record-edit-link"
+                        onClick={() => setShareTrip(trip)}
+                        title="Share trip/tour via WhatsApp or brochure"
                       >
-                        <Copy size={15} /> Duplicate
+                        <Share2 size={15} /> Share
                       </button>
-                    )}
-                    {can("update") ? <EditRecordLink href={`/dashboard/trips/${trip.id}/edit`} /> : "—"}
-                  </>
-                )}
-              </div>,
+                      {can("create") && (
+                        <button
+                          type="button"
+                          className="button button-secondary trip-duplicate-row"
+                          onClick={() => setDuplicateTrip(trip)}
+                          aria-label={`Duplicate ${trip.tripCode}`}
+                        >
+                          <Copy size={15} /> Duplicate
+                        </button>
+                      )}
+                      {can("update") ? (
+                        <EditRecordLink
+                          href={`/dashboard/trips/${trip.id}/edit`}
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </>
+                  )}
+                </div>
+              ),
             },
           ]}
         />
       )}
-      {priceTrip && <TripPriceDialog trip={priceTrip} locale={formattingLocale} onClose={() => setPriceTrip(null)} />}
-      {duplicateTrip && <DuplicateTripDialog trip={duplicateTrip} onClose={() => setDuplicateTrip(null)} />}
-      {shareTrip && <TripShareModal trip={shareTrip} onClose={() => setShareTrip(null)} />}
+      {priceTrip && (
+        <TripPriceDialog
+          trip={priceTrip}
+          locale={formattingLocale}
+          onClose={() => setPriceTrip(null)}
+        />
+      )}
+      {duplicateTrip && (
+        <DuplicateTripDialog
+          trip={duplicateTrip}
+          onClose={() => setDuplicateTrip(null)}
+        />
+      )}
+      {shareTrip && (
+        <TripShareModal trip={shareTrip} onClose={() => setShareTrip(null)} />
+      )}
       {mode !== "list" && !can(editingId ? "update" : "create") && (
         <div className="state-message">
           {t("You do not have permission to change this record.")}

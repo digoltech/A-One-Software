@@ -15,7 +15,12 @@ import {
   protectLastOwner,
   teamError,
 } from "./team-policy.js";
-import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
+import {
+  deletionData,
+  restoreData,
+  visibilityWhere,
+  type Visibility,
+} from "./soft-delete.service.js";
 import { recordAttribution } from "./record-attribution.service.js";
 import { appCache } from "../utils/in-memory-cache.js";
 
@@ -37,7 +42,11 @@ export function normalizeStatus(
   return undefined;
 }
 
-export function canManageAgency(context: AuthContext, _agencyId?: string | null) {
+export function canManageAgency(
+  context: AuthContext,
+  _agencyId?: string | null,
+) {
+  void _agencyId;
   return ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role);
 }
 
@@ -46,10 +55,15 @@ export function canManageBranch(
   _agencyId: string | null,
   branchId: string | null,
 ) {
-  if (["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role)) return true;
+  void _agencyId;
+  if (["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role))
+    return true;
   if (!isBranchScoped(context)) return true;
   if (!branchId) return false;
-  return context.branchId === branchId || Boolean(context.branchIds?.includes(branchId));
+  return (
+    context.branchId === branchId ||
+    Boolean(context.branchIds?.includes(branchId))
+  );
 }
 
 function ensureAgencyAccess(context: AuthContext, agencyId?: string | null) {
@@ -72,7 +86,10 @@ function ensureBranchAccess(
   branchId: string | null,
   branchIds: string[] = [],
 ) {
-  if (!canManageBranch(context, agencyId, branchId) && !branchIds.some((id) => canManageBranch(context, agencyId, id))) {
+  if (
+    !canManageBranch(context, agencyId, branchId) &&
+    !branchIds.some((id) => canManageBranch(context, agencyId, id))
+  ) {
     const error = new Error(
       "You do not have access to this branch",
     ) as Error & {
@@ -124,6 +141,7 @@ function parseListResponse<T>(
 }
 
 export async function getDashboardSummary(_context: AuthContext) {
+  void _context;
   const [
     totalBranches,
     totalAgents,
@@ -199,6 +217,7 @@ export async function listAgencies(context: AuthContext, query: AgencyQuery) {
 }
 
 export async function getAgency(context: AuthContext, _agencyId: string) {
+  void _agencyId;
   ensureAgencyAccess(context);
   const [profile, branchCount, agentCount] = await Promise.all([
     prisma.companyProfile.findUnique({ where: { id: "default" } }),
@@ -286,12 +305,22 @@ export async function updateAgency(
     where: { id: "default" },
     update: {
       ...(data.name !== undefined ? { name: data.name.trim() } : {}),
-      ...(data.email !== undefined ? { email: data.email?.trim() || null } : {}),
-      ...(data.phone !== undefined ? { phone: data.phone?.trim() || null } : {}),
-      ...(data.address !== undefined ? { address: data.address?.trim() || null } : {}),
+      ...(data.email !== undefined
+        ? { email: data.email?.trim() || null }
+        : {}),
+      ...(data.phone !== undefined
+        ? { phone: data.phone?.trim() || null }
+        : {}),
+      ...(data.address !== undefined
+        ? { address: data.address?.trim() || null }
+        : {}),
       ...(data.city !== undefined ? { city: data.city?.trim() || null } : {}),
-      ...(data.state !== undefined ? { state: data.state?.trim() || null } : {}),
-      ...(data.country !== undefined ? { country: data.country?.trim() || null } : {}),
+      ...(data.state !== undefined
+        ? { state: data.state?.trim() || null }
+        : {}),
+      ...(data.country !== undefined
+        ? { country: data.country?.trim() || null }
+        : {}),
     },
     create: {
       id: "default",
@@ -306,8 +335,16 @@ export async function updateAgency(
   });
 }
 
-export async function deactivateAgency(_context: AuthContext, _agencyId: string) {
-  teamError("Cannot deactivate the master company profile in standalone mode", 400);
+export async function deactivateAgency(
+  _context: AuthContext,
+  _agencyId: string,
+) {
+  void _context;
+  void _agencyId;
+  teamError(
+    "Cannot deactivate the master company profile in standalone mode",
+    400,
+  );
 }
 
 export async function listBranches(
@@ -322,6 +359,7 @@ export async function listBranches(
     status?: RecordStatus | "ALL";
   },
 ) {
+  void _agencyId;
   const page = Number(query.page ?? 1);
   const limit = Number(query.limit ?? 20);
   const search = (query.search ?? "").trim();
@@ -341,7 +379,13 @@ export async function listBranches(
   const where: Prisma.BranchWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(isBranchScoped(context)
-      ? { id: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }
+      ? {
+          id: {
+            in: context.branchIds?.length
+              ? context.branchIds
+              : [context.branchId ?? "__missing__"],
+          },
+        }
       : {}),
     ...(status && status !== "ALL" ? { status } : {}),
     ...searchClause,
@@ -466,9 +510,10 @@ export async function createBranch(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      const duplicate = new Error(
-        "Branch code already exists",
-      ) as Error & { statusCode?: number; code?: string };
+      const duplicate = new Error("Branch code already exists") as Error & {
+        statusCode?: number;
+        code?: string;
+      };
       duplicate.statusCode = 409;
       duplicate.code = "CONFLICT";
       throw duplicate;
@@ -548,9 +593,10 @@ export async function updateBranch(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      const duplicate = new Error(
-        "Branch code already exists",
-      ) as Error & { statusCode?: number; code?: string };
+      const duplicate = new Error("Branch code already exists") as Error & {
+        statusCode?: number;
+        code?: string;
+      };
       duplicate.statusCode = 409;
       duplicate.code = "CONFLICT";
       throw duplicate;
@@ -612,10 +658,7 @@ export async function listAgents(
 ) {
   const page = Number(query.page ?? 1);
   const limit = Number(query.limit ?? 20);
-  const searchTokens = (query.search ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const searchTokens = (query.search ?? "").trim().split(/\s+/).filter(Boolean);
   const status = normalizeStatus(query.status as string | undefined);
   const branchId = query.branchId?.trim() || undefined;
 
@@ -647,7 +690,11 @@ export async function listAgents(
         ? { code: "AGENT" }
         : {
             OR: [
-              { code: { in: ["AGENT", "BRANCH_ADMIN", "ADMIN", "AGENCY_ADMIN"] } },
+              {
+                code: {
+                  in: ["AGENT", "BRANCH_ADMIN", "ADMIN", "AGENCY_ADMIN"],
+                },
+              },
               { isSystem: false },
             ],
           },
@@ -655,7 +702,16 @@ export async function listAgents(
     ...(branchId
       ? { AND: [{ OR: [{ branchId }, { branchIds: { has: branchId } }] }] }
       : isBranchScoped(context)
-        ? { AND: [{ OR: [{ branchId: { in: allowedBranchIds } }, { branchIds: { hasSome: allowedBranchIds } }] }] }
+        ? {
+            AND: [
+              {
+                OR: [
+                  { branchId: { in: allowedBranchIds } },
+                  { branchIds: { hasSome: allowedBranchIds } },
+                ],
+              },
+            ],
+          }
         : {}),
     ...(searchTokens.length
       ? {
@@ -707,12 +763,7 @@ export async function listAgents(
   }));
   const rows = await recordAttribution("User", mapped);
 
-  return parseListResponse(
-    rows,
-    page,
-    limit,
-    total,
-  );
+  return parseListResponse(rows, page, limit, total);
 }
 
 export async function getAgent(context: AuthContext, agentId: string) {
@@ -746,19 +797,28 @@ export async function getAgent(context: AuthContext, agentId: string) {
   };
 }
 
-export async function getAgentPerformance(context: AuthContext, agentId: string) {
+export async function getAgentPerformance(
+  context: AuthContext,
+  agentId: string,
+) {
   assertTeamManager(context);
   const agent = await prisma.user.findUnique({
     where: { id: agentId },
     select: { id: true, branchId: true, branchIds: true },
   });
   if (!agent) {
-    const error = new Error("Agent not found") as Error & { statusCode?: number };
+    const error = new Error("Agent not found") as Error & {
+      statusCode?: number;
+    };
     error.statusCode = 404;
     throw error;
   }
   if (isBranchScoped(context)) {
-    const allowed = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+    const allowed = context.branchIds?.length
+      ? context.branchIds
+      : context.branchId
+        ? [context.branchId]
+        : [];
     if (agent.branchId && !allowed.includes(agent.branchId)) {
       const error = new Error("Forbidden") as Error & { statusCode?: number };
       error.statusCode = 403;
@@ -777,11 +837,6 @@ export async function getAgentPerformance(context: AuthContext, agentId: string)
       totalAmount: true,
       commissionAmount: true,
       createdAt: true,
-      trip: {
-        select: {
-          type: true,
-        },
-      },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -790,22 +845,45 @@ export async function getAgentPerformance(context: AuthContext, agentId: string)
   const confirmedBookings = bookings.filter((b) => b.status === "CONFIRMED");
   const cancelledBookings = bookings.filter((b) => b.status === "CANCELLED");
 
-  const totalBookingValue = confirmedBookings.reduce((sum, b) => sum + Number(b.totalAmount || 0), 0);
-  const totalCommission = confirmedBookings.reduce((sum, b) => sum + Number(b.commissionAmount || 0), 0);
-  const cancellationRate = totalBookings > 0 ? (cancelledBookings.length / totalBookings) * 100 : 0;
-  const averageBookingValue = confirmedBookings.length > 0 ? totalBookingValue / confirmedBookings.length : 0;
+  const totalBookingValue = confirmedBookings.reduce(
+    (sum, b) => sum + Number(b.totalAmount || 0),
+    0,
+  );
+  const totalCommission = confirmedBookings.reduce(
+    (sum, b) => sum + Number(b.commissionAmount || 0),
+    0,
+  );
+  const cancellationRate =
+    totalBookings > 0 ? (cancelledBookings.length / totalBookings) * 100 : 0;
+  const averageBookingValue =
+    confirmedBookings.length > 0
+      ? totalBookingValue / confirmedBookings.length
+      : 0;
 
-  const monthlyMap = new Map<string, { month: string; bookings: number; value: number; commission: number }>();
+  const monthlyMap = new Map<
+    string,
+    { month: string; bookings: number; value: number; commission: number }
+  >();
   const now = new Date();
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-    const key = d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
+    );
+    const key = d.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
     monthlyMap.set(key, { month: key, bookings: 0, value: 0, commission: 0 });
   }
 
   for (const b of confirmedBookings) {
     const date = new Date(b.createdAt);
-    const key = date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+    const key = date.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
     if (monthlyMap.has(key)) {
       const item = monthlyMap.get(key)!;
       item.bookings += 1;
@@ -813,9 +891,6 @@ export async function getAgentPerformance(context: AuthContext, agentId: string)
       item.commission += Number(b.commissionAmount || 0);
     }
   }
-
-  const transportCount = bookings.filter((b) => b.trip?.type === "TRANSPORT").length;
-  const tourCount = bookings.filter((b) => b.trip?.type === "TOUR").length;
 
   return {
     totalBookings,
@@ -826,10 +901,6 @@ export async function getAgentPerformance(context: AuthContext, agentId: string)
     cancellationRate,
     averageBookingValue,
     monthly: Array.from(monthlyMap.values()),
-    tripTypes: {
-      transport: transportCount,
-      tour: tourCount,
-    },
   };
 }
 
@@ -860,7 +931,11 @@ export async function createAgent(
   }
 
   if (isBranchScoped(context)) {
-    const allowedBranchIds = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
+    const allowedBranchIds = context.branchIds?.length
+      ? context.branchIds
+      : context.branchId
+        ? [context.branchId]
+        : [];
     if (!allowedBranchIds.length) {
       const error = new Error(
         "Your account is not assigned to a branch",
@@ -877,14 +952,21 @@ export async function createAgent(
       error.code = "FORBIDDEN";
       throw error;
     }
-    if (data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId)))
+    if (
+      data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId))
+    )
       teamError("You can only assign agents to your branches", 403);
     data.branchId = data.branchId ?? context.branchId;
     data.branchIds = data.branchIds ?? (data.branchId ? [data.branchId] : []);
   }
-  const branchIds = [...new Set(data.branchIds ?? (data.branchId ? [data.branchId] : []))];
-  if (data.branchId && !branchIds.includes(data.branchId)) teamError("Include the primary branch in the selected branches", 400);
-  await Promise.all(branchIds.map((branchId) => assertActiveBranch("default", branchId)));
+  const branchIds = [
+    ...new Set(data.branchIds ?? (data.branchId ? [data.branchId] : [])),
+  ];
+  if (data.branchId && !branchIds.includes(data.branchId))
+    teamError("Include the primary branch in the selected branches", 400);
+  await Promise.all(
+    branchIds.map((branchId) => assertActiveBranch("default", branchId)),
+  );
 
   const role = data.roleId
     ? await prisma.role.findFirst({
@@ -892,7 +974,9 @@ export async function createAgent(
           id: data.roleId,
           deletedAt: null,
           OR: [
-            { code: { in: ["AGENT", "BRANCH_ADMIN", "ADMIN", "AGENCY_ADMIN"] } },
+            {
+              code: { in: ["AGENT", "BRANCH_ADMIN", "ADMIN", "AGENCY_ADMIN"] },
+            },
             { isSystem: false },
           ],
         },
@@ -1041,13 +1125,29 @@ export async function updateAgent(
   }
 
   if (isBranchScoped(context)) {
-    const allowedBranchIds = context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : [];
-    if (data.branchId !== undefined && data.branchId !== null && !allowedBranchIds.includes(data.branchId))
+    const allowedBranchIds = context.branchIds?.length
+      ? context.branchIds
+      : context.branchId
+        ? [context.branchId]
+        : [];
+    if (
+      data.branchId !== undefined &&
+      data.branchId !== null &&
+      !allowedBranchIds.includes(data.branchId)
+    )
       teamError("You can only assign agents to your branches", 403);
-    if (data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId)))
+    if (
+      data.branchIds?.some((branchId) => !allowedBranchIds.includes(branchId))
+    )
       teamError("You can only assign agents to your branches", 403);
-    if ((data.branchId !== undefined || data.branchIds !== undefined) && agent.branchIds.some((branchId) => !allowedBranchIds.includes(branchId)))
-      teamError("An administrator must change this member's branch assignment", 403);
+    if (
+      (data.branchId !== undefined || data.branchIds !== undefined) &&
+      agent.branchIds.some((branchId) => !allowedBranchIds.includes(branchId))
+    )
+      teamError(
+        "An administrator must change this member's branch assignment",
+        403,
+      );
   }
 
   let roleId: string | undefined;
@@ -1077,12 +1177,26 @@ export async function updateAgent(
   const nextRole = roleId
     ? await prisma.role.findUniqueOrThrow({ where: { id: roleId } })
     : agent.role;
-  if (nextRole.deletedAt) teamError("Restore the role before assigning it", 409);
-  const nextBranchId = data.branchId !== undefined ? data.branchId : agent.branchId;
-  const branchIds = [...new Set(data.branchIds ?? (data.branchId !== undefined ? nextBranchId ? [nextBranchId] : [] : agent.branchIds))];
-  if (nextBranchId && !branchIds.includes(nextBranchId)) teamError("Include the primary branch in the selected branches", 400);
+  if (nextRole.deletedAt)
+    teamError("Restore the role before assigning it", 409);
+  const nextBranchId =
+    data.branchId !== undefined ? data.branchId : agent.branchId;
+  const branchIds = [
+    ...new Set(
+      data.branchIds ??
+        (data.branchId !== undefined
+          ? nextBranchId
+            ? [nextBranchId]
+            : []
+          : agent.branchIds),
+    ),
+  ];
+  if (nextBranchId && !branchIds.includes(nextBranchId))
+    teamError("Include the primary branch in the selected branches", 400);
   if (data.branchId !== undefined || data.branchIds !== undefined)
-    await Promise.all(branchIds.map((branchId) => assertActiveBranch("default", branchId)));
+    await Promise.all(
+      branchIds.map((branchId) => assertActiveBranch("default", branchId)),
+    );
   if (
     nextRole.isSystem ||
     nextRole.scope === "BRANCH" ||
@@ -1122,7 +1236,9 @@ export async function updateAgent(
         ...(data.branchId !== undefined
           ? { branchId: data.branchId ?? null }
           : {}),
-        ...(data.branchIds !== undefined || data.branchId !== undefined ? { branchIds } : {}),
+        ...(data.branchIds !== undefined || data.branchId !== undefined
+          ? { branchIds }
+          : {}),
         ...(data.status !== undefined ? { status: data.status } : {}),
         ...(roleId ? { roleId } : {}),
       },
@@ -1169,7 +1285,12 @@ export async function updateAgent(
       { changedFields },
       updated.branchId,
     );
-  return { ...updated, agencyId: "default", agency: { name: "A-One" }, passwordHash: undefined };
+  return {
+    ...updated,
+    agencyId: "default",
+    agency: { name: "A-One" },
+    passwordHash: undefined,
+  };
 }
 
 export async function deactivateAgent(context: AuthContext, agentId: string) {
@@ -1216,24 +1337,49 @@ export async function deactivateAgent(context: AuthContext, agentId: string) {
     {},
     agent.branchId,
   );
-  return { ...updated, agencyId: "default", agency: { name: "A-One" }, passwordHash: undefined };
+  return {
+    ...updated,
+    agencyId: "default",
+    agency: { name: "A-One" },
+    passwordHash: undefined,
+  };
 }
 
 export const agencyListSchema = { page: 1, limit: 20 } as const;
 
 export type ManagementDeletionResource = "agencies" | "branches" | "agents";
 
-export async function deleteManagementRecord(context: AuthContext, resource: ManagementDeletionResource, id: string) {
+export async function deleteManagementRecord(
+  context: AuthContext,
+  resource: ManagementDeletionResource,
+  id: string,
+) {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
     const deletion = deletionData(now);
     if (resource === "agencies") {
-      teamError("The master company profile cannot be deleted in standalone mode", 400);
+      teamError(
+        "The master company profile cannot be deleted in standalone mode",
+        400,
+      );
     }
-    const branch = resource === "branches" ? await tx.branch.findFirst({ where: { id, deletedAt: null } }) : null;
-    const member = resource === "agents" ? await tx.user.findFirst({ where: { id, deletedAt: null }, include: { role: true } }) : null;
+    const branch =
+      resource === "branches"
+        ? await tx.branch.findFirst({ where: { id, deletedAt: null } })
+        : null;
+    const member =
+      resource === "agents"
+        ? await tx.user.findFirst({
+            where: { id, deletedAt: null },
+            include: { role: true },
+          })
+        : null;
     if (!branch && !member) teamError("Record not found", 404);
-    if (resource === "branches" && !["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role)) teamError("Only administrators can delete a branch", 403);
+    if (
+      resource === "branches" &&
+      !["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(context.role)
+    )
+      teamError("Only administrators can delete a branch", 403);
     if (branch) {
       ensureBranchAccess(context, "default", branch.id);
       await assertBranchHasNoActiveOwner(tx, branch.id);
@@ -1243,71 +1389,184 @@ export async function deleteManagementRecord(context: AuthContext, resource: Man
       assertManagedMember(context, member);
       await protectLastOwner(tx, "default", id, { status: "INACTIVE" });
     }
-    const tripWhere: Prisma.TripWhereInput = resource === "branches" ? { branchId: id } : { id: "__none__" };
+    const tripWhere: Prisma.TripWhereInput =
+      resource === "branches" ? { branchId: id } : { id: "__none__" };
     if (resource !== "agents") {
-      const activeTrips = await tx.trip.count({ where: { ...tripWhere, deletedAt: null, status: "IN_PROGRESS" } });
-      const holds = await tx.tripSeat.count({ where: { trip: tripWhere, status: "HELD", holdExpiresAt: { gt: now } } });
-      const tourHolds = await tx.tourHold.count({ where: { trip: tripWhere, expiresAt: { gt: now } } });
-      const confirmedBookings = await tx.booking.count({ where: { trip: { ...tripWhere, status: "SCHEDULED", deletedAt: null }, status: "CONFIRMED" } });
-      if (activeTrips || holds || tourHolds || confirmedBookings) teamError("Resolve active journeys and reservations before deleting", 409);
+      const activeTrips = await tx.trip.count({
+        where: { ...tripWhere, deletedAt: null, status: "IN_PROGRESS" },
+      });
+      const tourHolds = await tx.tourHold.count({
+        where: { trip: tripWhere, expiresAt: { gt: now } },
+      });
+      const confirmedBookings = await tx.booking.count({
+        where: {
+          trip: { ...tripWhere, status: "SCHEDULED", deletedAt: null },
+          status: "CONFIRMED",
+        },
+      });
+      if (activeTrips || tourHolds || confirmedBookings)
+        teamError(
+          "Resolve active journeys and reservations before deleting",
+          409,
+        );
     }
     if (branch) {
-      const members = await tx.user.findMany({ where: { branchId: id, deletedAt: null }, select: { id: true } });
+      const members = await tx.user.findMany({
+        where: { branchId: id, deletedAt: null },
+        select: { id: true },
+      });
       const memberIds = members.map((item) => item.id);
-      await tx.userDocument.updateMany({ where: { userId: { in: memberIds }, deletedAt: null }, data: deletion });
-      await tx.notification.updateMany({ where: { branchId: id, deletedAt: null }, data: deletion });
-      await tx.user.updateMany({ where: { branchId: id, deletedAt: null }, data: deletion });
-      await tx.bus.updateMany({ where: { branchId: id, deletedAt: null }, data: deletion });
-      await tx.driver.updateMany({ where: { branchId: id, deletedAt: null }, data: deletion });
-      await tx.trip.updateMany({ where: { branchId: id, deletedAt: null }, data: deletion });
+      await tx.userDocument.updateMany({
+        where: { userId: { in: memberIds }, deletedAt: null },
+        data: deletion,
+      });
+      await tx.notification.updateMany({
+        where: { branchId: id, deletedAt: null },
+        data: deletion,
+      });
+      await tx.user.updateMany({
+        where: { branchId: id, deletedAt: null },
+        data: deletion,
+      });
+      await tx.bus.updateMany({
+        where: { branchId: id, deletedAt: null },
+        data: deletion,
+      });
+      await tx.driver.updateMany({
+        where: { branchId: id, deletedAt: null },
+        data: deletion,
+      });
+      await tx.trip.updateMany({
+        where: { branchId: id, deletedAt: null },
+        data: deletion,
+      });
       await tx.branch.update({ where: { id }, data: deletion });
-      await tx.session.updateMany({ where: { userId: { in: memberIds }, revokedAt: null }, data: { revokedAt: now } });
+      await tx.session.updateMany({
+        where: { userId: { in: memberIds }, revokedAt: null },
+        data: { revokedAt: now },
+      });
     }
     if (member) {
-      await tx.userDocument.updateMany({ where: { userId: id, deletedAt: null }, data: deletion });
-      await tx.notification.updateMany({ where: { userId: id, deletedAt: null }, data: deletion });
+      await tx.userDocument.updateMany({
+        where: { userId: id, deletedAt: null },
+        data: deletion,
+      });
+      await tx.notification.updateMany({
+        where: { userId: id, deletedAt: null },
+        data: deletion,
+      });
       await tx.user.update({ where: { id }, data: deletion });
-      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
+      await tx.session.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      });
     }
-    await tx.auditLog.create({ data: { actorId: context.userId,
-      action: `${resource.toUpperCase()}_DELETED`, entityType: resource, entityId: id,
-      details: { deletionGroupId: deletion.deletionGroupId } } });
-    return { deleted: true, deletedAt: deletion.deletedAt, purgeAt: deletion.purgeAt };
+    await tx.auditLog.create({
+      data: {
+        actorId: context.userId,
+        action: `${resource.toUpperCase()}_DELETED`,
+        entityType: resource,
+        entityId: id,
+        details: { deletionGroupId: deletion.deletionGroupId },
+      },
+    });
+    return {
+      deleted: true,
+      deletedAt: deletion.deletedAt,
+      purgeAt: deletion.purgeAt,
+    };
   });
 }
 
-export async function restoreManagementRecord(context: AuthContext, resource: ManagementDeletionResource, id: string) {
+export async function restoreManagementRecord(
+  context: AuthContext,
+  resource: ManagementDeletionResource,
+  id: string,
+) {
   return prisma.$transaction(async (tx) => {
-    const restorable = { deletedAt: { not: null }, purgedAt: null, purgeAt: { gt: new Date() } };
+    const restorable = {
+      deletedAt: { not: null },
+      purgedAt: null,
+      purgeAt: { gt: new Date() },
+    };
     if (resource === "agencies") {
       teamError("Company profile cannot be deleted or restored", 400);
     }
-    const branch = resource === "branches" ? await tx.branch.findFirst({ where: { id, ...restorable } }) : null;
-    const member = resource === "agents" ? await tx.user.findFirst({ where: { id, ...restorable }, include: { role: true } }) : null;
+    const branch =
+      resource === "branches"
+        ? await tx.branch.findFirst({ where: { id, ...restorable } })
+        : null;
+    const member =
+      resource === "agents"
+        ? await tx.user.findFirst({
+            where: { id, ...restorable },
+            include: { role: true },
+          })
+        : null;
     if (!branch && !member) teamError("Deleted record is unavailable", 404);
     if (branch) ensureBranchAccess(context, "default", branch.id);
-    if (member) { ensureBranchAccess(context, "default", member.branchId); assertManagedMember(context, member); }
-    if (member?.branchId && (await tx.branch.findUnique({ where: { id: member.branchId } }))?.deletedAt)
+    if (member) {
+      ensureBranchAccess(context, "default", member.branchId);
+      assertManagedMember(context, member);
+    }
+    if (
+      member?.branchId &&
+      (await tx.branch.findUnique({ where: { id: member.branchId } }))
+        ?.deletedAt
+    )
       teamError("Restore the branch first", 409);
-    if (member?.role.deletedAt && member.role.deletionGroupId !== member.deletionGroupId)
+    if (
+      member?.role.deletedAt &&
+      member.role.deletionGroupId !== member.deletionGroupId
+    )
       teamError("Restore the member role first", 409);
     const group = (branch ?? member)!.deletionGroupId;
     if (branch) {
-      await tx.branch.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.bus.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.driver.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.trip.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.notification.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.user.updateMany({ where: { branchId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.branch.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.bus.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.driver.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.trip.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.notification.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.user.updateMany({
+        where: { branchId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
       await tx.branch.update({ where: { id }, data: restoreData() });
     }
     if (member) {
-      await tx.userDocument.updateMany({ where: { userId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
-      await tx.notification.updateMany({ where: { userId: id, deletionGroupId: group, purgedAt: null }, data: restoreData() });
+      await tx.userDocument.updateMany({
+        where: { userId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
+      await tx.notification.updateMany({
+        where: { userId: id, deletionGroupId: group, purgedAt: null },
+        data: restoreData(),
+      });
       await tx.user.update({ where: { id }, data: restoreData() });
     }
-    await tx.auditLog.create({ data: { actorId: context.userId,
-      action: `${resource.toUpperCase()}_RESTORED`, entityType: resource, entityId: id } });
+    await tx.auditLog.create({
+      data: {
+        actorId: context.userId,
+        action: `${resource.toUpperCase()}_RESTORED`,
+        entityType: resource,
+        entityId: id,
+      },
+    });
     return { restored: true };
   });
 }

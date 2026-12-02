@@ -18,10 +18,16 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { getPublicTicket, type BookingRecord } from "../../../src/features/auth/services/api-client";
+import {
+  getPublicTicket,
+  type BookingRecord,
+} from "../../../src/features/auth/services/api-client";
 import { QrCode } from "../../../src/ui/QrCode";
 import { createTicketDocument } from "@traos/shared/ticket";
-import { downloadTicketPdf, printTicket } from "../../../src/features/booking/ticket-export";
+import {
+  downloadTicketPdf,
+  printTicket,
+} from "../../../src/features/booking/ticket-export";
 import { useFormattingLocale } from "../../../src/i18n/format-client";
 import { getWhatsAppShareUrl } from "../../../src/utils/whatsapp";
 import { PublicSecurityFooter } from "../../../src/features/public/PublicSecurityFooter";
@@ -46,15 +52,21 @@ export default function PublicTicketSharePage({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    getPublicTicket(id)
-      .then((res) => {
+    Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setLoading(true);
+        return getPublicTicket(id);
+      })
+      .then((res) => {
+        if (!active || !res) return;
         setBooking(res);
       })
       .catch((cause) => {
         if (!active) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load ticket");
+        setError(
+          cause instanceof Error ? cause.message : "Unable to load ticket",
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -68,8 +80,15 @@ export default function PublicTicketSharePage({
   if (loading) {
     return (
       <div className="public-share-wrapper">
-        <div className="public-share-container" style={{ textAlign: "center", padding: "4rem 1rem" }}>
-          <div style={{ fontSize: "1.2rem", fontWeight: 600, color: "#64748b" }}>Loading verified e-ticket...</div>
+        <div
+          className="public-share-container"
+          style={{ textAlign: "center", padding: "4rem 1rem" }}
+        >
+          <div
+            style={{ fontSize: "1.2rem", fontWeight: 600, color: "#64748b" }}
+          >
+            Loading verified e-ticket...
+          </div>
         </div>
       </div>
     );
@@ -78,14 +97,33 @@ export default function PublicTicketSharePage({
   if (error || !booking) {
     return (
       <div className="public-share-wrapper">
-        <div className="public-share-container" style={{ textAlign: "center", padding: "4rem 1rem" }}>
+        <div
+          className="public-share-container"
+          style={{ textAlign: "center", padding: "4rem 1rem" }}
+        >
           <div className="public-share-card" style={{ padding: "3rem 1.5rem" }}>
-            <XCircle size={48} color="#dc2626" style={{ margin: "0 auto 1rem" }} />
-            <h2 style={{ fontSize: "1.5rem", fontWeight: 700, margin: "0 0 0.5rem" }}>Ticket Not Found</h2>
+            <XCircle
+              size={48}
+              color="#dc2626"
+              style={{ margin: "0 auto 1rem" }}
+            />
+            <h2
+              style={{
+                fontSize: "1.5rem",
+                fontWeight: 700,
+                margin: "0 0 0.5rem",
+              }}
+            >
+              Ticket Not Found
+            </h2>
             <p style={{ color: "#64748b", margin: "0 0 1.5rem" }}>
               {error || "The requested PNR could not be found or has expired."}
             </p>
-            <Link href="/" className="public-btn public-btn-primary" style={{ display: "inline-flex" }}>
+            <Link
+              href="/"
+              className="public-btn public-btn-primary"
+              style={{ display: "inline-flex" }}
+            >
               Back to Home
             </Link>
           </div>
@@ -142,7 +180,10 @@ export default function PublicTicketSharePage({
   };
 
   const handleShareTicket = async () => {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
       try {
         await navigator.share({
           title: `E-Ticket: ${pnr}`,
@@ -178,12 +219,21 @@ export default function PublicTicketSharePage({
               <span className="public-card-subtitle">Confirmed Booking</span>
               <h1 className="public-card-title">PNR: {pnr}</h1>
               <span className="public-card-subtitle">
-                Booked on {new Date(booking.createdAt || Date.now()).toLocaleDateString(locale)}
+                Booked on{" "}
+                {booking.createdAt
+                  ? new Date(booking.createdAt).toLocaleDateString(locale)
+                  : "—"}
               </span>
             </div>
             <div className="public-card-header-right">
-              <span className={`public-status-badge ${!isConfirmed ? "cancelled" : ""}`}>
-                {isConfirmed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+              <span
+                className={`public-status-badge ${!isConfirmed ? "cancelled" : ""}`}
+              >
+                {isConfirmed ? (
+                  <CheckCircle2 size={14} />
+                ) : (
+                  <XCircle size={14} />
+                )}
                 {booking.status}
               </span>
             </div>
@@ -207,48 +257,55 @@ export default function PublicTicketSharePage({
             <div className="public-journey-arrow">
               <span>➔</span>
               {booking.trip?.departureTime && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginTop: 4 }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    marginTop: 4,
+                  }}
+                >
                   <Clock size={12} />
-                  {new Date(booking.trip.departureTime).toLocaleTimeString(locale, {
-                    hour: "numeric",
-                    minute: "2-digit",
-                    hour12: true,
-                  })}
+                  {new Date(booking.trip.departureTime).toLocaleTimeString(
+                    locale,
+                    {
+                      hour: "numeric",
+                      minute: "2-digit",
+                      hour12: true,
+                    },
+                  )}
                 </span>
               )}
             </div>
 
-            <div className="public-journey-station" style={{ textAlign: "right" }}>
+            <div
+              className="public-journey-station"
+              style={{ textAlign: "right" }}
+            >
               <span className="label">Destination</span>
               <span className="city">{destination}</span>
-              <span className="sub">{booking.trip?.route?.name || "Direct Route"}</span>
+              <span className="sub">
+                {booking.trip?.route?.name || "Direct Route"}
+              </span>
             </div>
           </div>
 
-          {/* Boarding & Drop-off Points Grid */}
+          {/* Origin & Destination Grid */}
           <div className="public-points-grid">
             <div className="public-point-card">
               <div className="public-point-card-header">
-                <MapPin size={13} color="#2563eb" /> Boarding Point
+                <MapPin size={13} color="#2563eb" /> Departure
               </div>
-              <strong>{booking.boardingStop?.name || source}</strong>
-              <span>
-                {booking.boardingStop?.address
-                  ? `${booking.boardingStop.address}, ${booking.boardingStop.city || ""}`
-                  : booking.boardingStop?.city || "Please arrive 15 minutes before departure"}
-              </span>
+              <strong>{source}</strong>
+              <span>Please arrive 15 minutes before departure</span>
             </div>
 
             <div className="public-point-card">
               <div className="public-point-card-header">
-                <MapPin size={13} color="#16a34a" /> Drop-off Point
+                <MapPin size={13} color="#16a34a" /> Destination
               </div>
-              <strong>{booking.dropOffStop?.name || destination}</strong>
-              <span>
-                {booking.dropOffStop?.address
-                  ? `${booking.dropOffStop.address}, ${booking.dropOffStop.city || ""}`
-                  : booking.dropOffStop?.city || "Scheduled stop"}
-              </span>
+              <strong>{destination}</strong>
+              <span>Tour destination</span>
             </div>
           </div>
 
@@ -273,22 +330,36 @@ export default function PublicTicketSharePage({
                     <tr key={pax.id || idx}>
                       <td>{idx + 1}</td>
                       <td>
-                        <strong>{`${pax.firstName} ${pax.lastName || ""}`.trim()}</strong>
+                        <strong>
+                          {`${pax.firstName} ${pax.lastName || ""}`.trim()}
+                        </strong>
                       </td>
                       <td>
                         {pax.gender ? `${pax.gender}` : "—"}
                         {pax.age ? ` · ${pax.age} yrs` : ""}
                       </td>
                       <td>
-                        <span style={{ fontFamily: "monospace", fontSize: "0.85rem", color: "#475569" }}>
+                        <span
+                          style={{
+                            fontFamily: "monospace",
+                            fontSize: "0.85rem",
+                            color: "#475569",
+                          }}
+                        >
                           {pax.phone || "—"}
                         </span>
                         {pax.email && (
-                          <div style={{ fontSize: "0.75rem", color: "#64748b" }}>{pax.email}</div>
+                          <div
+                            style={{ fontSize: "0.75rem", color: "#64748b" }}
+                          >
+                            {pax.email}
+                          </div>
                         )}
                       </td>
                       <td>
-                        <span className="public-seat-badge">{pax.seatName || "—"}</span>
+                        <span className="public-seat-badge">
+                          {pax.seatName || "—"}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -304,19 +375,24 @@ export default function PublicTicketSharePage({
               <div className="public-detail-item">
                 <span className="label">Vehicle Number</span>
                 <span className="value">
-                  {booking.trip?.bus?.registrationNumber || booking.trip?.bus?.busNumber || "Assigned Coach"}
+                  {booking.trip?.bus?.registrationNumber ||
+                    booking.trip?.bus?.busNumber ||
+                    "Assigned Coach"}
                 </span>
               </div>
               <div className="public-detail-item">
                 <span className="label">Bus Type</span>
                 <span className="value">
-                  {booking.trip?.bus?.busType?.replaceAll("_", " ") || "Standard Express"}
+                  {booking.trip?.bus?.busType?.replaceAll("_", " ") ||
+                    "Standard Express"}
                 </span>
               </div>
               <div className="public-detail-item">
                 <span className="label">Climate</span>
                 <span className="value">
-                  {booking.trip?.bus?.climate === "AC" ? "Air Conditioned (AC)" : "Non-AC"}
+                  {booking.trip?.bus?.climate === "AC"
+                    ? "Air Conditioned (AC)"
+                    : "Non-AC"}
                 </span>
               </div>
               <div className="public-detail-item">
@@ -328,34 +404,77 @@ export default function PublicTicketSharePage({
 
           {/* QR Code & Payment Breakdown */}
           <section className="public-section">
-            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "1.5rem", alignItems: "center" }}>
-              <div style={{ padding: "0.75rem", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12 }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "auto 1fr",
+                gap: "1.5rem",
+                alignItems: "center",
+              }}
+            >
+              <div
+                style={{
+                  padding: "0.75rem",
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                }}
+              >
                 <QrCode value={publicUrl} size={110} />
-                <div style={{ fontSize: "0.7rem", color: "#64748b", textAlign: "center", marginTop: 6 }}>
+                <div
+                  style={{
+                    fontSize: "0.7rem",
+                    color: "#64748b",
+                    textAlign: "center",
+                    marginTop: 6,
+                  }}
+                >
                   Scan to verify
                 </div>
               </div>
 
               <div className="public-fare-box">
                 <div className="public-fare-row">
-                  <span>Base Fare ({booking.passengers?.length || 1} seats)</span>
-                  <span>₹{Number(booking.baseFare || booking.totalAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                  <span>
+                    Base Fare ({booking.passengers?.length || 1} seats)
+                  </span>
+                  <span>
+                    ₹
+                    {Number(
+                      booking.baseFare || booking.totalAmount,
+                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
                 </div>
                 {Number(booking.taxAmount || 0) > 0 && (
                   <div className="public-fare-row">
                     <span>GST / Taxes</span>
-                    <span>₹{Number(booking.taxAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                    <span>
+                      ₹
+                      {Number(booking.taxAmount).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                      })}
+                    </span>
                   </div>
                 )}
                 {Number(booking.discountAmount || 0) > 0 && (
                   <div className="public-fare-row" style={{ color: "#16a34a" }}>
                     <span>Discount Applied</span>
-                    <span>-₹{Number(booking.discountAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                    <span>
+                      -₹
+                      {Number(booking.discountAmount).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                      })}
+                    </span>
                   </div>
                 )}
                 <div className="public-fare-row total">
                   <span>Total Paid</span>
-                  <span>₹{Number(booking.totalAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                  <span>
+                    ₹
+                    {Number(booking.totalAmount).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                    })}
+                  </span>
                 </div>
               </div>
             </div>
@@ -435,9 +554,23 @@ export default function PublicTicketSharePage({
                 </button>
               </header>
 
-              <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div
+                style={{
+                  padding: "1.25rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
                 <div>
-                  <span style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, textTransform: "uppercase" }}>
+                  <span
+                    style={{
+                      fontSize: "0.8rem",
+                      color: "#64748b",
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                    }}
+                  >
                     Public Shareable Link
                   </span>
                   <div className="share-public-box" style={{ marginTop: 6 }}>
@@ -453,14 +586,20 @@ export default function PublicTicketSharePage({
                       className="share-btn-copy"
                       onClick={handleCopyLink}
                     >
-                      {copied ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
+                      {copied ? (
+                        <Check size={14} color="#16a34a" />
+                      ) : (
+                        <Copy size={14} />
+                      )}
                       {copied ? "Copied!" : "Copy"}
                     </button>
                   </div>
                 </div>
 
                 {/* Direct Share Options */}
-                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                <div
+                  style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
+                >
                   <a
                     href={whatsappUrl}
                     target="_blank"
@@ -471,26 +610,27 @@ export default function PublicTicketSharePage({
                     <MessageCircle size={16} /> WhatsApp
                   </a>
 
-                  {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
-                    <button
-                      type="button"
-                      className="public-btn public-btn-primary"
-                      style={{ flex: "1 1 180px", justifyContent: "center" }}
-                      onClick={async () => {
-                        try {
-                          await navigator.share({
-                            title: `E-Ticket: ${pnr}`,
-                            text: shareText,
-                            url: publicUrl,
-                          });
-                        } catch {
-                          // ignore
-                        }
-                      }}
-                    >
-                      <Share2 size={16} /> More Apps...
-                    </button>
-                  )}
+                  {typeof navigator !== "undefined" &&
+                    typeof navigator.share === "function" && (
+                      <button
+                        type="button"
+                        className="public-btn public-btn-primary"
+                        style={{ flex: "1 1 180px", justifyContent: "center" }}
+                        onClick={async () => {
+                          try {
+                            await navigator.share({
+                              title: `E-Ticket: ${pnr}`,
+                              text: shareText,
+                              url: publicUrl,
+                            });
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                      >
+                        <Share2 size={16} /> More Apps...
+                      </button>
+                    )}
                 </div>
 
                 {/* Instant Mobile QR section */}
@@ -505,19 +645,51 @@ export default function PublicTicketSharePage({
                     gap: "1rem",
                   }}
                 >
-                  <div style={{ padding: 6, background: "#ffffff", borderRadius: 8, border: "1px solid #e2e8f0", flexShrink: 0 }}>
+                  <div
+                    style={{
+                      padding: 6,
+                      background: "#ffffff",
+                      borderRadius: 8,
+                      border: "1px solid #e2e8f0",
+                      flexShrink: 0,
+                    }}
+                  >
                     <QrCode value={publicUrl} size={88} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: "0.9rem", color: "#0f172a" }}>Instant Mobile QR</div>
-                    <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: 2, lineHeight: 1.4 }}>
-                      Scan with any smartphone camera to open and save this ticket immediately.
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: "0.9rem",
+                        color: "#0f172a",
+                      }}
+                    >
+                      Instant Mobile QR
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#64748b",
+                        marginTop: 2,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      Scan with any smartphone camera to open and save this
+                      ticket immediately.
                     </div>
                   </div>
                 </div>
               </div>
 
-              <footer style={{ padding: "0.75rem 1.25rem", borderTop: "1px solid #e2e8f0", background: "#f8fafc", display: "flex", justifyContent: "flex-end" }}>
+              <footer
+                style={{
+                  padding: "0.75rem 1.25rem",
+                  borderTop: "1px solid #e2e8f0",
+                  background: "#f8fafc",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}
+              >
                 <button
                   type="button"
                   className="public-btn public-btn-secondary"

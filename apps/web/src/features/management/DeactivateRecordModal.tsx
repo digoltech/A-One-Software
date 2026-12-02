@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Ban, Calendar, LoaderCircle, MapPin, X } from "lucide-react";
+import { ArrowUpRight, Ban, LoaderCircle, X } from "lucide-react";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import {
@@ -53,11 +53,13 @@ export function DeactivateRecordModal({
     closeBtn.current?.focus();
 
     let active = true;
-    setLoading(true);
-    setAcknowledged(false);
-    setError("");
 
     async function loadAssociations() {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true);
+      setAcknowledged(false);
+      setError("");
       try {
         const promises: Promise<unknown>[] = [];
 
@@ -65,32 +67,52 @@ export function DeactivateRecordModal({
         if (resource === "routes") {
           promises.push(
             getTrips({ routeId: id, limit: "50" })
-              .then((res) => { if (active) setTrips(res.data); })
-              .catch(() => { if (active) setTrips([]); })
+              .then((res) => {
+                if (active) setTrips(res.data);
+              })
+              .catch(() => {
+                if (active) setTrips([]);
+              }),
           );
           promises.push(
             getRouteStops(id)
-              .then((res) => { if (active) setStops(res); })
-              .catch(() => { if (active) setStops([]); })
+              .then((res) => {
+                if (active) setStops(res);
+              })
+              .catch(() => {
+                if (active) setStops([]);
+              }),
           );
         } else if (resource === "buses") {
           promises.push(
             getTrips({ busId: id, limit: "50" })
-              .then((res) => { if (active) setTrips(res.data); })
-              .catch(() => { if (active) setTrips([]); })
+              .then((res) => {
+                if (active) setTrips(res.data);
+              })
+              .catch(() => {
+                if (active) setTrips([]);
+              }),
           );
         } else if (resource === "drivers") {
           promises.push(
             getTrips({ driverId: id, limit: "50" })
-              .then((res) => { if (active) setTrips(res.data); })
-              .catch(() => { if (active) setTrips([]); })
+              .then((res) => {
+                if (active) setTrips(res.data);
+              })
+              .catch(() => {
+                if (active) setTrips([]);
+              }),
           );
         } else if (resource === "operators") {
           promises.push(
             getBuses({ operatorId: id, limit: "100" })
               .then(async (res) => {
                 const tripResults = await Promise.all(
-                  res.data.map((bus) => getTrips({ busId: bus.id, limit: "50" }).catch(() => ({ data: [] })))
+                  res.data.map((bus) =>
+                    getTrips({ busId: bus.id, limit: "50" }).catch(() => ({
+                      data: [],
+                    })),
+                  ),
                 );
                 if (active) {
                   const allTrips = tripResults.flatMap((r) => r.data);
@@ -98,16 +120,26 @@ export function DeactivateRecordModal({
                   setTrips(Array.from(tripMap.values()));
                 }
               })
-              .catch(() => { if (active) setTrips([]); })
+              .catch(() => {
+                if (active) setTrips([]);
+              }),
           );
         }
 
         // Fetch association preview
-        if (["routes", "buses", "drivers", "stops", "operators"].includes(resource)) {
+        if (
+          ["routes", "buses", "drivers", "stops", "operators"].includes(
+            resource,
+          )
+        ) {
           promises.push(
             getDeletionPreview(resource as DeletionResource, id)
-              .then((res) => { if (active) setPreview(res); })
-              .catch(() => { if (active) setPreview(null); })
+              .then((res) => {
+                if (active) setPreview(res);
+              })
+              .catch(() => {
+                if (active) setPreview(null);
+              }),
           );
         }
 
@@ -134,7 +166,9 @@ export function DeactivateRecordModal({
       await onConfirm();
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to deactivate record.");
+      setError(
+        cause instanceof Error ? cause.message : "Failed to deactivate record.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -142,7 +176,10 @@ export function DeactivateRecordModal({
 
   const hasTrips = trips.length > 0;
   const hasStops = stops.length > 0;
-  const hasLinked = hasTrips || hasStops || (preview?.associations && preview.associations.length > 0);
+  const hasLinked =
+    hasTrips ||
+    hasStops ||
+    (preview?.associations && preview.associations.length > 0);
 
   return (
     <dialog
@@ -181,7 +218,9 @@ export function DeactivateRecordModal({
         <div className="deactivate-record-name">{recordName}</div>
 
         <p id={descId} className="deactivate-modal-description">
-          Deactivating this record sets its status to <strong>INACTIVE</strong>. It will no longer be available for scheduling new operations, but all existing data and history remain accessible for reference.
+          Deactivating this record sets its status to <strong>INACTIVE</strong>.
+          It will no longer be available for scheduling new operations, but all
+          existing data and history remain accessible for reference.
         </p>
 
         {loading ? (
@@ -208,7 +247,9 @@ export function DeactivateRecordModal({
                 <div className="deactivate-linked-section">
                   <h4>
                     <span>Linked Trips ({trips.length})</span>
-                    <small className="deactivate-linked-hint">Click a trip to open its details</small>
+                    <small className="deactivate-linked-hint">
+                      Click a trip to open its details
+                    </small>
                   </h4>
                   <div className="deactivate-linked-list">
                     {trips.map((trip) => (
@@ -223,13 +264,19 @@ export function DeactivateRecordModal({
                         <div className="deactivate-linked-item-main">
                           <strong>{trip.tripCode || trip.id}</strong>
                           <span>
-                            {trip.type === "TOUR" ? "Tour package" : "Normal trip"}
-                            {trip.travelDate ? ` · ${new Date(trip.travelDate).toLocaleDateString()}` : ""}
+                            Tour package
+                            {trip.travelDate
+                              ? ` · ${new Date(trip.travelDate).toLocaleDateString()}`
+                              : ""}
                           </span>
                         </div>
                         <div className="deactivate-linked-item-side">
                           <Badge>{trip.status}</Badge>
-                          <ArrowUpRight size={15} className="deactivate-linked-arrow" aria-hidden="true" />
+                          <ArrowUpRight
+                            size={15}
+                            className="deactivate-linked-arrow"
+                            aria-hidden="true"
+                          />
                         </div>
                       </Link>
                     ))}
@@ -245,10 +292,15 @@ export function DeactivateRecordModal({
                   </h4>
                   <div className="deactivate-linked-stops">
                     {stops.map((stop, index) => (
-                      <div key={stop.id} className="deactivate-linked-stop-item">
+                      <div
+                        key={stop.id}
+                        className="deactivate-linked-stop-item"
+                      >
                         <span className="stop-order">#{index + 1}</span>
                         <span className="stop-name">{stop.name}</span>
-                        {stop.city && <span className="stop-city">({stop.city})</span>}
+                        {stop.city && (
+                          <span className="stop-city">({stop.city})</span>
+                        )}
                         <Badge>{stop.status}</Badge>
                       </div>
                     ))}
@@ -258,7 +310,8 @@ export function DeactivateRecordModal({
 
               {!hasLinked && (
                 <p className="deactivate-no-records">
-                  No linked trips or active dependencies are linked to this record.
+                  No linked trips or active dependencies are linked to this
+                  record.
                 </p>
               )}
             </div>
@@ -273,7 +326,9 @@ export function DeactivateRecordModal({
                   onChange={(event) => setAcknowledged(event.target.checked)}
                 />
                 <span>
-                  I understand that this record is linked to {trips.length} trip(s). Deactivating it will prevent future operations while preserving existing schedules.
+                  I understand that this record is linked to {trips.length}{" "}
+                  trip(s). Deactivating it will prevent future operations while
+                  preserving existing schedules.
                 </span>
               </label>
             )}
@@ -281,7 +336,11 @@ export function DeactivateRecordModal({
         )}
 
         {error && (
-          <div className="state-message state-error" role="alert" style={{ marginTop: "14px" }}>
+          <div
+            className="state-message state-error"
+            role="alert"
+            style={{ marginTop: "14px" }}
+          >
             {error}
           </div>
         )}

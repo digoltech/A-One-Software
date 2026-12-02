@@ -47,12 +47,6 @@ const source: TicketSource = {
       busType: "AC_SLEEPER",
     },
   },
-  boardingStop: {
-    name: "Central boarding",
-    address: "Platform 2",
-    estimatedMinutesFromOrigin: 15,
-  },
-  dropOffStop: { name: "Destination terminal" },
   payments: [{ amount: "500" }],
   refunds: [],
 };
@@ -63,10 +57,8 @@ describe("professional ticket emails and print layouts", () => {
     for (const value of [
       "DGTEST123",
       "Sample Passenger",
-      "A1",
-      "Central boarding",
-      "Platform 2",
-      "Destination terminal",
+      "Ahmedabad",
+      "Mumbai",
       "GJ-TEST",
       "INR 1,155.00",
       "INR 55.00",
@@ -77,8 +69,7 @@ describe("professional ticket emails and print layouts", () => {
       expect(email.text).toContain(value);
     }
     expect(email.html).toContain("INR 655.00");
-    expect(email.subject).toContain("Bus ticket confirmed");
-    expect(ticket.boarding.time).toBe("2026-10-10T14:45:00.000Z");
+    expect(email.subject).toContain("Tour confirmed");
   });
   test("all dynamic ticket fields are escaped; unsupported logo and branding are rejected", () => {
     const ticket = createTicketDocument({
@@ -128,7 +119,6 @@ describe("professional ticket emails and print layouts", () => {
       ...source,
       pnr: "TOUR123",
       trip: {
-        type: "TOUR",
         tripCode: "TOUR100",
         travelDate: "2026-11-20",
         returnDate: "2026-11-21",

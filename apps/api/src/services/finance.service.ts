@@ -4,7 +4,10 @@ import { financeLedgerWhere } from "./finance-ledger-filter.js";
 import { Prisma, type BookingStatus } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
-import { calculateCancellation, calculateCancellationSettlement } from "./finance-calculations.js";
+import {
+  calculateCancellation,
+  calculateCancellationSettlement,
+} from "./finance-calculations.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   canAccessTenant,
@@ -47,7 +50,11 @@ export async function getBookingFinanceByPnr(
   });
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAgency(context, undefined, booking.branchId);
-  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+  const selfOnlyCommission =
+    context.role === "AGENT" ||
+    (context.roleScope === "BRANCH" &&
+      context.role !== "BRANCH_ADMIN" &&
+      !context.permissions.includes("agent:read"));
   return selfOnlyCommission && booking.bookedById !== context.userId
     ? { ...booking, commissionAmount: null }
     : booking;
@@ -94,18 +101,25 @@ function cancellationQuote(
         0,
       ) * 100,
     ) / 100;
-  const scheduledDeparture = booking.trip.departureTime ?? new Date(booking.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
-  const hoursBeforeDeparture = (scheduledDeparture.getTime() - Date.now()) / 3600000;
+  const scheduledDeparture =
+    booking.trip.departureTime ??
+    new Date(booking.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
+  const hoursBeforeDeparture =
+    (scheduledDeparture.getTime() - Date.now()) / 3600000;
   const policyCharge = calculateCancellation(
     totalAmount,
     hoursBeforeDeparture,
     tiers,
   );
-  const feeAmount = charge.mode === "FIXED"
-    ? Math.min(totalAmount, charge.amount ?? 0)
-    : policyCharge.feeAmount;
-  const eligibleRefund = Math.round(Math.max(0, paidAmount - feeAmount) * 100) / 100;
-  const feePercent = totalAmount ? Math.round((feeAmount / totalAmount) * 10000) / 100 : 0;
+  const feeAmount =
+    charge.mode === "FIXED"
+      ? Math.min(totalAmount, charge.amount ?? 0)
+      : policyCharge.feeAmount;
+  const eligibleRefund =
+    Math.round(Math.max(0, paidAmount - feeAmount) * 100) / 100;
+  const feePercent = totalAmount
+    ? Math.round((feeAmount / totalAmount) * 10000) / 100
+    : 0;
   return {
     bookingId: booking.id,
     totalAmount,
@@ -200,6 +214,8 @@ export async function getSettings(
   _context: AuthContext,
   _requestedAgencyId?: string,
 ) {
+  void _context;
+  void _requestedAgencyId;
   const [settings, tiers] = await Promise.all([
     prisma.financeSettings.findUnique({ where: { id: "default" } }),
     prisma.cancellationTier.findMany({
@@ -288,9 +304,15 @@ export async function cancelBooking(
     });
     if (current.status !== "CONFIRMED")
       fail(409, "BOOKING_CLOSED", "Booking has already been cancelled");
-    const departure = current.trip.departureTime ?? new Date(current.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
+    const departure =
+      current.trip.departureTime ??
+      new Date(current.trip.travelDate.getTime() + 24 * 60 * 60 * 1000);
     if (departure.getTime() <= Date.now())
-      fail(409, "DEPARTURE_PASSED", "This booking can no longer be cancelled after departure");
+      fail(
+        409,
+        "DEPARTURE_PASSED",
+        "This booking can no longer be cancelled after departure",
+      );
     const tiers = await tx.cancellationTier.findMany({
       orderBy: { hoursBeforeDeparture: "desc" },
     });
@@ -329,7 +351,9 @@ export async function cancelBooking(
           bookingId,
           amount: eligibleRefund,
           method: refundSettlement?.method ?? "OTHER",
-          reference: refundSettlement?.reference?.trim() || (refundSettlement ? null : "AUTO-CANCELLATION-RECORD"),
+          reference:
+            refundSettlement?.reference?.trim() ||
+            (refundSettlement ? null : "AUTO-CANCELLATION-RECORD"),
           recordedById: context.userId,
         },
       });
@@ -365,16 +389,6 @@ export async function cancelBooking(
         entityType: "Booking",
         entityId: bookingId,
         details: { feeAmount, eligibleRefund },
-      },
-    });
-    await tx.tripSeat.updateMany({
-      where: { bookingId, status: "BOOKED" },
-      data: {
-        bookingId: null,
-        status: "AVAILABLE",
-        holdToken: null,
-        heldById: null,
-        holdExpiresAt: null,
       },
     });
     await tx.financeLedger.create({
@@ -540,7 +554,11 @@ export async function postSettlement(
   if (input.amount <= 0)
     fail(400, "INVALID_REQUEST", "Settlement amount must be positive");
   if (input.party === "AGENT")
-    fail(400, "USE_COMMISSION_SETTLEMENT", "Employee payouts must use the booking-linked commission settlement workflow");
+    fail(
+      400,
+      "USE_COMMISSION_SETTLEMENT",
+      "Employee payouts must use the booking-linked commission settlement workflow",
+    );
   if (input.party === "OPERATOR" && input.partyId !== "default")
     fail(
       403,
@@ -655,7 +673,7 @@ export async function listLedger(
       entry.booking?.bookedById ??
       (entry.party === "AGENT" ? entry.partyId : null);
     const resolvedEmployeeName = resolvedEmployeeId
-      ? names.actors.get(resolvedEmployeeId) ?? "Assigned Staff"
+      ? (names.actors.get(resolvedEmployeeId) ?? "Assigned Staff")
       : "System / Direct";
 
     return {
@@ -668,30 +686,102 @@ export async function listLedger(
   });
 }
 export async function getLedgerEntry(context: AuthContext, id: string) {
-  const entry = await prisma.financeLedger.findUnique({ where: { id }, include: { booking: { select: { pnr: true, branchId: true, bookedById: true } }, branch: { select: { id: true, name: true } } } });
+  const entry = await prisma.financeLedger.findUnique({
+    where: { id },
+    include: {
+      booking: { select: { pnr: true, branchId: true, bookedById: true } },
+      branch: { select: { id: true, name: true } },
+    },
+  });
   if (!entry) fail(404, "NOT_FOUND", "Ledger entry not found");
-  const ownCommission = entry.party === "AGENT" && entry.partyId === context.userId;
+  const ownCommission =
+    entry.party === "AGENT" && entry.partyId === context.userId;
   const branchId = entry.branchId ?? entry.booking?.branchId ?? null;
-  if (isBranchScoped(context) && !ownCommission && (!branchId || !(context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"]).includes(branchId))) fail(404, "NOT_FOUND", "Ledger entry not found");
-  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
-  if (selfOnlyCommission && ["COMMISSION", "COMMISSION_REVERSAL", "COMMISSION_ADJUSTMENT", "OPERATOR_PAYABLE", "SETTLEMENT"].includes(entry.type) && !ownCommission) fail(404, "NOT_FOUND", "Ledger entry not found");
-  const employeeId = entry.booking?.bookedById ?? (entry.party === "AGENT" ? entry.partyId : null);
-  const resolved = await actorAndBranchNames(employeeId ? [employeeId] : [], branchId ? [branchId] : []);
-  return { ...entry, branchId, branchName: entry.branch?.name ?? (branchId ? resolved.branches.get(branchId) : null) ?? "Main Agency", employeeId, employeeName: employeeId ? resolved.actors.get(employeeId) ?? "Assigned Staff" : "System / Direct" };
+  if (
+    isBranchScoped(context) &&
+    !ownCommission &&
+    (!branchId ||
+      !(
+        context.branchIds?.length
+          ? context.branchIds
+          : [context.branchId ?? "__missing__"]
+      ).includes(branchId))
+  )
+    fail(404, "NOT_FOUND", "Ledger entry not found");
+  const selfOnlyCommission =
+    context.role === "AGENT" ||
+    (context.roleScope === "BRANCH" &&
+      context.role !== "BRANCH_ADMIN" &&
+      !context.permissions.includes("agent:read"));
+  if (
+    selfOnlyCommission &&
+    [
+      "COMMISSION",
+      "COMMISSION_REVERSAL",
+      "COMMISSION_ADJUSTMENT",
+      "OPERATOR_PAYABLE",
+      "SETTLEMENT",
+    ].includes(entry.type) &&
+    !ownCommission
+  )
+    fail(404, "NOT_FOUND", "Ledger entry not found");
+  const employeeId =
+    entry.booking?.bookedById ??
+    (entry.party === "AGENT" ? entry.partyId : null);
+  const resolved = await actorAndBranchNames(
+    employeeId ? [employeeId] : [],
+    branchId ? [branchId] : [],
+  );
+  return {
+    ...entry,
+    branchId,
+    branchName:
+      entry.branch?.name ??
+      (branchId ? resolved.branches.get(branchId) : null) ??
+      "Main Agency",
+    employeeId,
+    employeeName: employeeId
+      ? (resolved.actors.get(employeeId) ?? "Assigned Staff")
+      : "System / Direct",
+  };
 }
 export async function listFinancePeople(
   context: AuthContext,
   _requestedAgencyId?: string,
 ) {
+  void _requestedAgencyId;
   return prisma.user.findMany({
     where: {
       status: "ACTIVE",
       deletedAt: null,
       ...(isBranchScoped(context)
-        ? { OR: [{ branchId: { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }, { branchIds: { hasSome: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }] }
+        ? {
+            OR: [
+              {
+                branchId: {
+                  in: context.branchIds?.length
+                    ? context.branchIds
+                    : [context.branchId ?? "__missing__"],
+                },
+              },
+              {
+                branchIds: {
+                  hasSome: context.branchIds?.length
+                    ? context.branchIds
+                    : [context.branchId ?? "__missing__"],
+                },
+              },
+            ],
+          }
         : {}),
     },
-    select: { id: true, firstName: true, lastName: true, branchId: true, branchIds: true },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      branchId: true,
+      branchIds: true,
+    },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
 }
@@ -731,12 +821,46 @@ export async function getCancellationActivity(
     status: true,
     createdAt: true,
     bookedById: true,
-    boardingStop: { select: { name: true, city: true } },
-    dropOffStop: { select: { name: true, city: true } },
-    trip: { select: { id: true, tripCode: true, type: true, travelDate: true, departureTime: true, route: { select: { name: true, source: true, destination: true } } } },
-    passengers: { select: { id: true, firstName: true, lastName: true, age: true, gender: true, phone: true, email: true, seatName: true } },
-    cancellationRequest: { select: { reason: true, status: true, requestedBy: true, reviewedBy: true, reviewNote: true, createdAt: true, reviewedAt: true } },
-    cancellation: { select: { reason: true, feeAmount: true, eligibleRefund: true, cancelledAt: true } },
+    trip: {
+      select: {
+        id: true,
+        tripCode: true,
+        travelDate: true,
+        departureTime: true,
+        route: { select: { name: true, source: true, destination: true } },
+      },
+    },
+    passengers: {
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        age: true,
+        gender: true,
+        phone: true,
+        email: true,
+        seatName: true,
+      },
+    },
+    cancellationRequest: {
+      select: {
+        reason: true,
+        status: true,
+        requestedBy: true,
+        reviewedBy: true,
+        reviewNote: true,
+        createdAt: true,
+        reviewedAt: true,
+      },
+    },
+    cancellation: {
+      select: {
+        reason: true,
+        feeAmount: true,
+        eligibleRefund: true,
+        cancelledAt: true,
+      },
+    },
   } satisfies Prisma.BookingSelect;
   const [cancellations, refunds] = await Promise.all([
     prisma.bookingCancellation.findMany({
@@ -755,8 +879,21 @@ export async function getCancellationActivity(
     }),
   ]);
   const names = await actorAndBranchNames(
-    [...cancellations.map((item) => item.cancelledById), ...refunds.map((item) => item.recordedById), ...[...cancellations, ...refunds].flatMap((item) => [item.booking.bookedById, item.booking.cancellationRequest?.requestedBy, item.booking.cancellationRequest?.reviewedBy].filter((id): id is string => Boolean(id)))],
-    [...cancellations.map((item) => item.booking.branchId), ...refunds.map((item) => item.booking.branchId)],
+    [
+      ...cancellations.map((item) => item.cancelledById),
+      ...refunds.map((item) => item.recordedById),
+      ...[...cancellations, ...refunds].flatMap((item) =>
+        [
+          item.booking.bookedById,
+          item.booking.cancellationRequest?.requestedBy,
+          item.booking.cancellationRequest?.reviewedBy,
+        ].filter((id): id is string => Boolean(id)),
+      ),
+    ],
+    [
+      ...cancellations.map((item) => item.booking.branchId),
+      ...refunds.map((item) => item.booking.branchId),
+    ],
   );
   return [
     ...cancellations.map((item) => ({
@@ -766,15 +903,20 @@ export async function getCancellationActivity(
       bookingId: item.bookingId,
       pnr: item.booking.pnr,
       branchId: item.booking.branchId,
-      branchName: names.branches.get(item.booking.branchId) ?? item.booking.branchId,
+      branchName:
+        names.branches.get(item.booking.branchId) ?? item.booking.branchId,
       recordedByName: names.actors.get(item.cancelledById) ?? null,
       bookedByName: names.actors.get(item.booking.bookedById) ?? null,
-      requestedByName: item.booking.cancellationRequest?.requestedBy ? names.actors.get(item.booking.cancellationRequest.requestedBy) ?? null : null,
-      reviewedByName: item.booking.cancellationRequest?.reviewedBy ? names.actors.get(item.booking.cancellationRequest.reviewedBy) ?? null : null,
+      requestedByName: item.booking.cancellationRequest?.requestedBy
+        ? (names.actors.get(item.booking.cancellationRequest.requestedBy) ??
+          null)
+        : null,
+      reviewedByName: item.booking.cancellationRequest?.reviewedBy
+        ? (names.actors.get(item.booking.cancellationRequest.reviewedBy) ??
+          null)
+        : null,
       bookingStatus: item.booking.status,
       bookingCreatedAt: item.booking.createdAt,
-      boardingStop: item.booking.boardingStop,
-      dropOffStop: item.booking.dropOffStop,
       trip: item.booking.trip,
       passengers: item.booking.passengers,
       request: item.booking.cancellationRequest,
@@ -795,15 +937,20 @@ export async function getCancellationActivity(
       bookingId: item.bookingId,
       pnr: item.booking.pnr,
       branchId: item.booking.branchId,
-      branchName: names.branches.get(item.booking.branchId) ?? item.booking.branchId,
+      branchName:
+        names.branches.get(item.booking.branchId) ?? item.booking.branchId,
       recordedByName: names.actors.get(item.recordedById) ?? null,
       bookedByName: names.actors.get(item.booking.bookedById) ?? null,
-      requestedByName: item.booking.cancellationRequest?.requestedBy ? names.actors.get(item.booking.cancellationRequest.requestedBy) ?? null : null,
-      reviewedByName: item.booking.cancellationRequest?.reviewedBy ? names.actors.get(item.booking.cancellationRequest.reviewedBy) ?? null : null,
+      requestedByName: item.booking.cancellationRequest?.requestedBy
+        ? (names.actors.get(item.booking.cancellationRequest.requestedBy) ??
+          null)
+        : null,
+      reviewedByName: item.booking.cancellationRequest?.reviewedBy
+        ? (names.actors.get(item.booking.cancellationRequest.reviewedBy) ??
+          null)
+        : null,
       bookingStatus: item.booking.status,
       bookingCreatedAt: item.booking.createdAt,
-      boardingStop: item.booking.boardingStop,
-      dropOffStop: item.booking.dropOffStop,
       trip: item.booking.trip,
       passengers: item.booking.passengers,
       request: item.booking.cancellationRequest,
@@ -846,8 +993,16 @@ export async function getReports(
   const branchId = isBranchScoped(context)
     ? (context.branchId ?? "__missing__")
     : filters.branchId;
-  const selfOnlyCommission = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
-  if (selfOnlyCommission && filters.agentId && filters.agentId !== context.userId)
+  const selfOnlyCommission =
+    context.role === "AGENT" ||
+    (context.roleScope === "BRANCH" &&
+      context.role !== "BRANCH_ADMIN" &&
+      !context.permissions.includes("agent:read"));
+  if (
+    selfOnlyCommission &&
+    filters.agentId &&
+    filters.agentId !== context.userId
+  )
     fail(403, "FORBIDDEN", "Employees can only view their own finance report");
   const agentId = selfOnlyCommission ? context.userId : filters.agentId;
   const scope = {
@@ -921,10 +1076,12 @@ export async function getReports(
       },
       _sum: { amount: true },
     }),
-    prisma.tripSeat.count({ where: { status: "BOOKED", trip: tripPeriod } }),
+    prisma.bookingPassenger.count({
+      where: { booking: { status: "CONFIRMED", trip: tripPeriod } },
+    }),
     prisma.$queryRaw<{ capacity: bigint }[]>(Prisma.sql`
-        SELECT COALESCE(SUM(GREATEST(0, b."totalSeats" - COALESCE(cardinality(l."disabledSeats"), 0))), 0)::bigint AS capacity
-        FROM "Trip" t JOIN "Bus" b ON b.id = t."busId" LEFT JOIN "BusSeatLayout" l ON l."busId" = b.id
+        SELECT COALESCE(SUM(COALESCE(t."capacity", 0)), 0)::bigint AS capacity
+        FROM "Trip" t
         WHERE ${Prisma.join(
           [
             Prisma.sql`TRUE`,
@@ -965,14 +1122,23 @@ export async function getReports(
   );
   const total = filteredTotal ?? summaryBookings;
 
-  const bookingActorIds = bookings.map((b) => b.bookedById).filter((id): id is string => Boolean(id));
-  const bookingBranchIds = bookings.map((b) => b.branchId).filter((id): id is string => Boolean(id));
-  const bookingAttributions = await actorAndBranchNames(bookingActorIds, bookingBranchIds);
+  const bookingActorIds = bookings
+    .map((b) => b.bookedById)
+    .filter((id): id is string => Boolean(id));
+  const bookingBranchIds = bookings
+    .map((b) => b.branchId)
+    .filter((id): id is string => Boolean(id));
+  const bookingAttributions = await actorAndBranchNames(
+    bookingActorIds,
+    bookingBranchIds,
+  );
 
   const enrichedBookings = bookings.map((b) => ({
     ...b,
     branchName: bookingAttributions.branches.get(b.branchId) ?? b.branchId,
-    bookedByName: (b.bookedById ? bookingAttributions.actors.get(b.bookedById) : null) ?? null,
+    bookedByName:
+      (b.bookedById ? bookingAttributions.actors.get(b.bookedById) : null) ??
+      null,
   }));
 
   return {

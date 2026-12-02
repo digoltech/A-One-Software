@@ -12,7 +12,6 @@ import {
   Route as RouteIcon,
   Ticket,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import { Badge } from "../../ui/Badge";
@@ -65,10 +64,14 @@ export function TripInfoModal({
 
   useEffect(() => {
     let active = true;
-    setLoadingDetail(true);
-    getTrip(trip.id)
+    Promise.resolve()
+      .then(() => {
+        if (!active) return;
+        setLoadingDetail(true);
+        return getTrip(trip.id);
+      })
       .then((res) => {
-        if (active) setDetail(res);
+        if (active && res) setDetail(res);
       })
       .catch(() => {
         // Fallback to trip object passed from table
@@ -162,13 +165,22 @@ export function TripInfoModal({
                 textTransform: "uppercase",
               }}
             >
-              <Translate text="Normal trip details" />
+              <Translate text="Tour package details" />
             </span>
-            <h2 id="trip-info-modal-title" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <h2
+              id="trip-info-modal-title"
+              style={{ display: "flex", alignItems: "center", gap: "10px" }}
+            >
               <span>{activeTrip.tripCode}</span>
               <Badge>{activeTrip.status.replaceAll("_", " ")}</Badge>
             </h2>
-            <p style={{ margin: "2px 0 0", color: "var(--muted, #64748b)", fontSize: "13px" }}>
+            <p
+              style={{
+                margin: "2px 0 0",
+                color: "var(--muted, #64748b)",
+                fontSize: "13px",
+              }}
+            >
               {activeTrip.route.name}
             </p>
           </div>
@@ -241,7 +253,10 @@ export function TripInfoModal({
 
           {/* Resources Grid: Bus, Driver, Branch */}
           <div className="trip-profile-grid trip-profile-resources">
-            <div className="trip-profile-panel trip-resource-card" style={{ cursor: "default" }}>
+            <div
+              className="trip-profile-panel trip-resource-card"
+              style={{ cursor: "default" }}
+            >
               <span className="trip-resource-icon">
                 <BusFront size={22} />
               </span>
@@ -256,14 +271,19 @@ export function TripInfoModal({
                     : "No bus assigned"}
                 </span>
                 {activeTrip.bus?.operatorName && (
-                  <span style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}>
+                  <span
+                    style={{ fontSize: "11px", color: "var(--muted, #64748b)" }}
+                  >
                     Operator: {activeTrip.bus.operatorName}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="trip-profile-panel trip-resource-card" style={{ cursor: "default" }}>
+            <div
+              className="trip-profile-panel trip-resource-card"
+              style={{ cursor: "default" }}
+            >
               <span className="trip-resource-icon">
                 <UserRound size={22} />
               </span>
@@ -276,11 +296,17 @@ export function TripInfoModal({
                     ? `${activeTrip.driver.firstName} ${activeTrip.driver.lastName}`
                     : "Not assigned"}
                 </strong>
-                <span>{activeTrip.driver?.phone ?? (loadingDetail ? "Loading…" : "Optional")}</span>
+                <span>
+                  {activeTrip.driver?.phone ??
+                    (loadingDetail ? "Loading…" : "Optional")}
+                </span>
               </div>
             </div>
 
-            <div className="trip-profile-panel trip-resource-card" style={{ cursor: "default" }}>
+            <div
+              className="trip-profile-panel trip-resource-card"
+              style={{ cursor: "default" }}
+            >
               <span className="trip-resource-icon">
                 <RouteIcon size={22} />
               </span>
@@ -295,10 +321,13 @@ export function TripInfoModal({
           </div>
 
           {/* Route Stops Card */}
-          <div className="trip-profile-grid" style={{ gridTemplateColumns: "1fr" }}>
+          <div
+            className="trip-profile-grid"
+            style={{ gridTemplateColumns: "1fr" }}
+          >
             <Card className="trip-profile-panel">
               <SectionHeader
-                eyebrow={<Translate text="Normal trip route" />}
+                eyebrow={<Translate text="Tour package route" />}
                 title={
                   <span>
                     <Translate text="Stops" />
@@ -324,8 +353,14 @@ export function TripInfoModal({
                   ))}
                 </ol>
               ) : (
-                <p style={{ color: "var(--muted, #64748b)", margin: "8px 0 0" }}>
-                  {loadingDetail ? "Loading stops…" : <Translate text="No stops configured." />}
+                <p
+                  style={{ color: "var(--muted, #64748b)", margin: "8px 0 0" }}
+                >
+                  {loadingDetail ? (
+                    "Loading stops…"
+                  ) : (
+                    <Translate text="No stops configured." />
+                  )}
                 </p>
               )}
             </Card>

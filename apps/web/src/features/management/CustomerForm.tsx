@@ -3,7 +3,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Save, Route, UserRound, Megaphone } from "lucide-react";
-import { addCustomer, getCustomer, updateCustomer, getTrips, type Trip } from "../auth/services/api-client";
+import {
+  addCustomer,
+  getCustomer,
+  updateCustomer,
+  getTrips,
+  type Trip,
+} from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { RecordPage, RecordSection } from "../../ui/RecordPage";
 import { Input } from "../../ui/Input";
@@ -41,7 +47,9 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripLoading, setTripLoading] = useState(false);
   const [tripError, setTripError] = useState("");
-  const [quickTripType, setQuickTripType] = useState<"TRANSPORT" | "TOUR" | null>(null);
+  const [quickTripType, setQuickTripType] = useState<
+    "TRANSPORT" | "TOUR" | null
+  >(null);
   const [docType, setDocType] = useState("");
   const [docRef, setDocRef] = useState("");
   const [docFileName, setDocFileName] = useState("");
@@ -52,15 +60,37 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
   useEffect(() => {
     if (!customerId) return;
     let active = true;
-    void getCustomer(customerId).then((customer) => {
-      if (!active) return;
-      setIdentityLocked(customer.bookings > 0);
-      setForm({ firstName: customer.firstName, lastName: customer.lastName, phone: customer.phone,
-        email: customer.email ?? "", leadSource: !customer.leadSource || customer.leadSource === "BOOKING" ? "OTHER" : customer.leadSource,
-        leadDetails: customer.leadDetails ?? "", address: customer.address ?? "", notes: customer.notes ?? "" });
-      if (customer.trip) { setLinkTrip(true); setTripId(customer.trip.id); }
-    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load customer"); });
-    return () => { active = false; };
+    void getCustomer(customerId)
+      .then((customer) => {
+        if (!active) return;
+        setIdentityLocked(customer.bookings > 0);
+        setForm({
+          firstName: customer.firstName,
+          lastName: customer.lastName,
+          phone: customer.phone,
+          email: customer.email ?? "",
+          leadSource:
+            !customer.leadSource || customer.leadSource === "BOOKING"
+              ? "OTHER"
+              : customer.leadSource,
+          leadDetails: customer.leadDetails ?? "",
+          address: customer.address ?? "",
+          notes: customer.notes ?? "",
+        });
+        if (customer.trip) {
+          setLinkTrip(true);
+          setTripId(customer.trip.id);
+        }
+      })
+      .catch((cause) => {
+        if (active)
+          setError(
+            cause instanceof Error ? cause.message : "Unable to load customer",
+          );
+      });
+    return () => {
+      active = false;
+    };
   }, [customerId]);
   useEffect(() => {
     if (!linkTrip) return;
@@ -110,7 +140,9 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           .join("\n"),
         ...(linkTrip && tripId ? { tripId } : {}),
       };
-      const result = customerId ? await updateCustomer(customerId, payload) : await addCustomer(payload);
+      const result = customerId
+        ? await updateCustomer(customerId, payload)
+        : await addCustomer(payload);
       router.push(
         `/dashboard/customers/${encodeURIComponent(result.id)}?created=1`,
       );
@@ -126,7 +158,11 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
       title={customerId ? "Edit customer" : "Add customer"}
       eyebrow="CUSTOMERS"
       description="Save a customer or enquiry before they book. A trip connection is optional."
-      backHref={customerId ? `/dashboard/customers/${encodeURIComponent(customerId)}` : "/dashboard/customers"}
+      backHref={
+        customerId
+          ? `/dashboard/customers/${encodeURIComponent(customerId)}`
+          : "/dashboard/customers"
+      }
     >
       <ValidatedForm onSubmit={submit} className="customer-form">
         {error && (
@@ -141,7 +177,12 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
               <UserRound size={16} aria-hidden="true" /> First name and phone
               number are required. Add other details when available.
             </p>
-            {identityLocked && <p className="customer-form-help">Name and phone are locked because existing bookings use them to identify this customer.</p>}
+            {identityLocked && (
+              <p className="customer-form-help">
+                Name and phone are locked because existing bookings use them to
+                identify this customer.
+              </p>
+            )}
             <div className="customer-field-grid">
               <Input
                 label="First name"
@@ -234,7 +275,8 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           </RecordSection>
           <RecordSection title="Customer identity documents · optional">
             <p className="customer-form-help">
-              Upload customer identification like Aadhaar Card, PAN Card, or Passport. All documents are optional.
+              Upload customer identification like Aadhaar Card, PAN Card, or
+              Passport. All documents are optional.
             </p>
             <div className="customer-field-grid">
               <label className="field-label">
@@ -273,7 +315,13 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                   }}
                 />
                 {docFileName && (
-                  <small style={{ color: "#16a34a", marginTop: "4px", display: "block" }}>
+                  <small
+                    style={{
+                      color: "#16a34a",
+                      marginTop: "4px",
+                      display: "block",
+                    }}
+                  >
                     Selected file: {docFileName}
                   </small>
                 )}
@@ -312,20 +360,38 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                     Interested normal trip or tour package
                     <select
                       value={tripId}
-                      onChange={(e) => { if (e.target.value === "__add_trip__" || e.target.value === "__add_tour__") { setQuickTripType(e.target.value === "__add_tour__" ? "TOUR" : "TRANSPORT"); return; } setTripId(e.target.value); }}
+                      onChange={(e) => {
+                        if (
+                          e.target.value === "__add_trip__" ||
+                          e.target.value === "__add_tour__"
+                        ) {
+                          setQuickTripType(
+                            e.target.value === "__add_tour__"
+                              ? "TOUR"
+                              : "TRANSPORT",
+                          );
+                          return;
+                        }
+                        setTripId(e.target.value);
+                      }}
                       disabled={tripLoading}
                     >
                       <option value="">
-                        {tripLoading ? "Loading normal trips and tour packages…" : "None selected"}
+                        {tripLoading
+                          ? "Loading tour packages…"
+                          : "None selected"}
                       </option>
                       {trips.map((trip) => (
                         <option key={trip.id} value={trip.id}>
-                          {trip.type === "TOUR" ? "Tour package" : "Normal trip"} · {trip.tripCode} · {trip.route.source} →{" "}
+                          Tour package · {trip.tripCode} · {trip.route.source} →{" "}
                           {trip.route.destination} ·{" "}
                           {trip.travelDate.slice(0, 10)}
                         </option>
                       ))}
-                      {(user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create")) && <><QuickAddOption resource="trip" /><QuickAddOption resource="tour" /></>}
+                      {(user?.role === "SUPER_ADMIN" ||
+                        user?.permissions.includes("trip:create")) && (
+                        <QuickAddOption resource="tour" />
+                      )}
                     </select>
                   </label>
                   {tripError && (
@@ -340,7 +406,14 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           )}
         </fieldset>
         <div className="customer-form-actions">
-          <Link className="button button-secondary" href={customerId ? `/dashboard/customers/${encodeURIComponent(customerId)}` : "/dashboard/customers"}>
+          <Link
+            className="button button-secondary"
+            href={
+              customerId
+                ? `/dashboard/customers/${encodeURIComponent(customerId)}`
+                : "/dashboard/customers"
+            }
+          >
             Cancel
           </Link>
           <Button type="submit" loading={busy} loadingLabel="Saving customer…">
@@ -348,7 +421,16 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           </Button>
         </div>
       </ValidatedForm>
-      {quickTripType && <QuickTripCreateModal type={quickTripType} onClose={() => setQuickTripType(null)} onCreated={(trip) => { setTrips((rows) => [trip, ...rows]); setTripId(trip.id); setQuickTripType(null); }} />}
+      {quickTripType && (
+        <QuickTripCreateModal
+          onClose={() => setQuickTripType(null)}
+          onCreated={(trip) => {
+            setTrips((rows) => [trip, ...rows]);
+            setTripId(trip.id);
+            setQuickTripType(null);
+          }}
+        />
+      )}
     </RecordPage>
   );
 }

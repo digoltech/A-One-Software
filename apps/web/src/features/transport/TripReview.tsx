@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Building2,
-  BusFront,
   CalendarDays,
   Clock3,
   Compass,
@@ -14,7 +13,7 @@ import { ItineraryPreview } from "./ItineraryPreview";
 import type { PreviewStop } from "./itinerary-preview";
 
 export type TripReviewDetails = {
-  type: "TRANSPORT" | "TOUR";
+  type?: "TOUR";
   tripCode: string;
   routeName: string;
   routeCode: string;
@@ -26,7 +25,15 @@ export type TripReviewDetails = {
   fare: string;
   capacity: string;
   durationDays?: string;
-  prices?: {kind:string;label:string;amount:string;amountType:string;basis:string;audience:string;isDefault?:boolean}[];
+  prices?: {
+    kind: string;
+    label: string;
+    amount: string;
+    amountType: string;
+    basis: string;
+    audience: string;
+    isDefault?: boolean;
+  }[];
   bus: string;
   driver: string;
   status: string;
@@ -49,22 +56,23 @@ const date = (value: string) =>
         day: "numeric",
         month: "short",
         year: "numeric",
-      timeZone: "Asia/Kolkata",
-    }).format(new Date(`${value.slice(0,10)}T00:00:00Z`))
+        timeZone: "Asia/Kolkata",
+      }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
     : "Not set";
 const time = (value: string) =>
   value.length > 10
     ? new Intl.DateTimeFormat("en-IN", {
         hour: "numeric",
         minute: "2-digit",
-      timeZone: "Asia/Kolkata",
-    }).format(new Date(`${value}:00+05:30`))
+        timeZone: "Asia/Kolkata",
+      }).format(new Date(`${value}:00+05:30`))
     : "Not set";
-const money = (value: string) => new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-}).format(Number(value || 0));
+const money = (value: string) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(value || 0));
 
 export function TripReview({
   details: d,
@@ -77,13 +85,18 @@ export function TripReview({
   details: TripReviewDetails;
   onEdit: (step: number) => void;
   onRepeatDateChange?: (previousDate: string, nextDate: string) => void;
-  onRepeatTimeChange?: (date: string, key: "departureTime" | "arrivalTime", value: string) => void;
+  onRepeatTimeChange?: (
+    date: string,
+    key: "departureTime" | "arrivalTime",
+    value: string,
+  ) => void;
   onRepeatDateRemove?: (date: string) => void;
   busy?: boolean;
 }) {
-  const tour = d.type === "TOUR";
+  const tour = true;
   const categories = d.prices?.filter((price) => price.kind === "PRICE") ?? [];
-  const discounts = d.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
+  const discounts =
+    d.prices?.filter((price) => price.kind === "DISCOUNT") ?? [];
   const edit = (step: number, label: string) => (
     <button
       type="button"
@@ -107,15 +120,10 @@ export function TripReview({
       <section className="trip-summary-route" aria-label="Journey summary">
         <div className="trip-summary-route-top">
           <span className="trip-summary-type">
-            {tour ? (
-              <Compass size={15} aria-hidden="true" />
-            ) : (
-              <BusFront size={15} aria-hidden="true" />
-            )}
-            {tour ? "Tour package" : "Normal trip"}
+            <Compass size={15} aria-hidden="true" />
+            Tour package
           </span>
           <span className="trip-summary-code">{d.tripCode}</span>
-          {edit(0, "trip type")}
         </div>
         <h3>{d.routeName}</h3>
         <div className="trip-summary-journey">
@@ -169,12 +177,18 @@ export function TripReview({
                     {!tour && <span>{time(d.arrival)}</span>}
                   </>
                 ) : (
-                  <span className="trip-summary-optional">{tour ? "Not set" : "Can be added later"}</span>
+                  <span className="trip-summary-optional">
+                    {tour ? "Not set" : "Can be added later"}
+                  </span>
                 )}
               </dd>
             </div>
           </dl>
-          {tour && d.durationDays && <p className="trip-summary-duration">{d.durationDays} {Number(d.durationDays) === 1 ? "day" : "days"}</p>}
+          {tour && d.durationDays && (
+            <p className="trip-summary-duration">
+              {d.durationDays} {Number(d.durationDays) === 1 ? "day" : "days"}
+            </p>
+          )}
           {d.weekly && (
             <div className="trip-summary-weekly">
               <strong>
@@ -224,7 +238,9 @@ export function TripReview({
               </dd>
             </div>
           </dl>
-          <span className="trip-summary-status">{d.status.replaceAll("_", " ").toLowerCase()}</span>
+          <span className="trip-summary-status">
+            {d.status.replaceAll("_", " ").toLowerCase()}
+          </span>
         </section>
         <section className="trip-summary-section trip-summary-fare">
           <div className="trip-summary-section-heading">
@@ -232,7 +248,11 @@ export function TripReview({
               <Users size={18} aria-hidden="true" />
               Fare & availability
               <span className="trip-summary-limit-pill">
-                {tour ? d.capacity ? `${d.capacity} places` : "No limit" : "By bus capacity"}
+                {tour
+                  ? d.capacity
+                    ? `${d.capacity} places`
+                    : "No limit"
+                  : "By bus capacity"}
               </span>
             </h3>
             {edit(tour ? 3 : 4, tour ? "pricing" : "fare")}
@@ -245,18 +265,26 @@ export function TripReview({
                   <li key={index}>
                     <div className="trip-summary-fare-name">
                       <strong>{price.label}</strong>
-                      {price.isDefault && <span className="trip-summary-default">Default</span>}
+                      {price.isDefault && (
+                        <span className="trip-summary-default">Default</span>
+                      )}
                       <small>Per {price.basis.toLowerCase()}</small>
                     </div>
-                    <strong className="trip-summary-fare-amount">{money(price.amount)}</strong>
+                    <strong className="trip-summary-fare-amount">
+                      {money(price.amount)}
+                    </strong>
                   </li>
                 ))}
               </ul>
             </div>
-          ) : tour ? <p className="trip-summary-empty-prices">Pricing not set</p> : (
+          ) : tour ? (
+            <p className="trip-summary-empty-prices">Pricing not set</p>
+          ) : (
             <div className="trip-summary-fare-group">
               <h4>Fare</h4>
-              <p className="trip-summary-fallback-fare">{money(d.fare)} <span>per person</span></p>
+              <p className="trip-summary-fallback-fare">
+                {money(d.fare)} <span>per person</span>
+              </p>
             </div>
           )}
           {discounts.length > 0 && (
@@ -267,10 +295,19 @@ export function TripReview({
                   <li key={index}>
                     <div className="trip-summary-fare-name">
                       <strong>{price.label}</strong>
-                      <small>{price.audience === "COUPLE" ? "Couples" : price.audience === "CHILD" ? "Children" : "All travellers"} · per {price.basis.toLowerCase()}</small>
+                      <small>
+                        {price.audience === "COUPLE"
+                          ? "Couples"
+                          : price.audience === "CHILD"
+                            ? "Children"
+                            : "All travellers"}{" "}
+                        · per {price.basis.toLowerCase()}
+                      </small>
                     </div>
                     <strong className="trip-summary-fare-amount trip-summary-discount-amount">
-                      {price.amountType === "PERCENTAGE" ? `${price.amount}% off` : `${money(price.amount)} off`}
+                      {price.amountType === "PERCENTAGE"
+                        ? `${price.amount}% off`
+                        : `${money(price.amount)} off`}
                     </strong>
                   </li>
                 ))}
@@ -282,8 +319,8 @@ export function TripReview({
       {d.repeatDateRows?.length ? (
         <section className="trip-summary-section trip-summary-repeat-dates">
           <div className="trip-summary-section-heading">
-            <h3>Normal trip dates ({d.repeatDateRows.length})</h3>
-            {edit(5, "repeat normal trip")}
+            <h3>Tour package dates ({d.repeatDateRows.length})</h3>
+            {edit(4, "repeat tour package")}
           </div>
           <div className="trip-repeat-table-wrap">
             <table className="trip-repeat-table">
@@ -293,7 +330,9 @@ export function TripReview({
                   <th scope="col">Departure · IST</th>
                   <th scope="col">Arrival · IST</th>
                   <th scope="col">Status</th>
-                  <th scope="col"><span className="visually-hidden">Actions</span></th>
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -307,7 +346,9 @@ export function TripReview({
                         max={d.repeatDateMax}
                         value={row.date}
                         disabled={busy}
-                        onChange={(event) => onRepeatDateChange?.(row.date, event.target.value)}
+                        onChange={(event) =>
+                          onRepeatDateChange?.(row.date, event.target.value)
+                        }
                       />
                     </td>
                     <td>
@@ -316,7 +357,13 @@ export function TripReview({
                         aria-label={`Departure time for ${row.date}`}
                         value={row.departureTime}
                         disabled={busy}
-                        onChange={(event) => onRepeatTimeChange?.(row.date, "departureTime", event.target.value)}
+                        onChange={(event) =>
+                          onRepeatTimeChange?.(
+                            row.date,
+                            "departureTime",
+                            event.target.value,
+                          )
+                        }
                       />
                     </td>
                     <td>
@@ -325,14 +372,31 @@ export function TripReview({
                         aria-label={`Arrival time for ${row.date}`}
                         value={row.arrivalTime}
                         disabled={busy}
-                        onChange={(event) => onRepeatTimeChange?.(row.date, "arrivalTime", event.target.value)}
+                        onChange={(event) =>
+                          onRepeatTimeChange?.(
+                            row.date,
+                            "arrivalTime",
+                            event.target.value,
+                          )
+                        }
                       />
                     </td>
                     <td>
-                      <span className={`trip-repeat-status ${row.create === false ? "is-skipped" : row.create === true ? "is-ready" : "is-pending"}`} title={row.reason}>
-                        {row.create === false ? "Skipped" : row.create === true ? "Ready" : "Review needed"}
+                      <span
+                        className={`trip-repeat-status ${row.create === false ? "is-skipped" : row.create === true ? "is-ready" : "is-pending"}`}
+                        title={row.reason}
+                      >
+                        {row.create === false
+                          ? "Skipped"
+                          : row.create === true
+                            ? "Ready"
+                            : "Review needed"}
                       </span>
-                      {row.reason && <small className="trip-repeat-reason">{row.reason}</small>}
+                      {row.reason && (
+                        <small className="trip-repeat-reason">
+                          {row.reason}
+                        </small>
+                      )}
                     </td>
                     <td>
                       <button
@@ -354,7 +418,10 @@ export function TripReview({
         </section>
       ) : d.repeatDates?.length ? (
         <section className="trip-summary-section">
-          <div className="trip-summary-section-heading"><h3>{tour ? "Tour package" : "Normal trip"} dates ({d.repeatDates.length})</h3>{edit(tour ? 4 : 5, tour ? "repeat tour package" : "repeat normal trip")}</div>
+          <div className="trip-summary-section-heading">
+            <h3>Tour package dates ({d.repeatDates.length})</h3>
+            {edit(4, "repeat tour package")}
+          </div>
           <p>{d.repeatDates.join(", ")}</p>
         </section>
       ) : null}

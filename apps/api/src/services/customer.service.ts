@@ -47,7 +47,12 @@ export async function createCustomer(context: AuthContext, body: unknown) {
         id: input.tripId,
         deletedAt: null,
         ...(isBranchScoped(context)
-          ? { OR: [{ branchId: context.branchId! }, { branchIds: { has: context.branchId! } }] }
+          ? {
+              OR: [
+                { branchId: context.branchId! },
+                { branchIds: { has: context.branchId! } },
+              ],
+            }
           : {}),
       },
       select: { branchId: true },
@@ -91,10 +96,7 @@ export async function createCustomer(context: AuthContext, body: unknown) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     )
-      fail(
-        409,
-        "A customer with this name and phone number already exists",
-      );
+      fail(409, "A customer with this name and phone number already exists");
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2003"
@@ -173,7 +175,9 @@ export async function listCustomers(
         where: {
           id: query.id,
           deletedAt: null,
-          ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
+          ...(isBranchScoped(context)
+            ? { branchId: context.branchId ?? "__missing__" }
+            : {}),
         },
         select: { firstName: true, lastName: true, phone: true },
       });
@@ -228,23 +232,26 @@ export async function listCustomers(
     conditions.push(Prisma.sql`c."addedBy" ILIKE ${eTerm}`);
   }
   if (query.search?.trim()) {
-    const tokens = [...new Set(query.search.trim().split(/\s+/).filter(Boolean))].slice(0, 8);
+    const tokens = [
+      ...new Set(query.search.trim().split(/\s+/).filter(Boolean)),
+    ].slice(0, 8);
     const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
     const tokenConditions = tokens.map((token) => {
       const pattern = `%${escapeLike(token)}%`;
       const digits = token.replace(/\D/g, "");
-      const phoneMatch = digits.length >= 7
-        ? Prisma.sql`(c.phone ILIKE ${`%${digits}%`} OR regexp_replace(c.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`})`
-        : Prisma.sql`c.phone ILIKE ${pattern}`;
+      const phoneMatch =
+        digits.length >= 7
+          ? Prisma.sql`(c.phone ILIKE ${`%${digits}%`} OR regexp_replace(c.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`})`
+          : Prisma.sql`c.phone ILIKE ${pattern}`;
       return Prisma.sql`(c."firstName" ILIKE ${pattern} OR c."lastName" ILIKE ${pattern} OR (c."firstName" || ' ' || c."lastName") ILIKE ${`%${escapeLike(query.search!.trim())}%`} OR ${phoneMatch} OR c.email ILIKE ${pattern})`;
     });
     conditions.push(Prisma.join(tokenConditions, " AND "));
   }
   const whereSql = Prisma.join(conditions, " AND ");
 
-  const orderDirection = query.sortDirection === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
-  const tieBreaker = Prisma.sql`ORDER BY c.id ${orderDirection}`;
-  let sortSql = Prisma.sql`ORDER BY (c."latestBooking"->>'createdAt') ${orderDirection} NULLS LAST, c.id ${orderDirection}`;
+  const orderDirection =
+    query.sortDirection === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  let sortSql: Prisma.Sql;
   switch (query.sortBy) {
     case "name":
       sortSql = Prisma.sql`ORDER BY lower(c."firstName") ${orderDirection}, lower(c."lastName") ${orderDirection}, c.id ${orderDirection}`;
@@ -300,15 +307,29 @@ export async function getCustomer(context: AuthContext, id: string) {
     });
     if (!profile) fail(404, "Customer not found");
     const where = {
-      ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
-      passengers: { some: { phone: profile.phone, firstName: profile.firstName, lastName: profile.lastName } },
+      ...(isBranchScoped(context)
+        ? { branchId: context.branchId ?? "__missing__" }
+        : {}),
+      passengers: {
+        some: {
+          phone: profile.phone,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+        },
+      },
     };
     const [booking, count] = await Promise.all([
       prisma.booking.findFirst({
         where,
         orderBy: { createdAt: "desc" },
         include: {
-          passengers: { where: { phone: profile.phone, firstName: profile.firstName, lastName: profile.lastName } },
+          passengers: {
+            where: {
+              phone: profile.phone,
+              firstName: profile.firstName,
+              lastName: profile.lastName,
+            },
+          },
           trip: { include: { route: true } },
         },
       }),
@@ -316,7 +337,9 @@ export async function getCustomer(context: AuthContext, id: string) {
     ]);
     const names = await actorAndBranchNames(
       [booking?.bookedById].filter((id): id is string => Boolean(id)),
-      [profile.branchId ?? booking?.branchId].filter((id): id is string => Boolean(id)),
+      [profile.branchId ?? booking?.branchId].filter((id): id is string =>
+        Boolean(id),
+      ),
     );
     return {
       id: profile.id,
@@ -330,43 +353,89 @@ export async function getCustomer(context: AuthContext, id: string) {
       address: profile.address,
       notes: profile.notes,
       bookings: count,
-      branchName: (profile.branchId ? names.branches.get(profile.branchId) : null) ?? (booking?.branchId ? names.branches.get(booking.branchId) : null) ?? null,
-      addedBy: booking?.bookedById ? names.actors.get(booking.bookedById) ?? null : null,
-      latestBooking: booking ? {
-        pnr: booking.pnr,
-        status: booking.status,
-        createdAt: booking.createdAt,
-        route: `${booking.trip.route.source} → ${booking.trip.route.destination}`,
-      } : null,
-      trip: profile.trip ? {
-        id: profile.trip.id,
-        tripCode: profile.trip.tripCode,
-        route: `${profile.trip.route.source} → ${profile.trip.route.destination}`,
-        travelDate: profile.trip.travelDate.toISOString(),
-      } : null,
+      branchName:
+        (profile.branchId ? names.branches.get(profile.branchId) : null) ??
+        (booking?.branchId ? names.branches.get(booking.branchId) : null) ??
+        null,
+      addedBy: booking?.bookedById
+        ? (names.actors.get(booking.bookedById) ?? null)
+        : null,
+      latestBooking: booking
+        ? {
+            pnr: booking.pnr,
+            status: booking.status,
+            createdAt: booking.createdAt,
+            route: `${booking.trip.route.source} → ${booking.trip.route.destination}`,
+          }
+        : null,
+      trip: profile.trip
+        ? {
+            id: profile.trip.id,
+            tripCode: profile.trip.tripCode,
+            route: `${profile.trip.route.source} → ${profile.trip.route.destination}`,
+            travelDate: profile.trip.travelDate.toISOString(),
+          }
+        : null,
     };
   }
   const parts = normalizedId.split(":");
   if (parts.length !== 3) fail(400, "Invalid customer identifier");
   const [phone, firstName, lastName] = parts;
-  const tombstone = await prisma.customer.findFirst({ where: { phone, firstName, lastName, deletedAt: { not: null },
-    ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}) }, select: { id: true } });
+  const tombstone = await prisma.customer.findFirst({
+    where: {
+      phone,
+      firstName,
+      lastName,
+      deletedAt: { not: null },
+      ...(isBranchScoped(context)
+        ? { branchId: context.branchId ?? "__missing__" }
+        : {}),
+    },
+    select: { id: true },
+  });
   if (tombstone) fail(404, "Customer not found");
   const where = {
-    ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
+    ...(isBranchScoped(context)
+      ? { branchId: context.branchId ?? "__missing__" }
+      : {}),
     passengers: { some: { phone, firstName, lastName } },
   };
   const [booking, count] = await Promise.all([
-    prisma.booking.findFirst({ where, orderBy: { createdAt: "desc" }, include: { passengers: { where: { phone, firstName, lastName } }, trip: { include: { route: true } } } }),
+    prisma.booking.findFirst({
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        passengers: { where: { phone, firstName, lastName } },
+        trip: { include: { route: true } },
+      },
+    }),
     prisma.booking.count({ where }),
   ]);
   if (!booking) fail(404, "Customer not found");
-  const names = await actorAndBranchNames([booking.bookedById], [booking.branchId]);
+  const names = await actorAndBranchNames(
+    [booking.bookedById],
+    [booking.branchId],
+  );
   return {
-    id: normalizedId, profileId: null, firstName, lastName, phone,
-    email: booking.passengers[0]?.email ?? null, leadSource: "BOOKING", leadDetails: null, address: null, notes: null,
-    bookings: count, branchName: names.branches.get(booking.branchId) ?? null, addedBy: names.actors.get(booking.bookedById) ?? null,
-    latestBooking: { pnr: booking.pnr, status: booking.status, createdAt: booking.createdAt, route: `${booking.trip.route.source} → ${booking.trip.route.destination}` },
+    id: normalizedId,
+    profileId: null,
+    firstName,
+    lastName,
+    phone,
+    email: booking.passengers[0]?.email ?? null,
+    leadSource: "BOOKING",
+    leadDetails: null,
+    address: null,
+    notes: null,
+    bookings: count,
+    branchName: names.branches.get(booking.branchId) ?? null,
+    addedBy: names.actors.get(booking.bookedById) ?? null,
+    latestBooking: {
+      pnr: booking.pnr,
+      status: booking.status,
+      createdAt: booking.createdAt,
+      route: `${booking.trip.route.source} → ${booking.trip.route.destination}`,
+    },
     trip: null,
   };
 }
@@ -375,88 +444,213 @@ function customerRecordScope(context: AuthContext, id: string) {
   return {
     id,
     deletedAt: null,
-    ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
+    ...(isBranchScoped(context)
+      ? { branchId: context.branchId ?? "__missing__" }
+      : {}),
   };
 }
 
-export async function updateCustomer(context: AuthContext, id: string, body: unknown) {
-  const input = customerInput.partial().refine((value) => Object.keys(value).length > 0).parse(body);
-  const existing = await prisma.customer.findFirst({ where: customerRecordScope(context, id) });
+export async function updateCustomer(
+  context: AuthContext,
+  id: string,
+  body: unknown,
+) {
+  const input = customerInput
+    .partial()
+    .refine((value) => Object.keys(value).length > 0)
+    .parse(body);
+  const existing = await prisma.customer.findFirst({
+    where: customerRecordScope(context, id),
+  });
   if (!existing) {
     const passenger = await getCustomer(context, id);
     if (passenger.profileId) fail(404, "Customer profile not found");
-    if ((input.firstName !== undefined && input.firstName !== passenger.firstName) ||
+    if (
+      (input.firstName !== undefined &&
+        input.firstName !== passenger.firstName) ||
       (input.lastName !== undefined && input.lastName !== passenger.lastName) ||
-      (input.phone !== undefined && input.phone !== passenger.phone))
+      (input.phone !== undefined && input.phone !== passenger.phone)
+    )
       fail(409, "Name and phone cannot change after bookings exist");
     return createCustomer(context, {
-      firstName: input.firstName ?? passenger.firstName, lastName: input.lastName ?? passenger.lastName,
-      phone: input.phone ?? passenger.phone, email: input.email ?? passenger.email ?? "",
-      leadSource: input.leadSource ?? "OTHER", leadDetails: input.leadDetails ?? "",
-      address: input.address ?? "", notes: input.notes ?? "", ...(input.tripId ? { tripId: input.tripId } : {}),
+      firstName: input.firstName ?? passenger.firstName,
+      lastName: input.lastName ?? passenger.lastName,
+      phone: input.phone ?? passenger.phone,
+      email: input.email ?? passenger.email ?? "",
+      leadSource: input.leadSource ?? "OTHER",
+      leadDetails: input.leadDetails ?? "",
+      address: input.address ?? "",
+      notes: input.notes ?? "",
+      ...(input.tripId ? { tripId: input.tripId } : {}),
     });
   }
-  if ((input.firstName !== undefined && input.firstName !== existing.firstName) ||
+  if (
+    (input.firstName !== undefined && input.firstName !== existing.firstName) ||
     (input.lastName !== undefined && input.lastName !== existing.lastName) ||
-    (input.phone !== undefined && input.phone !== existing.phone)) {
-    const historicalBookings = await prisma.booking.count({ where: {
-      passengers: { some: { firstName: existing.firstName, lastName: existing.lastName, phone: existing.phone } } } });
-    if (historicalBookings) fail(409, "Name and phone cannot change after bookings exist");
+    (input.phone !== undefined && input.phone !== existing.phone)
+  ) {
+    const historicalBookings = await prisma.booking.count({
+      where: {
+        passengers: {
+          some: {
+            firstName: existing.firstName,
+            lastName: existing.lastName,
+            phone: existing.phone,
+          },
+        },
+      },
+    });
+    if (historicalBookings)
+      fail(409, "Name and phone cannot change after bookings exist");
   }
   if (input.tripId) {
-    if (!context.permissions.includes("trip:read")) fail(403, "You do not have permission to link a trip");
-    const trip = await prisma.trip.findFirst({ where: { id: input.tripId, deletedAt: null,
-      ...(isBranchScoped(context) ? { OR: [{ branchId: context.branchId! }, { branchIds: { has: context.branchId! } }] } : {}) }, select: { id: true } });
-    if (!trip) fail(404, "The selected trip is not available in your workspace");
+    if (!context.permissions.includes("trip:read"))
+      fail(403, "You do not have permission to link a trip");
+    const trip = await prisma.trip.findFirst({
+      where: {
+        id: input.tripId,
+        deletedAt: null,
+        ...(isBranchScoped(context)
+          ? {
+              OR: [
+                { branchId: context.branchId! },
+                { branchIds: { has: context.branchId! } },
+              ],
+            }
+          : {}),
+      },
+      select: { id: true },
+    });
+    if (!trip)
+      fail(404, "The selected trip is not available in your workspace");
   }
   try {
     return await prisma.$transaction(async (tx) => {
-      const updated = await tx.customer.update({ where: { id }, data: { ...input, ...(input.email !== undefined ? { email: input.email || null } : {}), ...(input.tripId !== undefined ? { tripId: input.tripId || null } : {}) } });
-      await tx.auditLog.create({ data: { branchId: existing.branchId, actorId: context.userId, action: "CUSTOMER_UPDATED", entityType: "Customer", entityId: id } });
+      const updated = await tx.customer.update({
+        where: { id },
+        data: {
+          ...input,
+          ...(input.email !== undefined ? { email: input.email || null } : {}),
+          ...(input.tripId !== undefined
+            ? { tripId: input.tripId || null }
+            : {}),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          branchId: existing.branchId,
+          actorId: context.userId,
+          action: "CUSTOMER_UPDATED",
+          entityType: "Customer",
+          entityId: id,
+        },
+      });
       return updated;
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") fail(409, "A customer with this name and phone number already exists");
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    )
+      fail(409, "A customer with this name and phone number already exists");
     throw error;
   }
 }
 
 export async function deleteCustomer(context: AuthContext, id: string) {
-  const existing = await prisma.customer.findFirst({ where: customerRecordScope(context, id) });
+  const existing = await prisma.customer.findFirst({
+    where: customerRecordScope(context, id),
+  });
   if (!existing) {
     const passenger = await getCustomer(context, id);
-    const source = await prisma.booking.findFirst({ where: {
-      ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
-      passengers: { some: { firstName: passenger.firstName, lastName: passenger.lastName, phone: passenger.phone } } },
-      select: { branchId: true } });
+    const source = await prisma.booking.findFirst({
+      where: {
+        ...(isBranchScoped(context)
+          ? { branchId: context.branchId ?? "__missing__" }
+          : {}),
+        passengers: {
+          some: {
+            firstName: passenger.firstName,
+            lastName: passenger.lastName,
+            phone: passenger.phone,
+          },
+        },
+      },
+      select: { branchId: true },
+    });
     if (!source) fail(404, "Customer not found");
     await prisma.$transaction(async (tx) => {
-      const deleted = await tx.customer.create({ data: { branchId: source.branchId,
-        firstName: passenger.firstName, lastName: passenger.lastName, phone: passenger.phone,
-        email: passenger.email, leadSource: "BOOKING", deletedAt: new Date() } });
-      await tx.auditLog.create({ data: { branchId: source.branchId, actorId: context.userId,
-        action: "CUSTOMER_DELETED", entityType: "Customer", entityId: deleted.id } });
+      const deleted = await tx.customer.create({
+        data: {
+          branchId: source.branchId,
+          firstName: passenger.firstName,
+          lastName: passenger.lastName,
+          phone: passenger.phone,
+          email: passenger.email,
+          leadSource: "BOOKING",
+          deletedAt: new Date(),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          branchId: source.branchId,
+          actorId: context.userId,
+          action: "CUSTOMER_DELETED",
+          entityType: "Customer",
+          entityId: deleted.id,
+        },
+      });
     });
     return { deleted: true };
   }
   await prisma.$transaction(async (tx) => {
-    await tx.customer.update({ where: { id }, data: { deletedAt: new Date() } });
-    await tx.auditLog.create({ data: { branchId: existing.branchId, actorId: context.userId, action: "CUSTOMER_DELETED", entityType: "Customer", entityId: id } });
+    await tx.customer.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    await tx.auditLog.create({
+      data: {
+        branchId: existing.branchId,
+        actorId: context.userId,
+        action: "CUSTOMER_DELETED",
+        entityType: "Customer",
+        entityId: id,
+      },
+    });
   });
   return { deleted: true };
 }
 
-async function customerBookingWhere(context: AuthContext, id: string): Promise<Prisma.BookingWhereInput> {
+async function customerBookingWhere(
+  context: AuthContext,
+  id: string,
+): Promise<Prisma.BookingWhereInput> {
   const customer = await getCustomer(context, id);
   return {
-    ...(isBranchScoped(context) ? { branchId: context.branchId ?? "__missing__" } : {}),
-    passengers: { some: { firstName: customer.firstName, lastName: customer.lastName, phone: customer.phone } },
+    ...(isBranchScoped(context)
+      ? { branchId: context.branchId ?? "__missing__" }
+      : {}),
+    passengers: {
+      some: {
+        firstName: customer.firstName,
+        lastName: customer.lastName,
+        phone: customer.phone,
+      },
+    },
   };
 }
 
-export async function getCustomerBookings(context: AuthContext, id: string, query: {
-  page: number; limit: number; search?: string; status?: "CONFIRMED" | "CANCELLED"; type?: "TRANSPORT" | "TOUR"; date?: string;
-}) {
+export async function getCustomerBookings(
+  context: AuthContext,
+  id: string,
+  query: {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: "CONFIRMED" | "CANCELLED";
+    date?: string;
+  },
+) {
   const page = Math.max(1, query.page);
   const limit = Math.min(50, Math.max(1, query.limit));
   const identity = await customerBookingWhere(context, id);
@@ -464,30 +658,112 @@ export async function getCustomerBookings(context: AuthContext, id: string, quer
   const where: Prisma.BookingWhereInput = {
     ...identity,
     ...(query.status ? { status: query.status } : {}),
-    ...(query.type || query.date ? { trip: { ...(query.type ? { type: query.type } : {}), ...(query.date ? { travelDate: { gte: new Date(`${query.date}T00:00:00.000Z`), lt: new Date(new Date(`${query.date}T00:00:00.000Z`).getTime() + 86_400_000) } } : {}) } } : {}),
-    ...(search ? { OR: [
-      { pnr: { contains: search, mode: "insensitive" } },
-      { trip: { tripCode: { contains: search, mode: "insensitive" } } },
-      { trip: { route: { OR: [{ source: { contains: search, mode: "insensitive" } }, { destination: { contains: search, mode: "insensitive" } }] } } },
-      { passengers: { some: { OR: [{ firstName: { contains: search, mode: "insensitive" } }, { lastName: { contains: search, mode: "insensitive" } }] } } },
-    ] } : {}),
+    ...(query.date
+      ? {
+          trip: {
+            travelDate: {
+              gte: new Date(`${query.date}T00:00:00.000Z`),
+              lt: new Date(
+                new Date(`${query.date}T00:00:00.000Z`).getTime() + 86_400_000,
+              ),
+            },
+          },
+        }
+      : {}),
+    ...(search
+      ? {
+          OR: [
+            { pnr: { contains: search, mode: "insensitive" } },
+            { trip: { tripCode: { contains: search, mode: "insensitive" } } },
+            {
+              trip: {
+                route: {
+                  OR: [
+                    { source: { contains: search, mode: "insensitive" } },
+                    { destination: { contains: search, mode: "insensitive" } },
+                  ],
+                },
+              },
+            },
+            {
+              passengers: {
+                some: {
+                  OR: [
+                    { firstName: { contains: search, mode: "insensitive" } },
+                    { lastName: { contains: search, mode: "insensitive" } },
+                  ],
+                },
+              },
+            },
+          ],
+        }
+      : {}),
   };
   const [bookings, total] = await Promise.all([
-    prisma.booking.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * limit, take: limit,
-      select: { id: true, pnr: true, status: true, currency: true, totalAmount: true, createdAt: true, branchId: true, bookedById: true,
-        passengers: { select: { id: true, firstName: true, lastName: true, phone: true, seatName: true } },
-        trip: { select: { id: true, tripCode: true, type: true, travelDate: true, route: { select: { source: true, destination: true } } } } } }),
+    prisma.booking.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        pnr: true,
+        status: true,
+        currency: true,
+        totalAmount: true,
+        createdAt: true,
+        branchId: true,
+        bookedById: true,
+        passengers: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+            seatName: true,
+          },
+        },
+        trip: {
+          select: {
+            id: true,
+            tripCode: true,
+            travelDate: true,
+            route: { select: { source: true, destination: true } },
+          },
+        },
+      },
+    }),
     prisma.booking.count({ where }),
   ]);
-  const names = await actorAndBranchNames(bookings.map((row) => row.bookedById), bookings.map((row) => row.branchId));
-  return { data: bookings.map((row) => ({ ...row, branchName: names.branches.get(row.branchId) ?? row.branchId, addedBy: names.actors.get(row.bookedById) ?? null })),
-    meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
+  const names = await actorAndBranchNames(
+    bookings.map((row) => row.bookedById),
+    bookings.map((row) => row.branchId),
+  );
+  return {
+    data: bookings.map((row) => ({
+      ...row,
+      branchName: names.branches.get(row.branchId) ?? row.branchId,
+      addedBy: names.actors.get(row.bookedById) ?? null,
+    })),
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
 }
 
 export async function getCustomerStats(context: AuthContext, id: string) {
   const where = await customerBookingWhere(context, id);
-  const bookings = await prisma.booking.findMany({ where, select: { status: true, totalAmount: true, createdAt: true, trip: { select: { type: true } } } });
-  const months = new Map<string, { month: string; bookings: number; value: number }>();
+  const bookings = await prisma.booking.findMany({
+    where,
+    select: { status: true, totalAmount: true, createdAt: true },
+  });
+  const months = new Map<
+    string,
+    { month: string; bookings: number; value: number }
+  >();
   const status = { confirmed: 0, cancelled: 0 };
   const type = { transport: 0, tour: 0 };
   let totalValue = 0;
@@ -498,9 +774,18 @@ export async function getCustomerStats(context: AuthContext, id: string) {
     bucket.value += Number(booking.totalAmount);
     months.set(month, bucket);
     totalValue += Number(booking.totalAmount);
-    if (booking.status === "CANCELLED") status.cancelled += 1; else status.confirmed += 1;
-    if (booking.trip.type === "TOUR") type.tour += 1; else type.transport += 1;
+    if (booking.status === "CANCELLED") status.cancelled += 1;
+    else status.confirmed += 1;
+    type.tour += 1;
   }
-  return { totalBookings: bookings.length, totalValue, averageValue: bookings.length ? totalValue / bookings.length : 0,
-    status, type, monthly: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)) };
+  return {
+    totalBookings: bookings.length,
+    totalValue,
+    averageValue: bookings.length ? totalValue / bookings.length : 0,
+    status,
+    type,
+    monthly: [...months.values()].sort((a, b) =>
+      a.month.localeCompare(b.month),
+    ),
+  };
 }

@@ -16,7 +16,6 @@ import {
   getBusController,
   getDriverController,
   getRouteController,
-  ensureRouteEndpointStopsController,
   getStopController,
   getTripController,
   getTripSeriesController,
@@ -39,7 +38,6 @@ import {
   updateStopController,
   reorderStopsController,
   updateTripController,
-  upsertPointController,
   previewDeletionController,
   permanentDeletionController,
   restoreTransportController,
@@ -54,7 +52,15 @@ import {
 
 export const transportRouter = Router();
 transportRouter.use(
-  ["/buses", "/operators", "/drivers", "/routes", "/stops", "/trips", "/transport"],
+  [
+    "/buses",
+    "/operators",
+    "/drivers",
+    "/routes",
+    "/stops",
+    "/trips",
+    "/transport",
+  ],
   authenticate,
 );
 
@@ -67,12 +73,31 @@ transportRouter.post(
   "/transport/:resource/:id/delete",
   permanentDeletionController,
 );
-transportRouter.post("/transport/:resource/:id/restore", restoreTransportController);
+transportRouter.post(
+  "/transport/:resource/:id/restore",
+  restoreTransportController,
+);
 
-transportRouter.get("/operators", requirePermission("bus:read"), listOperatorsController);
-transportRouter.get("/operators/:id", requirePermission("bus:read"), getOperatorController);
-transportRouter.post("/operators", requirePermission("bus:create"), createOperatorController);
-transportRouter.patch("/operators/:id", requirePermission("bus:update"), updateOperatorController);
+transportRouter.get(
+  "/operators",
+  requirePermission("bus:read"),
+  listOperatorsController,
+);
+transportRouter.get(
+  "/operators/:id",
+  requirePermission("bus:read"),
+  getOperatorController,
+);
+transportRouter.post(
+  "/operators",
+  requirePermission("bus:create"),
+  createOperatorController,
+);
+transportRouter.patch(
+  "/operators/:id",
+  requirePermission("bus:update"),
+  updateOperatorController,
+);
 
 transportRouter.get(
   "/buses",
@@ -87,7 +112,10 @@ transportRouter.get(
 transportRouter.post(
   "/buses/assets",
   requirePermission("bus:create"),
-  express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "8mb" }),
+  express.raw({
+    type: ["image/jpeg", "image/png", "image/webp"],
+    limit: "8mb",
+  }),
   uploadBusImageController,
 );
 transportRouter.post(
@@ -143,11 +171,6 @@ transportRouter.get(
   getRouteController,
 );
 transportRouter.post(
-  "/routes/:id/ensure-endpoints",
-  requirePermission("route:read"),
-  ensureRouteEndpointStopsController,
-);
-transportRouter.post(
   "/routes",
   requirePermission("route:create"),
   createRouteController,
@@ -193,24 +216,47 @@ transportRouter.delete(
   requirePermission("stop:delete"),
   deleteStopController,
 );
-transportRouter.put(
-  "/stops/:stopId/point",
-  requirePermission("boarding_point:update"),
-  upsertPointController,
-);
 
 transportRouter.get(
   "/trips",
   requirePermission("trip:read"),
   listTripsController,
 );
-transportRouter.get("/trips/drafts", requirePermission("trip:read"), listTripDraftsController);
-transportRouter.post("/trips/drafts", requirePermission("trip:create"), saveTripDraftController);
-transportRouter.get("/trips/drafts/:id", requirePermission("trip:read"), getTripDraftController);
-transportRouter.put("/trips/drafts/:id", requirePermission("trip:create"), updateTripDraftController);
-transportRouter.delete("/trips/drafts/:id", requirePermission("trip:create"), deleteTripDraftController);
-transportRouter.post("/trips/drafts/:id/complete", requirePermission("trip:create"), completeTripDraftController);
-transportRouter.post("/trips/drafts/:id/restore", requirePermission("trip:create"), restoreTripDraftController);
+transportRouter.get(
+  "/trips/drafts",
+  requirePermission("trip:read"),
+  listTripDraftsController,
+);
+transportRouter.post(
+  "/trips/drafts",
+  requirePermission("trip:create"),
+  saveTripDraftController,
+);
+transportRouter.get(
+  "/trips/drafts/:id",
+  requirePermission("trip:read"),
+  getTripDraftController,
+);
+transportRouter.put(
+  "/trips/drafts/:id",
+  requirePermission("trip:create"),
+  updateTripDraftController,
+);
+transportRouter.delete(
+  "/trips/drafts/:id",
+  requirePermission("trip:create"),
+  deleteTripDraftController,
+);
+transportRouter.post(
+  "/trips/drafts/:id/complete",
+  requirePermission("trip:create"),
+  completeTripDraftController,
+);
+transportRouter.post(
+  "/trips/drafts/:id/restore",
+  requirePermission("trip:create"),
+  restoreTripDraftController,
+);
 transportRouter.post(
   "/trips/recurring/preview",
   requirePermission("trip:create"),
@@ -226,9 +272,21 @@ transportRouter.get(
   requirePermission("trip:read"),
   getTripController,
 );
-transportRouter.get("/trips/:id/series", requirePermission("trip:read"), getTripSeriesController);
-transportRouter.post("/trips/:id/series/cancel", requirePermission("trip:cancel"), cancelTripSeriesController);
-transportRouter.post("/trips/:id/series/delete", requirePermission("trip:cancel"), deleteTripSeriesController);
+transportRouter.get(
+  "/trips/:id/series",
+  requirePermission("trip:read"),
+  getTripSeriesController,
+);
+transportRouter.post(
+  "/trips/:id/series/cancel",
+  requirePermission("trip:cancel"),
+  cancelTripSeriesController,
+);
+transportRouter.post(
+  "/trips/:id/series/delete",
+  requirePermission("trip:cancel"),
+  deleteTripSeriesController,
+);
 transportRouter.post(
   "/trips",
   requirePermission("trip:create"),

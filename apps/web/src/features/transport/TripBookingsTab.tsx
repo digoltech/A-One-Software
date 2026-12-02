@@ -2,11 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, LoaderCircle, Plus, X, Ban, Ticket, Share2 } from "lucide-react";
+import {
+  Download,
+  LoaderCircle,
+  Plus,
+  X,
+  Ban,
+  Ticket,
+  Share2,
+} from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
-import { formatDecimal, getFormattingLocale, useFormattingLocale } from "../../i18n/format-client";
+import { formatDecimal, useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { Badge } from "../../ui/Badge";
@@ -74,12 +82,22 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
       setTotal(result.meta.total);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Unable to load bookings for this trip",
+        cause instanceof Error
+          ? cause.message
+          : "Unable to load bookings for this trip",
       );
     } finally {
       setLoading(false);
     }
-  }, [trip.id, page, preferredPageSize, search, status, branchFilter, employeeFilter]);
+  }, [
+    trip.id,
+    page,
+    preferredPageSize,
+    search,
+    status,
+    branchFilter,
+    employeeFilter,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 200);
@@ -103,9 +121,16 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
     setError("");
     try {
       const booking = await getBookingByPnr(row.pnr);
-      await downloadTicketPdf(createTicketDocument(booking), "standard", locale, t);
+      await downloadTicketPdf(
+        createTicketDocument(booking),
+        "standard",
+        locale,
+        t,
+      );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to download ticket");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to download ticket",
+      );
     } finally {
       setDownloadingId(null);
     }
@@ -127,14 +152,21 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
       await cancelBookingFinance(row.id, "Cancelled from trip bookings");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to cancel booking");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to cancel booking",
+      );
     } finally {
       setCancellingId(null);
     }
   }
 
-  async function cancelSelected(selectedRows: BookingRecord[], clearSelection: () => void) {
-    const confirmedRows = selectedRows.filter((row) => row.status === "CONFIRMED");
+  async function cancelSelected(
+    selectedRows: BookingRecord[],
+    clearSelection: () => void,
+  ) {
+    const confirmedRows = selectedRows.filter(
+      (row) => row.status === "CONFIRMED",
+    );
     if (!confirmedRows.length || bulkCancelling) return;
     const accepted = await confirm({
       title: `Cancel ${confirmedRows.length} selected booking${confirmedRows.length === 1 ? "" : "s"}?`,
@@ -164,13 +196,13 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
     }
   }
 
-  const addBookingHref =
-    trip.type === "TOUR"
-      ? `/dashboard/bookings/new?type=tour&tourId=${encodeURIComponent(trip.id)}&tripId=${encodeURIComponent(trip.id)}`
-      : `/dashboard/bookings/new?type=standard&tripId=${encodeURIComponent(trip.id)}`;
+  const addBookingHref = `/dashboard/bookings/new?tourId=${encodeURIComponent(trip.id)}`;
 
   return (
-    <div className="trip-bookings-tab" style={{ display: "grid", gap: "1.25rem" }}>
+    <div
+      className="trip-bookings-tab"
+      style={{ display: "grid", gap: "1.25rem" }}
+    >
       <SectionHeader
         eyebrow={<Translate text="Trip management" />}
         title={<Translate text="Trip bookings" />}
@@ -179,8 +211,13 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
         }
         action={
           trip.status === "SCHEDULED" &&
-          (user?.role === "SUPER_ADMIN" || user?.permissions.includes("booking:create")) ? (
-            <Link prefetch={false} className="button button-primary" href={addBookingHref}>
+          (user?.role === "SUPER_ADMIN" ||
+            user?.permissions.includes("booking:create")) ? (
+            <Link
+              prefetch={false}
+              className="button button-primary"
+              href={addBookingHref}
+            >
               <Plus size={16} />
               <Translate text="Add booking" />
             </Link>
@@ -206,8 +243,12 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
               ...(scope === "filtered" && status
                 ? { status: status as "CONFIRMED" | "CANCELLED" }
                 : {}),
-              ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
-              ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
+              ...(scope === "filtered" && branchFilter
+                ? { branchId: branchFilter }
+                : {}),
+              ...(scope === "filtered" && employeeFilter
+                ? { employee: employeeFilter }
+                : {}),
             }),
           )
         }
@@ -268,16 +309,23 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
           onPageChange: setPage,
         }}
         selectionActions={(selectedRows, clearSelection) => {
-          const cancellableCount = selectedRows.filter((r) => r.status === "CONFIRMED").length;
+          const cancellableCount = selectedRows.filter(
+            (r) => r.status === "CONFIRMED",
+          ).length;
           return cancellableCount > 0 &&
-            (user?.role === "SUPER_ADMIN" || user?.permissions.includes("finance:cancel")) ? (
+            (user?.role === "SUPER_ADMIN" ||
+              user?.permissions.includes("finance:cancel")) ? (
             <button
               type="button"
               className="data-table-selection-action data-table-selection-danger"
               disabled={bulkCancelling}
               onClick={() => void cancelSelected(selectedRows, clearSelection)}
             >
-              {bulkCancelling ? <LoaderCircle size={16} className="spin" /> : <X size={16} />}
+              {bulkCancelling ? (
+                <LoaderCircle size={16} className="spin" />
+              ) : (
+                <X size={16} />
+              )}
               {bulkCancelling
                 ? "Cancelling…"
                 : `Cancel ${cancellableCount} booking${cancellableCount === 1 ? "" : "s"}`}
@@ -304,13 +352,13 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
           {
             id: "seats",
             header: "Seats / Travellers",
-            render: (row: BookingRecord) => `${row.passengers.length} travellers`,
+            render: (row: BookingRecord) =>
+              `${row.passengers.length} travellers`,
           },
           {
             id: "stops",
             header: "Boarding / Drop-off",
-            render: (row: BookingRecord) =>
-              `${row.boardingStop?.name ?? trip.route.source} → ${row.dropOffStop?.name ?? trip.route.destination}`,
+            render: () => `${trip.route.source} → ${trip.route.destination}`,
           },
           {
             id: "amount",
@@ -322,8 +370,10 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
           {
             id: "status",
             header: "Status",
-            sortValue: (row: BookingRecord) => (isCancelledBooking(row) ? "CANCELLED" : row.status),
-            render: (row: BookingRecord) => (isCancelledBooking(row) ? "CANCELLED" : row.status),
+            sortValue: (row: BookingRecord) =>
+              isCancelledBooking(row) ? "CANCELLED" : row.status,
+            render: (row: BookingRecord) =>
+              isCancelledBooking(row) ? "CANCELLED" : row.status,
           },
           { id: "actions", header: "Actions", sortable: false },
         ]}
@@ -368,7 +418,9 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
                     <span>—</span>
                   )}
                   {leadPassenger?.phone && (
-                    <small style={{ color: "var(--muted, #64748b)" }}>{leadPassenger.phone}</small>
+                    <small style={{ color: "var(--muted, #64748b)" }}>
+                      {leadPassenger.phone}
+                    </small>
                   )}
                 </div>
               </td>
@@ -387,9 +439,9 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
               </td>
               <td>
                 <div style={{ display: "grid", gap: "2px" }}>
-                  <span>{row.boardingStop?.name ?? trip.route.source}</span>
+                  <span>{trip.route.source}</span>
                   <small style={{ color: "var(--muted, #64748b)" }}>
-                    → {row.dropOffStop?.name ?? trip.route.destination}
+                    → {trip.route.destination}
                   </small>
                 </div>
               </td>
@@ -410,7 +462,10 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
                 </Badge>
               </td>
               <td className="data-table-actions-cell">
-                <div className="table-actions" style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <div
+                  className="table-actions"
+                  style={{ display: "flex", gap: "6px", alignItems: "center" }}
+                >
                   <Link
                     prefetch={false}
                     className="button button-secondary record-edit-link"
@@ -435,7 +490,11 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
                     onClick={() => void downloadTicket(row)}
                   >
                     {downloadingId === row.id ? (
-                      <LoaderCircle size={15} className="spin" aria-hidden="true" />
+                      <LoaderCircle
+                        size={15}
+                        className="spin"
+                        aria-hidden="true"
+                      />
                     ) : (
                       <Download size={15} aria-hidden="true" />
                     )}
@@ -453,7 +512,11 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
                         title="Cancel booking"
                       >
                         {cancellingId === row.id ? (
-                          <LoaderCircle size={15} className="spin" aria-hidden="true" />
+                          <LoaderCircle
+                            size={15}
+                            className="spin"
+                            aria-hidden="true"
+                          />
                         ) : (
                           <Ban size={15} aria-hidden="true" />
                         )}

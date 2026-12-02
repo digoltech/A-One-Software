@@ -27,7 +27,6 @@ export type ReportFilters = {
   timezone: string;
   agencyId?: string;
   branchId?: string;
-  tripType?: "TRANSPORT" | "TOUR";
   page: number;
   limit: number;
   sort?: string;
@@ -163,8 +162,6 @@ function factScope(filters: ReportFilters, alias: "b" | "t") {
         ? Prisma.sql`b."branchId" = ${filters.branchId}`
         : Prisma.sql`t."branchId" = ${filters.branchId}`,
     );
-  if (filters.tripType)
-    conditions.push(Prisma.sql`t.type = ${filters.tripType}::"TripType"`);
   return Prisma.join(conditions, " AND ");
 }
 
@@ -193,31 +190,21 @@ function facts(filters: ReportFilters) {
 function tripFacts(filters: ReportFilters) {
   return Prisma.sql`
     WITH filtered_trips AS (
-      SELECT t.*, bus."totalSeats" AS "busTotalSeats", layout."disabledSeats"
-      FROM "Trip" t LEFT JOIN "Bus" bus ON bus.id = t."busId"
-        LEFT JOIN "BusSeatLayout" layout ON layout."busId" = bus.id
+      SELECT t.*
+      FROM "Trip" t
       WHERE ${factScope(filters, "t")} AND t.status <> 'CANCELLED'
         AND t."travelDate" >= (${filters.from}::date) AND t."travelDate" <= (${filters.to}::date)
-    ), transport_sold AS (
-      SELECT s."tripId", COUNT(*)::int AS sold
-      FROM "TripSeat" s JOIN "Booking" b ON b.id = s."bookingId"
-        JOIN filtered_trips t ON t.id = s."tripId" AND t.type <> 'TOUR'
-      WHERE s.status = 'BOOKED' AND b.status = 'CONFIRMED'
-      GROUP BY s."tripId"
     ), tour_sold AS (
       SELECT b."tripId", COUNT(*)::int AS sold
       FROM "BookingPassenger" bp JOIN "Booking" b ON b.id = bp."bookingId"
-        JOIN filtered_trips t ON t.id = b."tripId" AND t.type = 'TOUR'
+        JOIN filtered_trips t ON t.id = b."tripId"
       WHERE b.status = 'CONFIRMED'
       GROUP BY b."tripId"
     )
     SELECT ${tripKey[filters.section]} AS "entityId", t."travelDate" AS "eventAt", 1::int AS trips,
-      (CASE WHEN t.type = 'TOUR' THEN COALESCE(tour_sold.sold, 0)
-        ELSE COALESCE(transport_sold.sold, 0) END)::int AS sold,
-      (CASE WHEN t.type = 'TOUR' THEN COALESCE(t.capacity, 0)
-        ELSE GREATEST(0, COALESCE(t."busTotalSeats", 0) - COALESCE(cardinality(t."disabledSeats"), 0)) END)::int AS capacity
+      COALESCE(tour_sold.sold, 0)::int AS sold,
+      COALESCE(t.capacity, 0)::int AS capacity
     FROM filtered_trips t
-      LEFT JOIN transport_sold ON transport_sold."tripId" = t.id
       LEFT JOIN tour_sold ON tour_sold."tripId" = t.id`;
 }
 
@@ -228,10 +215,10 @@ export async function validateReportScope(filters: ReportFilters) {
       select: { id: true },
     });
     if (!branch)
-      throw Object.assign(
-        new Error("Branch not found"),
-        { statusCode: 404, code: "NOT_FOUND" },
-      );
+      throw Object.assign(new Error("Branch not found"), {
+        statusCode: 404,
+        code: "NOT_FOUND",
+      });
   }
 }
 
@@ -254,7 +241,8 @@ function entityRows(rows: RawRow[]) {
 }
 
 export async function getReportRows(filters: ReportFilters) {
-  const direction = filters.direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  const direction =
+    filters.direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
   const sortMap: Record<string, Prisma.Sql> = {
     name: Prisma.sql`e.name`,
     agencyName: Prisma.sql`e."agencyName"`,
@@ -466,6 +454,7 @@ export async function getReportEntityCount(filters: ReportFilters) {
 }
 
 export async function getReportOptions(_agencyId?: string) {
+  void _agencyId;
   const [profile, branches] = await Promise.all([
     prisma.companyProfile.findUnique({
       where: { id: "default" },

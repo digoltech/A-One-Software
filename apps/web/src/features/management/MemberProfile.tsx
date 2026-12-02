@@ -61,7 +61,14 @@ const documentTypeLabels: Record<string, string> = {
   OTHER: "Other document",
 };
 
-const VALID_TABS = ["roles", "docs", "bookings", "performance", "logs", "info"] as const;
+const VALID_TABS = [
+  "roles",
+  "docs",
+  "bookings",
+  "performance",
+  "logs",
+  "info",
+] as const;
 type TabKey = (typeof VALID_TABS)[number];
 
 export function MemberProfile({ id }: { id: string }) {
@@ -74,15 +81,26 @@ export function MemberProfile({ id }: { id: string }) {
 
   // Tab state synced with URL search params
   const tabParam = searchParams.get("tab") as TabKey | null;
-  const initialTab: TabKey = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "info";
+  const initialTab: TabKey =
+    tabParam && VALID_TABS.includes(tabParam) ? tabParam : "info";
   const [tab, setTab] = useState<TabKey>(initialTab);
 
   useEffect(() => {
     const currentParam = searchParams.get("tab") as TabKey | null;
-    if (currentParam && VALID_TABS.includes(currentParam) && currentParam !== tab) {
-      setTab(currentParam);
+    if (
+      currentParam &&
+      VALID_TABS.includes(currentParam) &&
+      currentParam !== tab
+    ) {
+      let active = true;
+      void Promise.resolve().then(() => {
+        if (active) setTab(currentParam);
+      });
+      return () => {
+        active = false;
+      };
     }
-  }, [searchParams]);
+  }, [searchParams, tab]);
 
   function handleTabChange(nextTab: TabKey) {
     setTab(nextTab);
@@ -101,7 +119,9 @@ export function MemberProfile({ id }: { id: string }) {
   const [accessSaving, setAccessSaving] = useState(false);
   const [accessError, setAccessError] = useState("");
   const [availableRoles, setAvailableRoles] = useState<WorkspaceRole[]>([]);
-  const [permissionOptions, setPermissionOptions] = useState<PermissionOption[]>([]);
+  const [permissionOptions, setPermissionOptions] = useState<
+    PermissionOption[]
+  >([]);
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
 
@@ -122,7 +142,12 @@ export function MemberProfile({ id }: { id: string }) {
 
   // Bookings state
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
-  const [bookingsMeta, setBookingsMeta] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [bookingsMeta, setBookingsMeta] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  });
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingPage, setBookingPage] = useState(1);
   const [bookingSearch, setBookingSearch] = useState("");
@@ -153,10 +178,10 @@ export function MemberProfile({ id }: { id: string }) {
     Boolean(user?.permissions.includes("agent:update"));
   const canEditAccess = Boolean(
     member &&
-      canWrite &&
-      (user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN") &&
-      member.id !== user?.id &&
-      member.role.code !== "SUPER_ADMIN",
+    canWrite &&
+    (user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN") &&
+    member.id !== user?.id &&
+    member.role.code !== "SUPER_ADMIN",
   );
 
   async function openAccessEditor() {
@@ -194,7 +219,9 @@ export function MemberProfile({ id }: { id: string }) {
     const rolePermissions = [...role.permissions].sort();
     const custom = selected.join("|") !== rolePermissions.join("|");
     if (custom && role.scope === "BRANCH" && !member.branchId) {
-      setAccessError("Assign this member to a branch before customizing a branch role.");
+      setAccessError(
+        "Assign this member to a branch before customizing a branch role.",
+      );
       return;
     }
     if (!custom && selectedRoleId === member.role.id) {
@@ -204,17 +231,22 @@ export function MemberProfile({ id }: { id: string }) {
     if (
       !(await confirm({
         title: "Save access changes?",
-        description: "The selected role and permissions control this member's access to agency records and workflows.",
+        description:
+          "The selected role and permissions control this member's access to agency records and workflows.",
         confirmLabel: "Save changes",
       }))
-    ) return;
+    )
+      return;
     setAccessSaving(true);
     setAccessError("");
     try {
       if (custom) {
         await customizeWorkspaceMember(member.id, {
           agencyId: user?.role === "SUPER_ADMIN" ? member.agencyId : undefined,
-          name: `${role.name} for ${member.firstName} ${member.lastName}`.slice(0, 80),
+          name: `${role.name} for ${member.firstName} ${member.lastName}`.slice(
+            0,
+            80,
+          ),
           scope: role.scope === "BRANCH" ? "BRANCH" : "AGENCY",
           permissions: selected,
         });
@@ -230,7 +262,9 @@ export function MemberProfile({ id }: { id: string }) {
       setSuccess(t("Role and permissions updated."));
     } catch (cause) {
       setAccessError(
-        cause instanceof Error ? cause.message : "Unable to save role and permissions",
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save role and permissions",
       );
     } finally {
       setAccessSaving(false);
@@ -240,17 +274,27 @@ export function MemberProfile({ id }: { id: string }) {
   // Fetch Member Profile
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    void Promise.all([getTeamMemberProfile(id), getUserDocuments(id, documentVisibility)])
-      .then(([profile, files]) => {
+    void Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setLoading(true);
+        return Promise.all([
+          getTeamMemberProfile(id),
+          getUserDocuments(id, documentVisibility),
+        ]);
+      })
+      .then((res) => {
+        if (!active || !res) return;
+        const [profile, files] = res;
         setMember(profile);
         setDocuments(files);
       })
       .catch((cause) => {
         if (active)
           setError(
-            cause instanceof Error ? cause.message : "Unable to load team member profile",
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load team member profile",
           );
       })
       .finally(() => {
@@ -265,7 +309,6 @@ export function MemberProfile({ id }: { id: string }) {
   useEffect(() => {
     if (tab !== "bookings") return;
     let active = true;
-    setBookingsLoading(true);
     const params: Record<string, string> = {
       employee: id,
       page: String(bookingPage),
@@ -276,9 +319,14 @@ export function MemberProfile({ id }: { id: string }) {
     if (bookingType) params.type = bookingType;
     if (bookingDate) params.date = bookingDate;
 
-    void getBookings(params)
-      .then((res) => {
+    void Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setBookingsLoading(true);
+        return getBookings(params);
+      })
+      .then((res) => {
+        if (!active || !res) return;
         setBookings(res.data);
         setBookingsMeta(res.meta);
       })
@@ -290,16 +338,28 @@ export function MemberProfile({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [id, tab, bookingPage, bookingSearch, bookingStatus, bookingType, bookingDate]);
+  }, [
+    id,
+    tab,
+    bookingPage,
+    bookingSearch,
+    bookingStatus,
+    bookingType,
+    bookingDate,
+  ]);
 
   // Fetch Performance when tab === "performance"
   useEffect(() => {
     if (tab !== "performance") return;
     let active = true;
-    setPerformanceLoading(true);
-    void getAgentPerformance(id)
-      .then((data) => {
+    void Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setPerformanceLoading(true);
+        return getAgentPerformance(id);
+      })
+      .then((data) => {
+        if (!active || !data) return;
         setPerformance(data);
       })
       .catch(() => undefined)
@@ -316,10 +376,14 @@ export function MemberProfile({ id }: { id: string }) {
   useEffect(() => {
     if (tab !== "logs") return;
     let active = true;
-    setLogsLoading(true);
-    void getAuditLogs({ actorId: id })
-      .then((data) => {
+    void Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setLogsLoading(true);
+        return getAuditLogs({ actorId: id });
+      })
+      .then((data) => {
+        if (!active || !data) return;
         setLogs(data);
       })
       .catch(() => undefined)
@@ -357,7 +421,9 @@ export function MemberProfile({ id }: { id: string }) {
       setMember(refreshed);
       setSuccess(t("Team member has been deactivated."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to deactivate member");
+      setError(
+        err instanceof Error ? err.message : "Unable to deactivate member",
+      );
     } finally {
       setStatusActionLoading(false);
     }
@@ -383,7 +449,9 @@ export function MemberProfile({ id }: { id: string }) {
       setMember(refreshed);
       setSuccess(t("Team member has been activated."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to activate member");
+      setError(
+        err instanceof Error ? err.message : "Unable to activate member",
+      );
     } finally {
       setStatusActionLoading(false);
     }
@@ -454,7 +522,9 @@ export function MemberProfile({ id }: { id: string }) {
       form.reset();
       setSuccess(t("Document uploaded successfully."));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to upload document");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to upload document",
+      );
     } finally {
       setSavingDoc(false);
     }
@@ -469,7 +539,9 @@ export function MemberProfile({ id }: { id: string }) {
       const result = await readUserDocument(id, doc.id);
       setPreviews((current) => ({ ...current, [doc.id]: result.dataUrl }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to preview document");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to preview document",
+      );
     } finally {
       setPreviewing(null);
     }
@@ -480,7 +552,8 @@ export function MemberProfile({ id }: { id: string }) {
     if (
       !(await confirm({
         title: "Delete document?",
-        description: "This moves the document to Deleted. It can be restored for six calendar months.",
+        description:
+          "This moves the document to Deleted. It can be restored for six calendar months.",
         confirmLabel: "Delete document",
         destructive: true,
       }))
@@ -494,27 +567,35 @@ export function MemberProfile({ id }: { id: string }) {
       if (activeDocumentId === doc.id) setActiveDocumentId(null);
       setSuccess(t("Document deleted."));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to delete document");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete document",
+      );
     } finally {
       setSavingDoc(false);
     }
   }
 
-  const shownPermissions = editingAccess && permissionOptions.length
-    ? permissionOptions
-    : (member?.role.permissions.map(({ permission }) => permission) ?? []);
-  const permissionsByGroup = shownPermissions.reduce((acc, permission) => {
-    const parts = permission.code.split(":");
-    const group = parts[0] || "general";
-    if (!acc[group]) acc[group] = [];
-    acc[group].push(permission);
-    return acc;
-  }, {} as Record<string, Array<{ code: string; description: string }>>);
-  const selectedRole = availableRoles.find((role) => role.id === selectedRoleId);
+  const shownPermissions =
+    editingAccess && permissionOptions.length
+      ? permissionOptions
+      : (member?.role.permissions.map(({ permission }) => permission) ?? []);
+  const permissionsByGroup = shownPermissions.reduce(
+    (acc, permission) => {
+      const parts = permission.code.split(":");
+      const group = parts[0] || "general";
+      if (!acc[group]) acc[group] = [];
+      acc[group].push(permission);
+      return acc;
+    },
+    {} as Record<string, Array<{ code: string; description: string }>>,
+  );
+  const selectedRole = availableRoles.find(
+    (role) => role.id === selectedRoleId,
+  );
   const hasCustomPermissions = Boolean(
     selectedRole &&
-      [...selectedPermissions].sort().join("|") !==
-        [...selectedRole.permissions].sort().join("|"),
+    [...selectedPermissions].sort().join("|") !==
+      [...selectedRole.permissions].sort().join("|"),
   );
 
   return (
@@ -718,7 +799,7 @@ export function MemberProfile({ id }: { id: string }) {
                         label: "Assigned branches",
                         value: member.branchIds?.length
                           ? `${member.branchIds.length} branches assigned`
-                          : member.branch?.name ?? t("Agency wide"),
+                          : (member.branch?.name ?? t("Agency wide")),
                       },
                     ]}
                   />
@@ -730,7 +811,9 @@ export function MemberProfile({ id }: { id: string }) {
                       { label: "Account status", value: t(member.status) },
                       {
                         label: "Email verified",
-                        value: t(member.emailVerifiedAt ? "Verified" : "Pending"),
+                        value: t(
+                          member.emailVerifiedAt ? "Verified" : "Pending",
+                        ),
                       },
                       {
                         label: "Onboarding completed",
@@ -763,7 +846,14 @@ export function MemberProfile({ id }: { id: string }) {
                 description="Identity, address, and employment document images for verification."
               >
                 <div style={{ marginBottom: 16 }}>
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                      fontSize: 13,
+                    }}
+                  >
                     {t("Filter visibility")}:
                     <select
                       value={documentVisibility}
@@ -795,7 +885,10 @@ export function MemberProfile({ id }: { id: string }) {
                         </div>
                         <h3>{doc.label}</h3>
                         <p>
-                          {t(documentTypeLabels[doc.documentType] ?? doc.documentType)}{" "}
+                          {t(
+                            documentTypeLabels[doc.documentType] ??
+                              doc.documentType,
+                          )}{" "}
                           · {Math.ceil(doc.size / 1024)} KB
                         </p>
                         <small>
@@ -844,7 +937,9 @@ export function MemberProfile({ id }: { id: string }) {
                     <FileImage size={36} />
                     <h3>{t("No documents uploaded")}</h3>
                     <p>
-                      {t("Upload government ID, address proof, or employment agreements.")}
+                      {t(
+                        "Upload government ID, address proof, or employment agreements.",
+                      )}
                     </p>
                   </div>
                 )}
@@ -863,7 +958,8 @@ export function MemberProfile({ id }: { id: string }) {
                       className="button button-primary"
                       href={previews[activeDocumentId]}
                       download={
-                        documents.find((d) => d.id === activeDocumentId)?.fileName
+                        documents.find((d) => d.id === activeDocumentId)
+                          ?.fileName
                       }
                     >
                       {t("Download image")}
@@ -888,7 +984,10 @@ export function MemberProfile({ id }: { id: string }) {
                   title="Add Document Image"
                   description="PNG, JPEG or WebP · Up to 1 MB per image · Maximum 10 documents."
                 >
-                  <ValidatedForm className="record-form" onSubmit={handleUploadDoc}>
+                  <ValidatedForm
+                    className="record-form"
+                    onSubmit={handleUploadDoc}
+                  >
                     <div className="record-form-grid">
                       <label>
                         <span className="field-caption">
@@ -1007,8 +1106,12 @@ export function MemberProfile({ id }: { id: string }) {
                           setAccessError("");
                         }}
                       >
-                        {!availableRoles.some((role) => role.id === member.role.id) && (
-                          <option value={member.role.id}>{t(member.role.name)}</option>
+                        {!availableRoles.some(
+                          (role) => role.id === member.role.id,
+                        ) && (
+                          <option value={member.role.id}>
+                            {t(member.role.name)}
+                          </option>
                         )}
                         {availableRoles
                           .filter(
@@ -1024,12 +1127,16 @@ export function MemberProfile({ id }: { id: string }) {
                             </option>
                           ))}
                       </select>
-                    ) : t(member.role.name),
+                    ) : (
+                      t(member.role.name)
+                    ),
                   },
                   {
                     label: "Data scope",
                     value: t(
-                      (editingAccess ? selectedRole?.scope : member.role.scope) === "BRANCH"
+                      (editingAccess
+                        ? selectedRole?.scope
+                        : member.role.scope) === "BRANCH"
                         ? "Assigned branch only"
                         : "All agency branches",
                     ),
@@ -1039,7 +1146,11 @@ export function MemberProfile({ id }: { id: string }) {
                     value: t(
                       editingAccess && hasCustomPermissions
                         ? "Custom access for this member"
-                        : (editingAccess ? selectedRole?.isSystem : member.role.isSystem)
+                        : (
+                              editingAccess
+                                ? selectedRole?.isSystem
+                                : member.role.isSystem
+                            )
                           ? "Standard system role"
                           : "Custom role",
                     ),
@@ -1051,14 +1162,23 @@ export function MemberProfile({ id }: { id: string }) {
                 <p className="member-access-help">
                   {accessLoading
                     ? t("Loading available roles and permissions...")
-                    : t("Select a role, then check the permissions this member should have. Unchecked cards are available to add.")}
+                    : t(
+                        "Select a role, then check the permissions this member should have. Unchecked cards are available to add.",
+                      )}
                 </p>
               )}
 
               <div className="member-permission-section">
                 <h3>
-                  {t(editingAccess ? "Permissions by module" : "Granted Permissions by Module")}
-                  {" "}({editingAccess ? selectedPermissions.length : member.role.permissions.length}
+                  {t(
+                    editingAccess
+                      ? "Permissions by module"
+                      : "Granted Permissions by Module",
+                  )}{" "}
+                  (
+                  {editingAccess
+                    ? selectedPermissions.length
+                    : member.role.permissions.length}
                   {editingAccess ? `/${permissionOptions.length}` : ""})
                 </h3>
 
@@ -1074,7 +1194,8 @@ export function MemberProfile({ id }: { id: string }) {
                                 selectedPermissions.includes(permission.code),
                               ).length
                             : perms.length}
-                          {editingAccess ? `/${perms.length}` : ""} {t("permissions")}
+                          {editingAccess ? `/${perms.length}` : ""}{" "}
+                          {t("permissions")}
                         </span>
                       </div>
                       <div className="member-permissions">
@@ -1085,10 +1206,15 @@ export function MemberProfile({ id }: { id: string }) {
                           const restricted =
                             editingAccess &&
                             selectedRole?.scope === "BRANCH" &&
-                            ["agency:create", "agency:update", "agency:delete"].includes(permission.code);
+                            [
+                              "agency:create",
+                              "agency:update",
+                              "agency:delete",
+                            ].includes(permission.code);
                           const name = t(
-                            permission.code.split(":")[1]?.replaceAll("_", " ") ??
-                              permission.code,
+                            permission.code
+                              .split(":")[1]
+                              ?.replaceAll("_", " ") ?? permission.code,
                           );
                           return editingAccess ? (
                             <label
@@ -1098,19 +1224,32 @@ export function MemberProfile({ id }: { id: string }) {
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                disabled={accessLoading || accessSaving || restricted}
+                                disabled={
+                                  accessLoading || accessSaving || restricted
+                                }
                                 onChange={(event) =>
                                   setSelectedPermissions((current) =>
                                     event.target.checked
-                                      ? [...new Set([...current, permission.code])]
-                                      : current.filter((code) => code !== permission.code),
+                                      ? [
+                                          ...new Set([
+                                            ...current,
+                                            permission.code,
+                                          ]),
+                                        ]
+                                      : current.filter(
+                                          (code) => code !== permission.code,
+                                        ),
                                   )
                                 }
                               />
                               <span>
                                 <strong>{name}</strong>
                                 <small>{t(permission.description)}</small>
-                                {restricted && <small>{t("Requires an agency-wide role")}</small>}
+                                {restricted && (
+                                  <small>
+                                    {t("Requires an agency-wide role")}
+                                  </small>
+                                )}
                               </span>
                             </label>
                           ) : (
@@ -1125,7 +1264,11 @@ export function MemberProfile({ id }: { id: string }) {
                   ))
                 ) : (
                   <p className="record-help">
-                    {t(accessLoading ? "Loading permissions..." : "No specific permissions assigned.")}
+                    {t(
+                      accessLoading
+                        ? "Loading permissions..."
+                        : "No specific permissions assigned.",
+                    )}
                   </p>
                 )}
               </div>
@@ -1255,13 +1398,14 @@ export function MemberProfile({ id }: { id: string }) {
                             {row.trip.tripCode}
                           </Link>
                           <span>
-                            {row.trip.route?.source} → {row.trip.route?.destination}
+                            {row.trip.route?.source} →{" "}
+                            {row.trip.route?.destination}
                           </span>
                           <small>
                             {new Date(row.trip.travelDate).toLocaleDateString(
                               locale,
                             )}{" "}
-                            · {row.trip.type === "TOUR" ? "Tour package" : "Normal trip"}
+                            · Tour package
                           </small>
                         </div>
                       ) : (
@@ -1278,9 +1422,12 @@ export function MemberProfile({ id }: { id: string }) {
                         </strong>
                         <span>
                           {row.currency}{" "}
-                          {Number(row.totalAmount || 0).toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                          })}
+                          {Number(row.totalAmount || 0).toLocaleString(
+                            "en-IN",
+                            {
+                              minimumFractionDigits: 2,
+                            },
+                          )}
                         </span>
                       </div>
                     ),
@@ -1352,9 +1499,12 @@ export function MemberProfile({ id }: { id: string }) {
 
                     <div className="member-kpi-card">
                       <span>{t("Cancellation Rate")}</span>
-                      <strong>{performance.cancellationRate.toFixed(1)}%</strong>
+                      <strong>
+                        {performance.cancellationRate.toFixed(1)}%
+                      </strong>
                       <small>
-                        {performance.cancelledBookings} {t("cancelled bookings")}
+                        {performance.cancelledBookings}{" "}
+                        {t("cancelled bookings")}
                       </small>
                     </div>
 
@@ -1362,9 +1512,12 @@ export function MemberProfile({ id }: { id: string }) {
                       <span>{t("Average Booking Value")}</span>
                       <strong>
                         ₹
-                        {performance.averageBookingValue.toLocaleString("en-IN", {
-                          maximumFractionDigits: 0,
-                        })}
+                        {performance.averageBookingValue.toLocaleString(
+                          "en-IN",
+                          {
+                            maximumFractionDigits: 0,
+                          },
+                        )}
                       </strong>
                       <small>{t("Per confirmed booking")}</small>
                     </div>
@@ -1381,7 +1534,10 @@ export function MemberProfile({ id }: { id: string }) {
                               ...performance.monthly.map((m) => m.bookings),
                             );
                             return performance.monthly.map((item) => (
-                              <div key={item.month} className="member-month-col">
+                              <div
+                                key={item.month}
+                                className="member-month-col"
+                              >
                                 <span className="member-month-val">
                                   {item.bookings}
                                 </span>
@@ -1402,7 +1558,9 @@ export function MemberProfile({ id }: { id: string }) {
                           })()}
                         </div>
                       ) : (
-                        <p className="record-help">{t("No monthly trend data available yet.")}</p>
+                        <p className="record-help">
+                          {t("No monthly trend data available yet.")}
+                        </p>
                       )}
                     </div>
 
@@ -1472,7 +1630,9 @@ export function MemberProfile({ id }: { id: string }) {
                   </div>
                 </>
               ) : (
-                <p className="record-help">{t("No performance analytics available.")}</p>
+                <p className="record-help">
+                  {t("No performance analytics available.")}
+                </p>
               )}
             </RecordSection>
           )}
@@ -1512,8 +1672,17 @@ export function MemberProfile({ id }: { id: string }) {
                             <Badge>{log.entityType}</Badge>
                           </td>
                           <td>
-                            <code style={{ fontSize: 11, background: "#f1f5f9", padding: "2px 6px", borderRadius: 4 }}>
-                              {log.entityId ? log.entityId.slice(0, 14) + "…" : "—"}
+                            <code
+                              style={{
+                                fontSize: 11,
+                                background: "#f1f5f9",
+                                padding: "2px 6px",
+                                borderRadius: 4,
+                              }}
+                            >
+                              {log.entityId
+                                ? log.entityId.slice(0, 14) + "…"
+                                : "—"}
                             </code>
                           </td>
                           <td>{log.branch?.name ?? "—"}</td>
@@ -1524,7 +1693,13 @@ export function MemberProfile({ id }: { id: string }) {
                 </div>
               ) : (
                 <div className="member-logs-empty">
-                  <Activity size={32} style={{ margin: "0 auto 12px", color: "var(--muted, #94a3b8)" }} />
+                  <Activity
+                    size={32}
+                    style={{
+                      margin: "0 auto 12px",
+                      color: "var(--muted, #94a3b8)",
+                    }}
+                  />
                   <p>{t("No activity logs recorded for this member yet.")}</p>
                 </div>
               )}

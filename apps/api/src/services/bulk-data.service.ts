@@ -83,7 +83,11 @@ async function branchByCode(
   code: string,
 ) {
   const branch = await prisma.branch.findFirst({
-    where: { agencyId, code: { equals: code, mode: "insensitive" }, deletedAt: null },
+    where: {
+      agencyId,
+      code: { equals: code, mode: "insensitive" },
+      deletedAt: null,
+    },
   });
   if (!branch || branch.status !== "ACTIVE")
     fail(`Active branch '${code}' was not found`);
@@ -93,7 +97,11 @@ async function branchByCode(
 }
 async function routeByCode(agencyId: string, code: string) {
   const route = await prisma.route.findFirst({
-    where: { agencyId, code: { equals: code, mode: "insensitive" }, deletedAt: null },
+    where: {
+      agencyId,
+      code: { equals: code, mode: "insensitive" },
+      deletedAt: null,
+    },
   });
   if (!route || route.status !== "ACTIVE")
     fail(`Active route '${code}' was not found`);
@@ -102,7 +110,11 @@ async function routeByCode(agencyId: string, code: string) {
 async function operatorIdByName(agencyId: string, name: string) {
   if (!name || name.toLowerCase() === "self") return null;
   const operator = await prisma.operator.findFirst({
-    where: { agencyId, name: { equals: name, mode: "insensitive" }, deletedAt: null },
+    where: {
+      agencyId,
+      name: { equals: name, mode: "insensitive" },
+      deletedAt: null,
+    },
   });
   if (!operator) fail(`Operator '${name}' was not found in this agency`);
   return operator.id;
@@ -134,7 +146,11 @@ export async function exportRows(
     : undefined;
   if (entity === "buses") {
     const data = await prisma.bus.findMany({
-      where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
+      where: {
+        agencyId,
+        deletedAt: null,
+        ...(branchScope ? { branchId: branchScope } : {}),
+      },
       include: { branch: true, operator: true },
       orderBy: { busNumber: "asc" },
       take: 10000,
@@ -159,7 +175,11 @@ export async function exportRows(
   }
   if (entity === "drivers") {
     const data = await prisma.driver.findMany({
-      where: { agencyId, deletedAt: null, ...(branchScope ? { branchId: branchScope } : {}) },
+      where: {
+        agencyId,
+        deletedAt: null,
+        ...(branchScope ? { branchId: branchScope } : {}),
+      },
       include: { branch: true, operator: true },
       orderBy: { lastName: "asc" },
       take: 10000,
@@ -228,7 +248,10 @@ async function applyRow(
     );
     const busType = value(row, "busType").toUpperCase();
     const totalSeats = num(row, "totalSeats");
-    const operatorId = await operatorIdByName(agencyId, value(row, "operatorName"));
+    const operatorId = await operatorIdByName(
+      agencyId,
+      value(row, "operatorName"),
+    );
     if (!["SEATER", "SLEEPER", "SEATER_SLEEPER"].includes(busType))
       fail("busType must be SEATER, SLEEPER, or SEATER_SLEEPER");
     if (!Number.isInteger(totalSeats) || totalSeats < 1 || totalSeats > 1000)
@@ -285,7 +308,10 @@ async function applyRow(
     });
     if (conflict) fail("License number already exists");
     const expiry = value(row, "licenseExpiryDate");
-    const operatorId = await operatorIdByName(agencyId, value(row, "operatorName"));
+    const operatorId = await operatorIdByName(
+      agencyId,
+      value(row, "operatorName"),
+    );
     if (expiry && !Number.isFinite(new Date(expiry).getTime()))
       fail("licenseExpiryDate must be a valid date");
     if (validateOnly)
@@ -308,7 +334,7 @@ async function applyRow(
   if (entity === "routes") {
     requireFields(row, ["code", "name", "source", "destination"]);
     const conflict = await prisma.route.findFirst({
-      where: { agencyId, type: "TRANSPORT", code: value(row, "code").toUpperCase() },
+      where: { agencyId, code: value(row, "code").toUpperCase() },
     });
     if (conflict) fail("Route code already exists");
     if (validateOnly) return { code: value(row, "code") };

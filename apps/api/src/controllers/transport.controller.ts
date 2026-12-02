@@ -13,13 +13,34 @@ import { saveBusImage } from "../services/bus-assets.service.js";
 
 type Controller = (request: Request, response: Response) => Promise<unknown>;
 const id = z.string().min(1);
-const operatorPhone = z.string().trim().min(7).max(30)
+const operatorPhone = z
+  .string()
+  .trim()
+  .min(7)
+  .max(30)
   .regex(/^[+()\d\s.-]+$/)
-  .refine((value) => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number");
-const optionalOperatorPhone = z.string().trim().max(30)
-  .refine((value) => !value || (/^[+()\d\s.-]+$/.test(value) && value.replace(/\D/g, "").length >= 7), "Enter a valid phone number");
-const operatorWebsite = z.string().trim().max(200)
-  .refine((value) => !value || /^https?:\/\//i.test(value), "Website must start with http:// or https://");
+  .refine(
+    (value) => value.replace(/\D/g, "").length >= 7,
+    "Enter a valid phone number",
+  );
+const optionalOperatorPhone = z
+  .string()
+  .trim()
+  .max(30)
+  .refine(
+    (value) =>
+      !value ||
+      (/^[+()\d\s.-]+$/.test(value) && value.replace(/\D/g, "").length >= 7),
+    "Enter a valid phone number",
+  );
+const operatorWebsite = z
+  .string()
+  .trim()
+  .max(200)
+  .refine(
+    (value) => !value || /^https?:\/\//i.test(value),
+    "Website must start with http:// or https://",
+  );
 const deletionResource = z.enum([
   "buses",
   "drivers",
@@ -28,10 +49,16 @@ const deletionResource = z.enum([
   "trips",
   "operators",
 ]);
-async function deleteViaLegacyRoute(request: Request, resource: z.infer<typeof deletionResource>) {
+async function deleteViaLegacyRoute(
+  request: Request,
+  resource: z.infer<typeof deletionResource>,
+) {
   const recordId = id.parse(param(request.params.id));
   const plan = await buildDeletionPlan(request.auth!, resource, recordId);
-  return deleteTransportRecord(request.auth!, resource, recordId, { version: plan.preview.version, acknowledged: true });
+  return deleteTransportRecord(request.auth!, resource, recordId, {
+    version: plan.preview.version,
+    acknowledged: true,
+  });
 }
 export const previewDeletionController: Controller = async (
   request,
@@ -88,13 +115,27 @@ export const permanentDeletionController: Controller = async (
     return errors(response, error);
   }
 };
-export const restoreTransportController: Controller = async (request, response) => {
+export const restoreTransportController: Controller = async (
+  request,
+  response,
+) => {
   try {
-    return response.json({ success: true, data: await restoreTransportRecord(
-      request.auth!, deletionResource.parse(param(request.params.resource)), id.parse(param(request.params.id)),
-    ) });
+    return response.json({
+      success: true,
+      data: await restoreTransportRecord(
+        request.auth!,
+        deletionResource.parse(param(request.params.resource)),
+        id.parse(param(request.params.id)),
+      ),
+    });
   } catch (error) {
-    if (error instanceof z.ZodError) return sendError(response, 400, "INVALID_REQUEST", "Invalid restore request");
+    if (error instanceof z.ZodError)
+      return sendError(
+        response,
+        400,
+        "INVALID_REQUEST",
+        "Invalid restore request",
+      );
     return errors(response, error);
   }
 };
@@ -114,7 +155,6 @@ const list = z.object({
   driverId: z.string().optional(),
   travelDate: z.string().optional(),
   departureAfter: z.string().datetime().optional(),
-  type: z.enum(["TRANSPORT", "TOUR"]).optional(),
   employee: z.string().optional(),
 });
 const agency = z.string().min(1).optional();
@@ -205,37 +245,51 @@ export const getOperatorController = wrap(async (r) =>
 export const createOperatorController = created(async (r) =>
   service.createOperator(
     r.auth!,
-    z.object({
-      agencyId: agency,
-      name: z.string().trim().min(1).max(160),
-      contactPhone: operatorPhone,
-      contactPerson: z.string().trim().max(120).optional(),
-      alternatePhone: optionalOperatorPhone.optional(),
-      email: z.email().optional().or(z.literal("")),
-      address: z.string().trim().max(500).optional(),
-      gstin: z.string().trim().max(15).optional(),
-      pan: z.string().trim().toUpperCase().regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/).optional(),
-      website: operatorWebsite.optional(),
-      notes: z.string().trim().max(1000).optional(),
-    }).parse(r.body),
+    z
+      .object({
+        agencyId: agency,
+        name: z.string().trim().min(1).max(160),
+        contactPhone: operatorPhone,
+        contactPerson: z.string().trim().max(120).optional(),
+        alternatePhone: optionalOperatorPhone.optional(),
+        email: z.email().optional().or(z.literal("")),
+        address: z.string().trim().max(500).optional(),
+        gstin: z.string().trim().max(15).optional(),
+        pan: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/)
+          .optional(),
+        website: operatorWebsite.optional(),
+        notes: z.string().trim().max(1000).optional(),
+      })
+      .parse(r.body),
   ),
 );
 export const updateOperatorController = wrap(async (r) =>
   service.updateOperator(
     r.auth!,
     id.parse(param(r.params.id)),
-    z.object({
-      name: z.string().trim().min(1).max(160),
-      contactPhone: operatorPhone,
-      contactPerson: z.string().trim().max(120),
-      alternatePhone: optionalOperatorPhone,
-      email: z.email().or(z.literal("")),
-      address: z.string().trim().max(500),
-      gstin: z.string().trim().max(15),
-      pan: z.string().trim().toUpperCase().regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/),
-      website: operatorWebsite,
-      notes: z.string().trim().max(1000),
-    }).partial().parse(r.body),
+    z
+      .object({
+        name: z.string().trim().min(1).max(160),
+        contactPhone: operatorPhone,
+        contactPerson: z.string().trim().max(120),
+        alternatePhone: optionalOperatorPhone,
+        email: z.email().or(z.literal("")),
+        address: z.string().trim().max(500),
+        gstin: z.string().trim().max(15),
+        pan: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^(?:[A-Z]{5}\d{4}[A-Z])?$/),
+        website: operatorWebsite,
+        notes: z.string().trim().max(1000),
+      })
+      .partial()
+      .parse(r.body),
   ),
 );
 export const getBusController = wrap(async (r) =>
@@ -244,9 +298,15 @@ export const getBusController = wrap(async (r) =>
 export const createBusController = created(async (r) =>
   service.createBus(r.auth!, busPayload.parse(r.body)),
 );
-export const uploadBusImageController: Controller = async (request, response) => {
+export const uploadBusImageController: Controller = async (
+  request,
+  response,
+) => {
   try {
-    const url = await saveBusImage(request.get("content-type") ?? "", request.body);
+    const url = await saveBusImage(
+      request.get("content-type") ?? "",
+      request.body,
+    );
     return response.status(201).json({ success: true, data: { url } });
   } catch (error) {
     return errors(response, error);
@@ -306,21 +366,23 @@ export const deleteDriverController = wrap(async (r) =>
 
 const routePayload = z.object({
   agencyId: agency,
-  type: z.enum(["TRANSPORT", "TOUR"]).optional(),
   name: z.string().min(2),
   code: z.string().min(1),
   source: z.string().min(1),
   destination: z.string().default(""),
   description: z.string().optional(),
-  stops: z.array(z.object({
-    name: z.string().trim().min(1),
-    category: z.enum(["STOP", "HOTEL", "REST_STOP"]).default("STOP"),
-    pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]).optional(),
-    timeOffset: z.coerce.number().int().min(0).nullish(),
-    city: z.string().trim().min(1),
-    estimatedMinutesFromOrigin: z.coerce.number().int().min(0).nullish(),
-    estimatedMinutesToDestination: z.coerce.number().int().min(0).nullish(),
-  })).max(100).optional(),
+  stops: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1),
+        category: z.enum(["STOP", "HOTEL", "REST_STOP"]).default("STOP"),
+        city: z.string().trim().min(1),
+        estimatedMinutesFromOrigin: z.coerce.number().int().min(0).nullish(),
+        estimatedMinutesToDestination: z.coerce.number().int().min(0).nullish(),
+      }),
+    )
+    .max(100)
+    .optional(),
 });
 export const listRoutesController = wrap(async (r) => {
   const q = list.parse(r.query);
@@ -328,9 +390,6 @@ export const listRoutesController = wrap(async (r) => {
 });
 export const getRouteController = wrap(async (r) =>
   service.getRoute(r.auth!, id.parse(param(r.params.id))),
-);
-export const ensureRouteEndpointStopsController = wrap(async (r) =>
-  service.ensureRouteEndpointStops(r.auth!, id.parse(param(r.params.id))),
 );
 export const createRouteController = created(async (r) =>
   service.createRoute(r.auth!, routePayload.parse(r.body)),
@@ -353,8 +412,6 @@ export const deleteRouteController = wrap(async (r) =>
 const stopPayload = z.object({
   name: z.string().trim().min(1),
   category: z.enum(["STOP", "HOTEL", "REST_STOP"]).default("STOP"),
-  pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]).optional(),
-  timeOffset: z.coerce.number().int().min(0).nullish(),
   address: z.string().optional(),
   city: z.string().trim().min(1),
   sequence: z.coerce.number().int().min(1).optional(),
@@ -369,7 +426,14 @@ export const reorderStopsController = wrap(async (r) =>
   ),
 );
 export const listStopsController = wrap(async (r) =>
-  service.listStops(r.auth!, id.parse(param(r.params.routeId)), z.enum(["active", "deleted", "all"]).default("active").parse(r.query.visibility)),
+  service.listStops(
+    r.auth!,
+    id.parse(param(r.params.routeId)),
+    z
+      .enum(["active", "deleted", "all"])
+      .default("active")
+      .parse(r.query.visibility),
+  ),
 );
 export const getStopController = wrap(async (r) =>
   service.getStop(r.auth!, id.parse(param(r.params.id))),
@@ -385,23 +449,11 @@ export const updateStopController = wrap(async (r) =>
   service.updateStop(
     r.auth!,
     id.parse(param(r.params.id)),
-    stopPayload.partial().omit({ pointType: true, timeOffset: true }).extend({ status }).parse(r.body),
+    stopPayload.partial().extend({ status }).parse(r.body),
   ),
 );
 export const deleteStopController = wrap(async (r) =>
   deleteViaLegacyRoute(r, "stops"),
-);
-const pointPayload = z.object({
-  pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]),
-  timeOffset: z.coerce.number().int().min(0).nullish(),
-  status,
-});
-export const upsertPointController = wrap(async (r) =>
-  service.upsertPoint(
-    r.auth!,
-    id.parse(param(r.params.stopId)),
-    pointPayload.parse(r.body),
-  ),
 );
 
 const tripPayload = z.object({
@@ -414,32 +466,53 @@ const tripPayload = z.object({
     .omit({ agencyId: true })
     .extend({
       destination: z.string().trim().default(""),
-      stops: z.array(z.object({
-        name: z.string().trim().min(1).max(160),
-        city: z.string().trim().min(1).max(160),
-        pointType: z.enum(["BOARDING", "DROP_OFF", "BOTH"]),
-      })).max(98).optional(),
+      stops: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(160),
+            city: z.string().trim().min(1).max(160),
+          }),
+        )
+        .max(98)
+        .optional(),
     })
     .optional(),
   busId: id.nullish(),
   driverId: id.nullish(),
-  type: z.enum(["TRANSPORT", "TOUR"]).default("TRANSPORT"),
   capacity: z.coerce.number().int().positive().nullish(),
-  itinerary: z.array(z.object({
-    kind: z.string().default("STOP"), city: z.string().trim().nullish(), place: z.string().trim().nullish(),
-    title: z.string().trim().nullish(), dayNumber: z.coerce.number().int().positive().nullish(),
-    visitDate: z.string().date().nullish(), arrivalTime: z.string().datetime().nullish(),
-    departureTime: z.string().datetime().nullish(), overnight: z.string().nullish(), notes: z.string().nullish(),
-  })).optional(),
-  prices: z.array(z.object({
-    kind: z.enum(["PRICE", "DISCOUNT"]), label: z.string().trim().min(1),
-    amount: z.coerce.number().min(0), amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
-    basis: z.string().default("PERSON"), audience: z.string().nullish(), details: z.string().nullish(),
-    busType: z.enum(["AC", "NON_AC"]).nullish(),
-    seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
-    berthType: z.enum(["UPPER", "LOWER"]).nullish(),
-    isDefault: z.boolean().optional(),
-  })).optional(),
+  itinerary: z
+    .array(
+      z.object({
+        kind: z.string().default("STOP"),
+        city: z.string().trim().nullish(),
+        place: z.string().trim().nullish(),
+        title: z.string().trim().nullish(),
+        dayNumber: z.coerce.number().int().positive().nullish(),
+        visitDate: z.string().date().nullish(),
+        arrivalTime: z.string().datetime().nullish(),
+        departureTime: z.string().datetime().nullish(),
+        overnight: z.string().nullish(),
+        notes: z.string().nullish(),
+      }),
+    )
+    .optional(),
+  prices: z
+    .array(
+      z.object({
+        kind: z.enum(["PRICE", "DISCOUNT"]),
+        label: z.string().trim().min(1),
+        amount: z.coerce.number().min(0),
+        amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
+        basis: z.string().default("PERSON"),
+        audience: z.string().nullish(),
+        details: z.string().nullish(),
+        busType: z.enum(["AC", "NON_AC"]).nullish(),
+        seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
+        berthType: z.enum(["UPPER", "LOWER"]).nullish(),
+        isDefault: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   tripCode: z.string().min(1),
   travelDate: z.string().datetime(),
   returnDate: z.string().date().nullish(),
@@ -456,19 +529,59 @@ export const listTripsController = wrap(async (r) => {
 export const getTripController = wrap(async (r) =>
   service.getTrip(r.auth!, id.parse(param(r.params.id))),
 );
-export const getTripSeriesController = wrap(async (r) => service.tripSeries(r.auth!, id.parse(param(r.params.id))));
-export const cancelTripSeriesController = wrap(async (r) => service.cancelTripSeries(r.auth!, id.parse(param(r.params.id)), z.object({ fromDate: z.iso.date() }).parse(r.body).fromDate));
+export const getTripSeriesController = wrap(async (r) =>
+  service.tripSeries(r.auth!, id.parse(param(r.params.id))),
+);
+export const cancelTripSeriesController = wrap(async (r) =>
+  service.cancelTripSeries(
+    r.auth!,
+    id.parse(param(r.params.id)),
+    z.object({ fromDate: z.iso.date() }).parse(r.body).fromDate,
+  ),
+);
 export const createTripController = created(async (r) =>
   service.createTrip(r.auth!, tripPayload.parse(r.body)),
 );
-const draftPayload = z.object({ agencyId: agency, tripCode: z.string().min(1), data: z.record(z.string(), z.unknown()) });
-export const listTripDraftsController = wrap(async (r) => service.listTripDrafts(r.auth!, z.enum(["active", "deleted", "all"]).default("active").parse(r.query.visibility)));
-export const saveTripDraftController = created(async (r) => service.saveTripDraft(r.auth!, draftPayload.parse(r.body)));
-export const updateTripDraftController = wrap(async (r) => service.saveTripDraft(r.auth!, draftPayload.parse(r.body), id.parse(param(r.params.id))));
-export const getTripDraftController = wrap(async (r) => service.getTripDraft(r.auth!, id.parse(param(r.params.id))));
-export const deleteTripDraftController = wrap(async (r) => service.deleteTripDraft(r.auth!, id.parse(param(r.params.id))));
-export const completeTripDraftController = wrap(async (r) => service.completeTripDraft(r.auth!, id.parse(param(r.params.id)), z.object({ tripId: id }).parse(r.body).tripId));
-export const restoreTripDraftController = wrap(async (r) => service.restoreTripDraft(r.auth!, id.parse(param(r.params.id))));
+const draftPayload = z.object({
+  agencyId: agency,
+  tripCode: z.string().min(1),
+  data: z.record(z.string(), z.unknown()),
+});
+export const listTripDraftsController = wrap(async (r) =>
+  service.listTripDrafts(
+    r.auth!,
+    z
+      .enum(["active", "deleted", "all"])
+      .default("active")
+      .parse(r.query.visibility),
+  ),
+);
+export const saveTripDraftController = created(async (r) =>
+  service.saveTripDraft(r.auth!, draftPayload.parse(r.body)),
+);
+export const updateTripDraftController = wrap(async (r) =>
+  service.saveTripDraft(
+    r.auth!,
+    draftPayload.parse(r.body),
+    id.parse(param(r.params.id)),
+  ),
+);
+export const getTripDraftController = wrap(async (r) =>
+  service.getTripDraft(r.auth!, id.parse(param(r.params.id))),
+);
+export const deleteTripDraftController = wrap(async (r) =>
+  service.deleteTripDraft(r.auth!, id.parse(param(r.params.id))),
+);
+export const completeTripDraftController = wrap(async (r) =>
+  service.completeTripDraft(
+    r.auth!,
+    id.parse(param(r.params.id)),
+    z.object({ tripId: id }).parse(r.body).tripId,
+  ),
+);
+export const restoreTripDraftController = wrap(async (r) =>
+  service.restoreTripDraft(r.auth!, id.parse(param(r.params.id))),
+);
 const recurringTripPayload = z.object({
   agencyId: agency,
   branchId: id,
@@ -504,13 +617,23 @@ const recurringTripPayload = z.object({
     .max(366)
     .optional(),
   fare: z.coerce.number().min(0).optional(),
-  prices: z.array(z.object({
-    kind: z.enum(["PRICE", "DISCOUNT"]), label: z.string().trim().min(1),
-    amount: z.coerce.number().min(0), amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
-    basis: z.string().default("PERSON"), audience: z.string().nullish(), details: z.string().nullish(),
-    busType: z.enum(["AC", "NON_AC"]).nullish(), seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
-    berthType: z.enum(["UPPER", "LOWER"]).nullish(), isDefault: z.boolean().optional(),
-  })).optional(),
+  prices: z
+    .array(
+      z.object({
+        kind: z.enum(["PRICE", "DISCOUNT"]),
+        label: z.string().trim().min(1),
+        amount: z.coerce.number().min(0),
+        amountType: z.enum(["FIXED", "PERCENTAGE"]).default("FIXED"),
+        basis: z.string().default("PERSON"),
+        audience: z.string().nullish(),
+        details: z.string().nullish(),
+        busType: z.enum(["AC", "NON_AC"]).nullish(),
+        seatType: z.enum(["SLEEPER", "SEATER"]).nullish(),
+        berthType: z.enum(["UPPER", "LOWER"]).nullish(),
+        isDefault: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 });
 export const previewRecurringTripsController = wrap(async (r) =>
   service.previewRecurringTrips(r.auth!, recurringTripPayload.parse(r.body)),

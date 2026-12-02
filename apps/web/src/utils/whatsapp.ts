@@ -44,7 +44,10 @@ export function getWhatsAppShareUrl({
   return `https://wa.me/?text=${encoded}`;
 }
 
-function formatDate(dateValue?: string | Date | null, timeZone = "Asia/Kolkata"): string {
+function formatDate(
+  dateValue?: string | Date | null,
+  timeZone = "Asia/Kolkata",
+): string {
   if (!dateValue) return "";
   const d = new Date(dateValue);
   if (Number.isNaN(d.getTime())) return String(dateValue);
@@ -56,7 +59,10 @@ function formatDate(dateValue?: string | Date | null, timeZone = "Asia/Kolkata")
   });
 }
 
-function formatTime(timeValue?: string | Date | null, timeZone = "Asia/Kolkata"): string {
+function formatTime(
+  timeValue?: string | Date | null,
+  timeZone = "Asia/Kolkata",
+): string {
   if (!timeValue) return "";
   const d = new Date(timeValue);
   if (Number.isNaN(d.getTime())) return String(timeValue);
@@ -106,18 +112,6 @@ export function formatBookingWhatsAppMessage(
     lines.push(`*Departure Time:* ${departureTime}`);
   }
 
-  if (booking.boardingStop?.name) {
-    let boardingText = `*Boarding Point:* ${booking.boardingStop.name}`;
-    if (booking.boardingStop.city) {
-      boardingText += `, ${booking.boardingStop.city}`;
-    }
-    lines.push(boardingText);
-  }
-
-  if (booking.dropOffStop?.name) {
-    lines.push(`*Drop-off Point:* ${booking.dropOffStop.name}`);
-  }
-
   if (booking.trip.bus?.registrationNumber) {
     lines.push(
       `*Vehicle:* ${booking.trip.bus.registrationNumber}${
@@ -138,8 +132,11 @@ export function formatBookingWhatsAppMessage(
   }
 
   // Fare
-  const currencySymbol = booking.currency === "INR" ? "₹" : `${booking.currency} `;
-  lines.push(`\n💰 *Total Amount:* ${currencySymbol}${Number(booking.totalAmount).toLocaleString("en-IN")}`);
+  const currencySymbol =
+    booking.currency === "INR" ? "₹" : `${booking.currency} `;
+  lines.push(
+    `\n💰 *Total Amount:* ${currencySymbol}${Number(booking.totalAmount).toLocaleString("en-IN")}`,
+  );
 
   // Ticket link
   if (origin) {
@@ -161,15 +158,14 @@ export function formatTripWhatsAppMessage(
   customOrigin?: string,
 ): string {
   const origin = customOrigin || getAppOrigin();
-  const isTour = trip.type === "TOUR";
-  const title = trip.route?.name || (isTour ? "Tour Package" : "Scheduled Trip");
+  const title = trip.route?.name || "Tour Package";
   const source = trip.route?.source || "Origin";
   const destination = trip.route?.destination || "Destination";
   const travelDate = formatDate(trip.travelDate, "UTC");
   const returnDate = trip.returnDate ? formatDate(trip.returnDate, "UTC") : "";
 
   const lines: string[] = [
-    `🌟 *${isTour ? "Tour Package Brochure" : "Trip Details"}: ${title}*`,
+    `🌟 *Tour Package Brochure: ${title}*`,
     `*Trip Code:* ${trip.tripCode}`,
     `━━━━━━━━━━━━━━━━━━━━━━`,
     `📍 *Route:* ${source} ➔ ${destination}`,
@@ -192,7 +188,9 @@ export function formatTripWhatsAppMessage(
   }
 
   if (trip.bus?.registrationNumber || trip.bus?.model) {
-    lines.push(`🚌 *Bus:* ${trip.bus.registrationNumber || ""} ${trip.bus.model || ""}`.trim());
+    lines.push(
+      `🚌 *Bus:* ${trip.bus.registrationNumber || ""} ${trip.bus.model || ""}`.trim(),
+    );
   }
 
   // Itinerary highlights
@@ -216,7 +214,9 @@ export function formatTripWhatsAppMessage(
     lines.push(`\n🏷️ *Pricing / Fares:*`);
     trip.prices.forEach((price) => {
       const type = price.amountType === "PERCENTAGE" ? "%" : "₹";
-      lines.push(`• ${price.label}: ${type}${Number(price.amount).toLocaleString("en-IN")}`);
+      lines.push(
+        `• ${price.label}: ${type}${Number(price.amount).toLocaleString("en-IN")}`,
+      );
     });
   } else if (trip.fare) {
     lines.push(`\n💰 *Fare:* ₹${Number(trip.fare).toLocaleString("en-IN")}`);

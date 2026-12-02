@@ -119,7 +119,7 @@ export function TourCatalog({
   onChangeType,
 }: {
   onBook: (trip: BookingTrip) => void;
-  onChangeType: () => void;
+  onChangeType?: () => void;
 }) {
   const locale = useFormattingLocale();
   const [tours, setTours] = useState<BookingTrip[]>([]);
@@ -141,14 +141,12 @@ export function TourCatalog({
 
   useEffect(() => {
     let active = true;
-    searchBookingTrips({ type: "TOUR" })
+    searchBookingTrips({})
       .then((rows) => {
         if (active)
           setTours(
             rows.filter(
-              (trip) =>
-                trip.type === "TOUR" &&
-                (trip.availableSeats == null || trip.availableSeats > 0),
+              (trip) => trip.availableSeats == null || trip.availableSeats > 0,
             ),
           );
       })
@@ -230,15 +228,19 @@ export function TourCatalog({
 
       // 3. Available seats filter
       if (seatsFilter === "AVAILABLE") {
-        if (tour.availableSeats != null && tour.availableSeats <= 0) return false;
+        if (tour.availableSeats != null && tour.availableSeats <= 0)
+          return false;
       } else if (seatsFilter === "UNLIMITED") {
         if (tour.availableSeats != null) return false;
       } else if (seatsFilter === "5") {
-        if (tour.availableSeats != null && tour.availableSeats < 5) return false;
+        if (tour.availableSeats != null && tour.availableSeats < 5)
+          return false;
       } else if (seatsFilter === "10") {
-        if (tour.availableSeats != null && tour.availableSeats < 10) return false;
+        if (tour.availableSeats != null && tour.availableSeats < 10)
+          return false;
       } else if (seatsFilter === "20") {
-        if (tour.availableSeats != null && tour.availableSeats < 20) return false;
+        if (tour.availableSeats != null && tour.availableSeats < 20)
+          return false;
       }
 
       // 4. Month filter
@@ -337,7 +339,12 @@ export function TourCatalog({
               minute: "2-digit",
               timeZone: "Asia/Kolkata",
             }
-          : { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" },
+          : {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "UTC",
+            },
       ).format(new Date(raw)) + (tour.departureTime ? " IST" : "")
     );
   };
@@ -361,14 +368,16 @@ export function TourCatalog({
           <span className="booking-type-eyebrow">TOUR PACKAGES</span>
           <h2 id="tour-catalog-heading">Choose a tour package</h2>
           <p>
-            All available upcoming tour packages. Choose a package to view the itinerary
-            and book travellers.
+            All available upcoming tour packages. Choose a package to view the
+            itinerary and book travellers.
           </p>
         </div>
-        <Button variant="secondary" onClick={onChangeType}>
-          <ArrowLeft size={15} aria-hidden="true" />
-          Change booking type
-        </Button>
+        {onChangeType && (
+          <Button variant="secondary" onClick={onChangeType}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Change booking type
+          </Button>
+        )}
       </div>
 
       <FormError message={error} />
@@ -388,8 +397,8 @@ export function TourCatalog({
           <Compass size={32} aria-hidden="true" />
           <h3>No tour packages available right now</h3>
           <p>
-            New tour packages will appear here once they are scheduled and have places
-            available.
+            New tour packages will appear here once they are scheduled and have
+            places available.
           </p>
           <Button variant="secondary" onClick={refresh}>
             <RefreshCw size={15} aria-hidden="true" />
@@ -428,7 +437,9 @@ export function TourCatalog({
                 <select
                   className="booking-tour-select"
                   value={climateFilter}
-                  onChange={(e) => setClimateFilter(e.target.value as ClimateFilter)}
+                  onChange={(e) =>
+                    setClimateFilter(e.target.value as ClimateFilter)
+                  }
                   aria-label="Filter by bus climate"
                 >
                   <option value="ALL">All bus types</option>
@@ -442,7 +453,9 @@ export function TourCatalog({
                 <select
                   className="booking-tour-select"
                   value={seatsFilter}
-                  onChange={(e) => setSeatsFilter(e.target.value as SeatsFilter)}
+                  onChange={(e) =>
+                    setSeatsFilter(e.target.value as SeatsFilter)
+                  }
                   aria-label="Filter by available seats"
                 >
                   <option value="ALL">All seats</option>
@@ -500,11 +513,14 @@ export function TourCatalog({
                 <span className="booking-tour-count-badge">
                   {activeFiltersCount > 0 ? (
                     <>
-                      Showing <strong>{sortedTours.length}</strong> of {tours.length} tour packages
+                      Showing <strong>{sortedTours.length}</strong> of{" "}
+                      {tours.length} tour packages
                     </>
                   ) : (
                     <>
-                      <strong>{tours.length}</strong> {tours.length === 1 ? "tour package" : "tour packages"} available
+                      <strong>{tours.length}</strong>{" "}
+                      {tours.length === 1 ? "tour package" : "tour packages"}{" "}
+                      available
                     </>
                   )}
                 </span>
@@ -529,19 +545,31 @@ export function TourCatalog({
                     onChange={(e) => handleSortDropdown(e.target.value)}
                     aria-label="Sort tour packages"
                   >
-                    <option value="date-asc">Departure Date: Earliest first</option>
-                    <option value="date-desc">Departure Date: Latest first</option>
+                    <option value="date-asc">
+                      Departure Date: Earliest first
+                    </option>
+                    <option value="date-desc">
+                      Departure Date: Latest first
+                    </option>
                     <option value="fare-asc">Fare: Low to High</option>
                     <option value="fare-desc">Fare: High to Low</option>
                     <option value="name-asc">Package Name: A to Z</option>
                     <option value="name-desc">Package Name: Z to A</option>
-                    <option value="seats-desc">Available Seats: Most first</option>
-                    <option value="seats-asc">Available Seats: Least first</option>
+                    <option value="seats-desc">
+                      Available Seats: Most first
+                    </option>
+                    <option value="seats-asc">
+                      Available Seats: Least first
+                    </option>
                   </select>
                 </div>
 
                 {/* View Switcher: Grid vs Table */}
-                <div className="booking-view-switcher" role="group" aria-label="View layout">
+                <div
+                  className="booking-view-switcher"
+                  role="group"
+                  aria-label="View layout"
+                >
                   <button
                     type="button"
                     className={`booking-view-btn ${viewMode === "grid" ? "is-active" : ""}`}
@@ -573,7 +601,9 @@ export function TourCatalog({
               <Compass size={32} aria-hidden="true" />
               <h3>No matching tour packages found</h3>
               <p>
-                No tour packages matched your current search and filter selections. Try adjusting your search query or clearing some filters.
+                No tour packages matched your current search and filter
+                selections. Try adjusting your search query or clearing some
+                filters.
               </p>
               <Button variant="secondary" onClick={resetFilters}>
                 <RotateCcw size={15} aria-hidden="true" />
@@ -594,7 +624,9 @@ export function TourCatalog({
                     </div>
                     <div className="booking-tour-body">
                       <div className="booking-tour-card-header">
-                        <span className="booking-tour-code">{tour.tripCode}</span>
+                        <span className="booking-tour-code">
+                          {tour.tripCode}
+                        </span>
                         {climates.size > 0 && (
                           <div className="booking-climate-badges">
                             {Array.from(climates).map((c) => (
@@ -648,7 +680,8 @@ export function TourCatalog({
                           onClick={() => onBook(tour)}
                           aria-label={`Book tour package: ${tour.route.name}`}
                         >
-                          Book tour package <ArrowRight size={15} aria-hidden="true" />
+                          Book tour package{" "}
+                          <ArrowRight size={15} aria-hidden="true" />
                         </Button>
                       </div>
                     </div>
@@ -716,8 +749,12 @@ export function TourCatalog({
                       <tr key={tour.id}>
                         <td>
                           <div className="booking-table-pkg-cell">
-                            <span className="booking-table-pkg-name">{tour.route.name}</span>
-                            <span className="booking-tour-code">{tour.tripCode}</span>
+                            <span className="booking-table-pkg-name">
+                              {tour.route.name}
+                            </span>
+                            <span className="booking-tour-code">
+                              {tour.tripCode}
+                            </span>
                           </div>
                         </td>
                         <td>
@@ -729,8 +766,14 @@ export function TourCatalog({
                             </span>
                             {tour.itinerary?.length ? (
                               <span className="booking-table-route-stops">
-                                {tour.itinerary.map((s) => s.place).filter(Boolean).slice(0, 3).join(", ")}
-                                {tour.itinerary.length > 3 ? ` +${tour.itinerary.length - 3} more` : ""}
+                                {tour.itinerary
+                                  .map((s) => s.place)
+                                  .filter(Boolean)
+                                  .slice(0, 3)
+                                  .join(", ")}
+                                {tour.itinerary.length > 3
+                                  ? ` +${tour.itinerary.length - 3} more`
+                                  : ""}
                               </span>
                             ) : null}
                           </div>
@@ -754,13 +797,18 @@ export function TourCatalog({
                               ))}
                             </div>
                           ) : (
-                            <span className="booking-climate-badge badge-standard">Standard</span>
+                            <span className="booking-climate-badge badge-standard">
+                              Standard
+                            </span>
                           )}
                         </td>
                         <td>
                           <span
                             className={`booking-table-seats-badge ${
-                              tour.availableSeats != null && tour.availableSeats <= 5 ? "seats-low" : ""
+                              tour.availableSeats != null &&
+                              tour.availableSeats <= 5
+                                ? "seats-low"
+                                : ""
                             }`}
                           >
                             {tour.availableSeats == null

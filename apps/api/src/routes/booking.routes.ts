@@ -8,7 +8,7 @@ import * as controller from "../controllers/booking.controller.js";
 
 export const bookingRouter = Router();
 bookingRouter.use(
-  ["/bookings", "/customers", "/buses/:id/seat-layout"],
+  ["/bookings", "/customers"],
   authenticate,
   requirePermission("booking:read"),
 );
@@ -17,8 +17,16 @@ bookingRouter.get("/customers", controller.customers);
 bookingRouter.get("/customers/:id", controller.customer);
 bookingRouter.get("/customers/:id/bookings", controller.customerBookings);
 bookingRouter.get("/customers/:id/stats", controller.customerStats);
-bookingRouter.patch("/customers/:id", requirePermission("booking:create"), controller.editCustomer);
-bookingRouter.delete("/customers/:id", requirePermission("booking:create"), controller.removeCustomer);
+bookingRouter.patch(
+  "/customers/:id",
+  requirePermission("booking:create"),
+  controller.editCustomer,
+);
+bookingRouter.delete(
+  "/customers/:id",
+  requirePermission("booking:create"),
+  controller.removeCustomer,
+);
 bookingRouter.post(
   "/customers",
   requirePermission("booking:create"),
@@ -26,7 +34,6 @@ bookingRouter.post(
 );
 bookingRouter.get("/bookings", controller.list);
 bookingRouter.get("/bookings/summary", controller.summary);
-bookingRouter.get("/bookings/trips/:tripId/seats", controller.availability);
 bookingRouter.get(
   "/bookings/tours/:tripId/availability",
   controller.tourAvailability,
@@ -46,31 +53,10 @@ bookingRouter.post(
   requirePermission("booking:create"),
   controller.confirmTour,
 );
-bookingRouter.post(
-  "/bookings/holds",
-  requirePermission("booking:create"),
-  controller.hold,
-);
-bookingRouter.delete(
-  "/bookings/holds/:token",
-  requirePermission("booking:create"),
-  controller.release,
-);
-bookingRouter.post(
-  "/bookings",
-  requirePermission("booking:create"),
-  controller.confirm,
-);
 bookingRouter.get("/bookings/pnr/:pnr", controller.byPnr);
 bookingRouter.get("/bookings/discount-cap", controller.getDiscountCap);
 bookingRouter.put(
   "/bookings/discount-cap",
   requireRole("AGENCY_ADMIN"),
   controller.updateDiscountCap,
-);
-bookingRouter.get("/buses/:id/seat-layout", controller.getLayout);
-bookingRouter.put(
-  "/buses/:id/seat-layout",
-  requirePermission("bus:update"),
-  controller.saveLayout,
 );

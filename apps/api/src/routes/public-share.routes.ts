@@ -37,7 +37,12 @@ publicShareRouter.get(
       const rawPnr = String(request.params.pnr || "").trim();
       const pnr = rawPnr.replace(/^PUB-/i, "").toUpperCase();
       if (!pnr || pnr.length < 3) {
-        return sendError(response, 400, "INVALID_REQUEST", "Valid PNR is required");
+        return sendError(
+          response,
+          400,
+          "INVALID_REQUEST",
+          "Valid PNR is required",
+        );
       }
 
       const booking = await prisma.booking.findUnique({
@@ -102,22 +107,6 @@ publicShareRouter.get(
               },
             },
           },
-          boardingStop: {
-            select: {
-              name: true,
-              city: true,
-              address: true,
-              estimatedMinutesFromOrigin: true,
-            },
-          },
-          dropOffStop: {
-            select: {
-              name: true,
-              city: true,
-              address: true,
-              estimatedMinutesFromOrigin: true,
-            },
-          },
           passengers: {
             select: {
               firstName: true,
@@ -133,7 +122,12 @@ publicShareRouter.get(
       });
 
       if (!booking) {
-        return sendError(response, 404, "NOT_FOUND", "Ticket with this PNR not found");
+        return sendError(
+          response,
+          404,
+          "NOT_FOUND",
+          "Ticket with this PNR not found",
+        );
       }
 
       const branch = booking.branchId
@@ -146,7 +140,7 @@ publicShareRouter.get(
               city: true,
             },
           })
-        : booking.trip?.branch ?? null;
+        : (booking.trip?.branch ?? null);
 
       // Safe customer-facing payload:
       // - Masks passenger PII (phone & email)
@@ -162,20 +156,22 @@ publicShareRouter.get(
         seatName: p.seatName,
       }));
 
-      const sanitizedItinerary = (booking.trip?.itinerary ?? []).map((stop, idx) => ({
-        id: `stop-${idx + 1}`,
-        sequence: stop.sequence,
-        title: stop.title,
-        place: stop.place,
-        city: stop.city,
-        dayNumber: stop.dayNumber,
-        visitDate: stop.visitDate,
-        arrivalTime: stop.arrivalTime,
-        departureTime: stop.departureTime,
-        overnight: stop.overnight,
-        notes: stop.notes,
-        kind: stop.kind,
-      }));
+      const sanitizedItinerary = (booking.trip?.itinerary ?? []).map(
+        (stop, idx) => ({
+          id: `stop-${idx + 1}`,
+          sequence: stop.sequence,
+          title: stop.title,
+          place: stop.place,
+          city: stop.city,
+          dayNumber: stop.dayNumber,
+          visitDate: stop.visitDate,
+          arrivalTime: stop.arrivalTime,
+          departureTime: stop.departureTime,
+          overnight: stop.overnight,
+          notes: stop.notes,
+          kind: stop.kind,
+        }),
+      );
 
       return response.json({
         success: true,
@@ -198,7 +194,6 @@ publicShareRouter.get(
           trip: booking.trip
             ? {
                 tripCode: booking.trip.tripCode,
-                type: booking.trip.type,
                 status: booking.trip.status,
                 travelDate: booking.trip.travelDate,
                 returnDate: booking.trip.returnDate,
@@ -209,14 +204,17 @@ publicShareRouter.get(
                 itinerary: sanitizedItinerary,
               }
             : null,
-          boardingStop: booking.boardingStop,
-          dropOffStop: booking.dropOffStop,
           passengers: sanitizedPassengers,
         },
       });
     } catch (cause) {
       console.error("Public ticket lookup error:", cause);
-      return sendError(response, 500, "INTERNAL_ERROR", "Unable to load ticket details");
+      return sendError(
+        response,
+        500,
+        "INTERNAL_ERROR",
+        "Unable to load ticket details",
+      );
     }
   },
 );
@@ -233,7 +231,12 @@ publicShareRouter.get(
       const rawCode = String(request.params.tripCode || "").trim();
       const tripCode = rawCode.replace(/^PUB-/i, "");
       if (!tripCode) {
-        return sendError(response, 400, "INVALID_REQUEST", "Trip code or ID is required");
+        return sendError(
+          response,
+          400,
+          "INVALID_REQUEST",
+          "Trip code or ID is required",
+        );
       }
 
       const trip = await prisma.trip.findFirst({
@@ -347,7 +350,6 @@ publicShareRouter.get(
         data: {
           id: `pub-${trip.tripCode}`,
           tripCode: trip.tripCode,
-          type: trip.type,
           status: trip.status,
           travelDate: trip.travelDate,
           returnDate: trip.returnDate,
@@ -366,7 +368,12 @@ publicShareRouter.get(
       });
     } catch (cause) {
       console.error("Public trip lookup error:", cause);
-      return sendError(response, 500, "INTERNAL_ERROR", "Unable to load trip details");
+      return sendError(
+        response,
+        500,
+        "INTERNAL_ERROR",
+        "Unable to load trip details",
+      );
     }
   },
 );

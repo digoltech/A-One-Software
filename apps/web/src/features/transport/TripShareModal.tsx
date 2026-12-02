@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ExternalLink, Eye, MessageCircle, Share2, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  MessageCircle,
+  Share2,
+  X,
+} from "lucide-react";
 import type { Trip } from "../auth/services/api-client";
 import {
   formatTripWhatsAppMessage,
   getWhatsAppShareUrl,
-  sanitizePhoneForWhatsApp,
 } from "../../utils/whatsapp";
 import { createTripBrochurePdf } from "./TripBrochure";
 import { QrCode } from "../../ui/QrCode";
@@ -33,13 +41,22 @@ export function TripShareModal({
 
   useEffect(() => {
     if (!trip) return;
-    setMessage(formatTripWhatsAppMessage(trip));
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setMessage(formatTripWhatsAppMessage(trip));
 
-    if (typeof window !== "undefined") {
-      const code = trip.tripCode || trip.id;
-      const cleanCode = String(code).replace(/^pub-/i, "");
-      setPublicUrl(`${window.location.origin}/pub-trip/pub-${cleanCode}?share=true`);
-    }
+      if (typeof window !== "undefined") {
+        const code = trip.tripCode || trip.id;
+        const cleanCode = String(code).replace(/^pub-/i, "");
+        setPublicUrl(
+          `${window.location.origin}/pub-trip/pub-${cleanCode}?share=true`,
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [trip]);
 
   useEffect(() => {
@@ -52,8 +69,7 @@ export function TripShareModal({
 
   if (!trip) return null;
 
-  const isTour = trip.type === "TOUR";
-  const title = trip.route?.name || (isTour ? "Tour Package" : "Scheduled Trip");
+  const title = trip.route?.name || "Tour Package";
 
   const whatsappUrl = getWhatsAppShareUrl({
     phone: recipientPhone || undefined,
@@ -87,10 +103,10 @@ export function TripShareModal({
     setBrochureError("");
     try {
       const pdf = await createTripBrochurePdf({
-        type: trip.type,
+        type: "TOUR",
         agencyName,
         tripCode: trip.tripCode,
-        routeName: trip.route?.name || (isTour ? "Tour package" : "Scheduled trip"),
+        routeName: trip.route?.name || "Tour package",
         source: trip.route?.source || "Origin",
         destination: trip.route?.destination || "Destination",
         travelDate: trip.travelDate,
@@ -119,7 +135,9 @@ export function TripShareModal({
       }
     } catch (cause) {
       setBrochureError(
-        cause instanceof Error ? cause.message : "Unable to generate brochure PDF.",
+        cause instanceof Error
+          ? cause.message
+          : "Unable to generate brochure PDF.",
       );
     } finally {
       setBrochureBusy(false);
@@ -140,9 +158,7 @@ export function TripShareModal({
         <header className="share-dialog-header">
           <div className="share-dialog-title-wrap">
             <Share2 size={18} color="#15803d" />
-            <h3 id="share-trip-title">
-              Share {isTour ? "Tour Package" : "Trip"} — {trip.tripCode}
-            </h3>
+            <h3 id="share-trip-title">Share Tour Package — {trip.tripCode}</h3>
           </div>
           <button
             type="button"
@@ -164,7 +180,12 @@ export function TripShareModal({
             }}
           >
             <strong>{title}</strong>
-            <div style={{ color: "var(--muted-foreground, #64748b)", marginTop: "2px" }}>
+            <div
+              style={{
+                color: "var(--muted-foreground, #64748b)",
+                marginTop: "2px",
+              }}
+            >
               {trip.route?.source} ➔ {trip.route?.destination} · {trip.tripCode}
             </div>
           </div>
@@ -188,8 +209,14 @@ export function TripShareModal({
                 {copiedLink ? "Link Copied!" : "Copy Link"}
               </button>
             </div>
-            <small style={{ color: "var(--muted-foreground, #64748b)", fontSize: "0.78rem" }}>
-              Anyone with this link can view the tour brochure, itinerary, and pricing without logging in.
+            <small
+              style={{
+                color: "var(--muted-foreground, #64748b)",
+                fontSize: "0.78rem",
+              }}
+            >
+              Anyone with this link can view the tour brochure, itinerary, and
+              pricing without logging in.
             </small>
           </div>
 
@@ -199,12 +226,24 @@ export function TripShareModal({
               <QrCode value={publicUrl} size={84} />
               <div className="share-qr-info">
                 <strong>Promotional QR Code</strong>
-                <span>Customers can scan this directly to view itinerary highlights and download the brochure on their phones.</span>
+                <span>
+                  Customers can scan this directly to view itinerary highlights
+                  and download the brochure on their phones.
+                </span>
                 <a
                   href={publicUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, color: "#2563eb", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    marginTop: 4,
+                    color: "#2563eb",
+                    fontSize: "0.8rem",
+                    textDecoration: "none",
+                    fontWeight: 600,
+                  }}
                 >
                   Open public brochure <ExternalLink size={12} />
                 </a>
@@ -213,7 +252,9 @@ export function TripShareModal({
           )}
 
           <div className="share-field-group">
-            <label htmlFor="share-trip-recipient">Recipient WhatsApp (Optional)</label>
+            <label htmlFor="share-trip-recipient">
+              Recipient WhatsApp (Optional)
+            </label>
             <div className="share-phone-input-wrap">
               <span className="share-phone-prefix">+</span>
               <input
@@ -264,7 +305,9 @@ export function TripShareModal({
             }}
           >
             <MessageCircle size={19} />
-            {recipientPhone ? "Send Brochure on WhatsApp" : "Share Brochure on WhatsApp"}
+            {recipientPhone
+              ? "Send Brochure on WhatsApp"
+              : "Share Brochure on WhatsApp"}
           </a>
 
           <div className="share-secondary-actions">

@@ -9,12 +9,10 @@ import {
   Ban,
   Activity,
   MapPin,
-  CalendarDays,
   LoaderCircle,
 } from "lucide-react";
 import { formatDecimal, useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
-import { Card } from "../../ui/Card";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import {
   type BookingRecord,
@@ -48,7 +46,9 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
       } catch (cause) {
         if (!cancelled) {
           setError(
-            cause instanceof Error ? cause.message : "Unable to load trip statistics",
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load trip statistics",
           );
         }
       } finally {
@@ -99,7 +99,8 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
       0,
     );
     const totalDiscounts = confirmedBookings.reduce(
-      (sum, b) => sum + Number(b.discountAmount || 0) + Number(b.tourDiscountAmount || 0),
+      (sum, b) =>
+        sum + Number(b.discountAmount || 0) + Number(b.tourDiscountAmount || 0),
       0,
     );
     const cancellationFees = cancelledBookings.reduce(
@@ -107,7 +108,12 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
       0,
     );
     const refundedOrLost = cancelledBookings.reduce(
-      (sum, b) => sum + Math.max(0, Number(b.totalAmount || 0) - Number(b.cancellationFee || 0)),
+      (sum, b) =>
+        sum +
+        Math.max(
+          0,
+          Number(b.totalAmount || 0) - Number(b.cancellationFee || 0),
+        ),
       0,
     );
     const netRevenue = grossRevenue + cancellationFees;
@@ -115,7 +121,7 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
     // Boarding stops breakdown
     const stopCounts: Record<string, number> = {};
     for (const b of confirmedBookings) {
-      const stopName = b.boardingStop?.name || trip.route.source;
+      const stopName = trip.route.source;
       stopCounts[stopName] = (stopCounts[stopName] || 0) + b.passengers.length;
     }
     const stopsList = Object.entries(stopCounts).map(([name, count]) => ({
@@ -127,15 +133,20 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
     // Booking timeline trend (group confirmed bookings by created date)
     const dateMap: Record<string, number> = {};
     for (const b of confirmedBookings) {
-      const dateKey = b.createdAt ? b.createdAt.slice(0, 10) : trip.travelDate.slice(0, 10);
+      const dateKey = b.createdAt
+        ? b.createdAt.slice(0, 10)
+        : trip.travelDate.slice(0, 10);
       dateMap[dateKey] = (dateMap[dateKey] || 0) + b.passengers.length;
     }
     const sortedDates = Object.keys(dateMap).sort();
-    let cumulative = 0;
-    const timeline = sortedDates.map((d) => {
-      cumulative += dateMap[d];
-      return { date: d, count: dateMap[d], cumulative };
-    });
+    const timeline = sortedDates.reduce<
+      Array<{ date: string; count: number; cumulative: number }>
+    >((acc, d) => {
+      const prev = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
+      const count = dateMap[d];
+      acc.push({ date: d, count, cumulative: prev + count });
+      return acc;
+    }, []);
 
     return {
       totalBookings,
@@ -156,32 +167,6 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
       timeline,
     };
   }, [bookings, trip]);
-
-  if (loading) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "4rem 1rem",
-          gap: "0.75rem",
-          color: "var(--muted, #64748b)",
-        }}
-      >
-        <LoaderCircle size={22} className="spin" />
-        <span>Loading trip statistics…</span>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="state-message state-error" role="alert">
-        {error}
-      </div>
-    );
-  }
 
   // Calculate coordinates for timeline SVG
   const chartWidth = 600;
@@ -214,6 +199,32 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
     return { points: pts, pointsString: pStr, areaString: aStr, maxVal };
   }, [stats.timeline]);
 
+  if (loading) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "4rem 1rem",
+          gap: "0.75rem",
+          color: "var(--muted, #64748b)",
+        }}
+      >
+        <LoaderCircle size={22} className="spin" />
+        <span>Loading trip statistics…</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="state-message state-error" role="alert">
+        {error}
+      </div>
+    );
+  }
+
   return (
     <div className="trip-stats-container">
       {/* Top KPI Cards */}
@@ -230,7 +241,8 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
           <div className="trip-stats-kpi-value">{stats.totalBookings}</div>
           <div className="trip-stats-kpi-subtext">
             <span>
-              {stats.confirmedBookings} confirmed · {stats.cancelledBookings} cancelled
+              {stats.confirmedBookings} confirmed · {stats.cancelledBookings}{" "}
+              cancelled
             </span>
           </div>
         </div>
@@ -288,7 +300,9 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
             ₹{formatDecimal(stats.netRevenue)}
           </div>
           <div className="trip-stats-kpi-subtext">
-            <span>Includes ₹{formatDecimal(stats.cancellationFees)} cancel fees</span>
+            <span>
+              Includes ₹{formatDecimal(stats.cancellationFees)} cancel fees
+            </span>
           </div>
         </div>
 
@@ -303,7 +317,9 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
           </div>
           <div className="trip-stats-kpi-value">{stats.cancelledBookings}</div>
           <div className="trip-stats-kpi-subtext">
-            <span>₹{formatDecimal(stats.refundedOrLost)} refunded / uncollected</span>
+            <span>
+              ₹{formatDecimal(stats.refundedOrLost)} refunded / uncollected
+            </span>
           </div>
         </div>
       </div>
@@ -344,7 +360,9 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
                 <div className="trip-occupancy-legend-item">
                   <span className="trip-occupancy-dot available" />
                   <span>
-                    Available: {Math.max(0, stats.capacity - stats.confirmedPassengers)} seats
+                    Available:{" "}
+                    {Math.max(0, stats.capacity - stats.confirmedPassengers)}{" "}
+                    seats
                   </span>
                 </div>
               )}
@@ -372,11 +390,15 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
             }}
           >
             <div>
-              <span style={{ color: "var(--muted, #64748b)" }}>Vehicle assigned:</span>{" "}
+              <span style={{ color: "var(--muted, #64748b)" }}>
+                Vehicle assigned:
+              </span>{" "}
               <strong>{trip.bus?.busNumber ?? "Not assigned"}</strong>
             </div>
             <div>
-              <span style={{ color: "var(--muted, #64748b)" }}>Cancelled seats:</span>{" "}
+              <span style={{ color: "var(--muted, #64748b)" }}>
+                Cancelled seats:
+              </span>{" "}
               <strong>{stats.cancelledPassengers} travellers</strong>
             </div>
           </div>
@@ -407,9 +429,19 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
                 aria-label="Booking trend over time"
               >
                 <defs>
-                  <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient
+                    id="trendGradient"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
                     <stop offset="0%" stopColor="#c62828" stopOpacity="0.4" />
-                    <stop offset="100%" stopColor="#c62828" stopOpacity="0.02" />
+                    <stop
+                      offset="100%"
+                      stopColor="#c62828"
+                      stopOpacity="0.02"
+                    />
                   </linearGradient>
                 </defs>
 
@@ -429,19 +461,29 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
                 })}
 
                 {/* Area and Line */}
-                {areaString && <polygon points={areaString} className="trip-trend-area" />}
-                {pointsString && <polyline points={pointsString} className="trip-trend-line" />}
+                {areaString && (
+                  <polygon points={areaString} className="trip-trend-area" />
+                )}
+                {pointsString && (
+                  <polyline points={pointsString} className="trip-trend-line" />
+                )}
 
                 {/* Points */}
                 {points.map((p, idx) => (
                   <g key={idx}>
-                    <circle cx={p.x} cy={p.y} r={4} className="trip-trend-point">
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={4}
+                      className="trip-trend-point"
+                    >
                       <title>{`${p.date}: ${p.cumulative} travellers booked`}</title>
                     </circle>
                     {/* Date labels at bottom */}
                     {(idx === 0 ||
                       idx === points.length - 1 ||
-                      (points.length > 2 && idx === Math.floor(points.length / 2))) && (
+                      (points.length > 2 &&
+                        idx === Math.floor(points.length / 2))) && (
                       <text
                         x={p.x}
                         y={chartHeight - 6}
@@ -505,11 +547,15 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
                     <div className="trip-stop-bar-label">
                       <strong>{stop.name}</strong>
                       <span>
-                        {stop.count} {stop.count === 1 ? "traveller" : "travellers"} ({pct}%)
+                        {stop.count}{" "}
+                        {stop.count === 1 ? "traveller" : "travellers"} ({pct}%)
                       </span>
                     </div>
                     <div className="trip-stop-bar-track">
-                      <div className="trip-stop-bar-fill" style={{ width: `${pct}%` }} />
+                      <div
+                        className="trip-stop-bar-fill"
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -550,27 +596,37 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
           <table className="trip-finance-table">
             <tbody>
               <tr>
-                <td style={{ color: "var(--muted, #64748b)" }}>Base Fare Total</td>
+                <td style={{ color: "var(--muted, #64748b)" }}>
+                  Base Fare Total
+                </td>
                 <td>₹{formatDecimal(stats.grossBaseFare)}</td>
               </tr>
               <tr>
-                <td style={{ color: "var(--muted, #64748b)" }}>GST & Tax Collected</td>
+                <td style={{ color: "var(--muted, #64748b)" }}>
+                  GST & Tax Collected
+                </td>
                 <td>₹{formatDecimal(stats.totalTax)}</td>
               </tr>
               {stats.totalDiscounts > 0 && (
                 <tr>
-                  <td style={{ color: "var(--muted, #64748b)" }}>Discounts Deducted</td>
+                  <td style={{ color: "var(--muted, #64748b)" }}>
+                    Discounts Deducted
+                  </td>
                   <td style={{ color: "var(--danger, #dc2626)" }}>
                     -₹{formatDecimal(stats.totalDiscounts)}
                   </td>
                 </tr>
               )}
               <tr>
-                <td style={{ color: "var(--muted, #64748b)" }}>Gross Fare Booked</td>
+                <td style={{ color: "var(--muted, #64748b)" }}>
+                  Gross Fare Booked
+                </td>
                 <td>₹{formatDecimal(stats.grossRevenue)}</td>
               </tr>
               <tr>
-                <td style={{ color: "var(--muted, #64748b)" }}>Cancellation Fees Retained</td>
+                <td style={{ color: "var(--muted, #64748b)" }}>
+                  Cancellation Fees Retained
+                </td>
                 <td style={{ color: "var(--brand, #c62828)" }}>
                   +₹{formatDecimal(stats.cancellationFees)}
                 </td>
@@ -587,7 +643,12 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
               )}
               <tr>
                 <td>Net Realized Revenue</td>
-                <td style={{ color: "var(--success, #059669)", fontSize: "1.05rem" }}>
+                <td
+                  style={{
+                    color: "var(--success, #059669)",
+                    fontSize: "1.05rem",
+                  }}
+                >
                   ₹{formatDecimal(stats.netRevenue)}
                 </td>
               </tr>

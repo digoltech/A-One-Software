@@ -9,7 +9,6 @@ import {
   Compass,
   Copy,
   Download,
-  MapPin,
   MessageCircle,
   Share2,
   ShieldCheck,
@@ -18,7 +17,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { getPublicTrip, type Trip } from "../../../src/features/auth/services/api-client";
+import {
+  getPublicTrip,
+  type Trip,
+} from "../../../src/features/auth/services/api-client";
 import { createTripBrochurePdf } from "../../../src/features/transport/TripBrochure";
 import { QrCode } from "../../../src/ui/QrCode";
 import { useFormattingLocale } from "../../../src/i18n/format-client";
@@ -45,15 +47,23 @@ export default function PublicTripSharePage({
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    getPublicTrip(id)
-      .then((res) => {
+    Promise.resolve()
+      .then(() => {
         if (!active) return;
+        setLoading(true);
+        return getPublicTrip(id);
+      })
+      .then((res) => {
+        if (!active || !res) return;
         setTrip(res);
       })
       .catch((cause) => {
         if (!active) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load trip brochure");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load trip brochure",
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -67,8 +77,15 @@ export default function PublicTripSharePage({
   if (loading) {
     return (
       <div className="public-share-wrapper public-trip-share">
-        <div className="public-share-container" style={{ textAlign: "center", padding: "4rem 1rem" }}>
-          <div style={{ fontSize: "1.2rem", fontWeight: 600, color: "#64748b" }}>Loading tour & trip details...</div>
+        <div
+          className="public-share-container"
+          style={{ textAlign: "center", padding: "4rem 1rem" }}
+        >
+          <div
+            style={{ fontSize: "1.2rem", fontWeight: 600, color: "#64748b" }}
+          >
+            Loading tour & trip details...
+          </div>
         </div>
       </div>
     );
@@ -77,14 +94,34 @@ export default function PublicTripSharePage({
   if (error || !trip) {
     return (
       <div className="public-share-wrapper public-trip-share">
-        <div className="public-share-container" style={{ textAlign: "center", padding: "4rem 1rem" }}>
+        <div
+          className="public-share-container"
+          style={{ textAlign: "center", padding: "4rem 1rem" }}
+        >
           <div className="public-share-card" style={{ padding: "3rem 1.5rem" }}>
-            <XCircle size={48} color="#dc2626" style={{ margin: "0 auto 1rem" }} />
-            <h2 style={{ fontSize: "1.5rem", fontWeight: 700, margin: "0 0 0.5rem" }}>Trip Not Found</h2>
+            <XCircle
+              size={48}
+              color="#dc2626"
+              style={{ margin: "0 auto 1rem" }}
+            />
+            <h2
+              style={{
+                fontSize: "1.5rem",
+                fontWeight: 700,
+                margin: "0 0 0.5rem",
+              }}
+            >
+              Trip Not Found
+            </h2>
             <p style={{ color: "#64748b", margin: "0 0 1.5rem" }}>
-              {error || "The requested trip or tour package could not be found."}
+              {error ||
+                "The requested trip or tour package could not be found."}
             </p>
-            <Link href="/" className="public-btn public-btn-primary" style={{ display: "inline-flex" }}>
+            <Link
+              href="/"
+              className="public-btn public-btn-primary"
+              style={{ display: "inline-flex" }}
+            >
               Back to Home
             </Link>
           </div>
@@ -95,9 +132,9 @@ export default function PublicTripSharePage({
   }
 
   const tripCode = trip.tripCode || cleanTripCode;
-  const isTour = trip.type === "TOUR";
+  const isTour = true;
   const agencyName = trip.agency?.name || "Traos Holidays & Transport";
-  const title = trip.route?.name || (isTour ? "Tour Package" : "Scheduled Trip");
+  const title = trip.route?.name || "Tour Package";
   const source = trip.route?.source || "Origin";
   const destination = trip.route?.destination || "Destination";
   const publicUrl =
@@ -113,10 +150,10 @@ export default function PublicTripSharePage({
     setBrochureBusy(true);
     try {
       const pdf = await createTripBrochurePdf({
-        type: trip.type,
+        type: "TOUR",
         agencyName,
         tripCode: trip.tripCode,
-        routeName: trip.route?.name || (isTour ? "Tour package" : "Scheduled trip"),
+        routeName: trip.route?.name || "Tour package",
         source: trip.route?.source || "Origin",
         destination: trip.route?.destination || "Destination",
         travelDate: trip.travelDate,
@@ -160,7 +197,10 @@ export default function PublicTripSharePage({
   };
 
   const handleShareBrochure = async () => {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
       try {
         await navigator.share({
           title,
@@ -184,7 +224,8 @@ export default function PublicTripSharePage({
             <span>{agencyName}</span>
           </div>
           <span className="public-brand-badge">
-            <ShieldCheck size={14} /> Official Verified {isTour ? "Tour Brochure" : "Trip"}
+            <ShieldCheck size={14} /> Official Verified{" "}
+            {isTour ? "Tour Brochure" : "Trip"}
           </span>
         </div>
 
@@ -193,14 +234,28 @@ export default function PublicTripSharePage({
           {/* Header Banner */}
           <div className="public-card-header">
             <div className="public-card-header-left">
-              <span className="public-card-subtitle">{isTour ? "Official Tour Package" : "Scheduled Trip Service"}</span>
+              <span className="public-card-subtitle">
+                {isTour ? "Official Tour Package" : "Scheduled Trip Service"}
+              </span>
               <h1 className="public-card-title">{title}</h1>
-              <span className="public-card-subtitle">Trip Code: {tripCode}</span>
+              <span className="public-card-subtitle">
+                Trip Code: {tripCode}
+              </span>
             </div>
             <div className="public-card-header-right">
               <span className="public-status-badge">
-                <Tag size={14} /> ₹{Number(trip.fare || 0).toLocaleString("en-IN")}
-                <span style={{ fontSize: "0.75rem", fontWeight: 400, opacity: 0.85 }}> / seat</span>
+                <Tag size={14} /> ₹
+                {Number(trip.fare || 0).toLocaleString("en-IN")}
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 400,
+                    opacity: 0.85,
+                  }}
+                >
+                  {" "}
+                  / seat
+                </span>
               </span>
             </div>
           </div>
@@ -223,7 +278,14 @@ export default function PublicTripSharePage({
             <div className="public-journey-arrow">
               <span>➔</span>
               {trip.departureTime && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginTop: 4 }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    marginTop: 4,
+                  }}
+                >
                   <Clock size={12} />
                   {new Date(trip.departureTime).toLocaleTimeString(locale, {
                     hour: "numeric",
@@ -234,7 +296,10 @@ export default function PublicTripSharePage({
               )}
             </div>
 
-            <div className="public-journey-station" style={{ textAlign: "right" }}>
+            <div
+              className="public-journey-station"
+              style={{ textAlign: "right" }}
+            >
               <span className="label">Destination</span>
               <span className="city">{destination}</span>
               <span className="sub">
@@ -254,8 +319,13 @@ export default function PublicTripSharePage({
               <div>
                 <div className="label">Travel Dates</div>
                 <div className="value">
-                  {new Date(trip.travelDate).toLocaleDateString(locale, { month: "short", day: "numeric" })}
-                  {trip.returnDate ? ` – ${new Date(trip.returnDate).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                  {new Date(trip.travelDate).toLocaleDateString(locale, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                  {trip.returnDate
+                    ? ` – ${new Date(trip.returnDate).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })}`
+                    : ""}
                 </div>
               </div>
             </div>
@@ -264,7 +334,9 @@ export default function PublicTripSharePage({
               <Compass size={18} className="public-highlight-icon" />
               <div>
                 <div className="label">Trip Type</div>
-                <div className="value">{isTour ? "Guided Tour Package" : "Intercity Express"}</div>
+                <div className="value">
+                  {isTour ? "Guided Tour Package" : "Intercity Express"}
+                </div>
               </div>
             </div>
 
@@ -273,7 +345,8 @@ export default function PublicTripSharePage({
               <div>
                 <div className="label">Coach / Capacity</div>
                 <div className="value">
-                  {trip.bus?.busType?.replaceAll("_", " ") || (trip.capacity ? `${trip.capacity} Seats` : "Available")}
+                  {trip.bus?.busType?.replaceAll("_", " ") ||
+                    (trip.capacity ? `${trip.capacity} Seats` : "Available")}
                 </div>
               </div>
             </div>
@@ -283,33 +356,54 @@ export default function PublicTripSharePage({
           {trip.itinerary && trip.itinerary.length > 0 && (
             <section className="public-section">
               <h2 className="public-section-title">
-                <Compass size={18} /> Tour Itinerary ({trip.itinerary.length} Stops)
+                <Compass size={18} /> Tour Itinerary ({trip.itinerary.length}{" "}
+                Stops)
               </h2>
               <div className="public-itinerary-timeline">
                 {trip.itinerary.map((stop, index) => (
                   <div key={stop.id || index} className="public-itinerary-item">
-                    <div className="public-itinerary-badge">Day {stop.dayNumber || index + 1}</div>
+                    <div className="public-itinerary-badge">
+                      Day {stop.dayNumber || index + 1}
+                    </div>
                     <div className="public-itinerary-content">
-                      <div className="public-itinerary-title">{stop.title || stop.place || "Scheduled Stop"}</div>
-                      {stop.place && <div className="public-itinerary-place">{stop.place}</div>}
+                      <div className="public-itinerary-title">
+                        {stop.title || stop.place || "Scheduled Stop"}
+                      </div>
+                      {stop.place && (
+                        <div className="public-itinerary-place">
+                          {stop.place}
+                        </div>
+                      )}
                       {(stop.arrivalTime || stop.departureTime) && (
                         <div className="public-itinerary-times">
                           {stop.arrivalTime && (
                             <span>
-                              Arrive: {new Date(stop.arrivalTime).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}
+                              Arrive:{" "}
+                              {new Date(stop.arrivalTime).toLocaleTimeString(
+                                locale,
+                                { hour: "numeric", minute: "2-digit" },
+                              )}
                             </span>
                           )}
                           {stop.departureTime && (
                             <span>
-                              Depart: {new Date(stop.departureTime).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}
+                              Depart:{" "}
+                              {new Date(stop.departureTime).toLocaleTimeString(
+                                locale,
+                                { hour: "numeric", minute: "2-digit" },
+                              )}
                             </span>
                           )}
                         </div>
                       )}
                       {stop.overnight && (
-                        <div className="public-itinerary-overnight">Overnight stay: {stop.overnight}</div>
+                        <div className="public-itinerary-overnight">
+                          Overnight stay: {stop.overnight}
+                        </div>
                       )}
-                      {stop.notes && <p className="public-itinerary-notes">{stop.notes}</p>}
+                      {stop.notes && (
+                        <p className="public-itinerary-notes">{stop.notes}</p>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -327,9 +421,17 @@ export default function PublicTripSharePage({
                 {trip.prices.map((p, idx) => (
                   <div key={p.id || idx} className="public-price-card">
                     <div className="public-price-card-label">{p.label}</div>
-                    <div className="public-price-card-amount">₹{Number(p.amount).toLocaleString("en-IN")}</div>
-                    {p.basis && <div className="public-price-card-basis">{p.basis}</div>}
-                    {p.details && <div className="public-price-card-details">{p.details}</div>}
+                    <div className="public-price-card-amount">
+                      ₹{Number(p.amount).toLocaleString("en-IN")}
+                    </div>
+                    {p.basis && (
+                      <div className="public-price-card-basis">{p.basis}</div>
+                    )}
+                    {p.details && (
+                      <div className="public-price-card-details">
+                        {p.details}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -344,20 +446,30 @@ export default function PublicTripSharePage({
                 <div className="public-detail-item">
                   <span className="label">Bus Model</span>
                   <span className="value">
-                    {[trip.bus.make, trip.bus.model].filter(Boolean).join(" ") || "Deluxe Coach"}
+                    {[trip.bus.make, trip.bus.model]
+                      .filter(Boolean)
+                      .join(" ") || "Deluxe Coach"}
                   </span>
                 </div>
                 <div className="public-detail-item">
                   <span className="label">Category</span>
-                  <span className="value">{trip.bus.busType?.replaceAll("_", " ") || "Standard"}</span>
+                  <span className="value">
+                    {trip.bus.busType?.replaceAll("_", " ") || "Standard"}
+                  </span>
                 </div>
                 <div className="public-detail-item">
                   <span className="label">Climate Comfort</span>
-                  <span className="value">{trip.bus.climate === "AC" ? "Air Conditioned (AC)" : "Non-AC"}</span>
+                  <span className="value">
+                    {trip.bus.climate === "AC"
+                      ? "Air Conditioned (AC)"
+                      : "Non-AC"}
+                  </span>
                 </div>
                 <div className="public-detail-item">
                   <span className="label">Total Seats</span>
-                  <span className="value">{trip.bus.totalSeats || trip.capacity || "—"} Seats</span>
+                  <span className="value">
+                    {trip.bus.totalSeats || trip.capacity || "—"} Seats
+                  </span>
                 </div>
               </div>
             </section>
@@ -420,9 +532,23 @@ export default function PublicTripSharePage({
                 </button>
               </header>
 
-              <div style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div
+                style={{
+                  padding: "1.25rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                }}
+              >
                 <div>
-                  <span style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600, textTransform: "uppercase" }}>
+                  <span
+                    style={{
+                      fontSize: "0.8rem",
+                      color: "#64748b",
+                      fontWeight: 600,
+                      textTransform: "uppercase",
+                    }}
+                  >
                     Public Shareable Link
                   </span>
                   <div className="share-public-box" style={{ marginTop: 6 }}>
@@ -438,14 +564,20 @@ export default function PublicTripSharePage({
                       className="share-btn-copy"
                       onClick={handleCopyLink}
                     >
-                      {copied ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
+                      {copied ? (
+                        <Check size={14} color="#16a34a" />
+                      ) : (
+                        <Copy size={14} />
+                      )}
                       {copied ? "Copied!" : "Copy"}
                     </button>
                   </div>
                 </div>
 
                 {/* Direct Share Options */}
-                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                <div
+                  style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
+                >
                   <a
                     href={whatsappUrl}
                     target="_blank"
@@ -456,26 +588,27 @@ export default function PublicTripSharePage({
                     <MessageCircle size={16} /> WhatsApp
                   </a>
 
-                  {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
-                    <button
-                      type="button"
-                      className="public-btn public-btn-primary"
-                      style={{ flex: "1 1 180px", justifyContent: "center" }}
-                      onClick={async () => {
-                        try {
-                          await navigator.share({
-                            title,
-                            text: shareText,
-                            url: publicUrl,
-                          });
-                        } catch {
-                          // ignore
-                        }
-                      }}
-                    >
-                      <Share2 size={16} /> More Apps...
-                    </button>
-                  )}
+                  {typeof navigator !== "undefined" &&
+                    typeof navigator.share === "function" && (
+                      <button
+                        type="button"
+                        className="public-btn public-btn-primary"
+                        style={{ flex: "1 1 180px", justifyContent: "center" }}
+                        onClick={async () => {
+                          try {
+                            await navigator.share({
+                              title,
+                              text: shareText,
+                              url: publicUrl,
+                            });
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                      >
+                        <Share2 size={16} /> More Apps...
+                      </button>
+                    )}
                 </div>
 
                 {/* Instant Mobile QR section */}
@@ -490,19 +623,51 @@ export default function PublicTripSharePage({
                     gap: "1rem",
                   }}
                 >
-                  <div style={{ padding: 6, background: "#ffffff", borderRadius: 8, border: "1px solid #e2e8f0", flexShrink: 0 }}>
+                  <div
+                    style={{
+                      padding: 6,
+                      background: "#ffffff",
+                      borderRadius: 8,
+                      border: "1px solid #e2e8f0",
+                      flexShrink: 0,
+                    }}
+                  >
                     <QrCode value={publicUrl} size={88} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: "0.9rem", color: "#0f172a" }}>Instant Mobile QR</div>
-                    <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: 2, lineHeight: 1.4 }}>
-                      Scan with any smartphone camera to open and share this brochure instantly.
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: "0.9rem",
+                        color: "#0f172a",
+                      }}
+                    >
+                      Instant Mobile QR
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#64748b",
+                        marginTop: 2,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      Scan with any smartphone camera to open and share this
+                      brochure instantly.
                     </div>
                   </div>
                 </div>
               </div>
 
-              <footer style={{ padding: "0.75rem 1.25rem", borderTop: "1px solid #e2e8f0", background: "#f8fafc", display: "flex", justifyContent: "flex-end" }}>
+              <footer
+                style={{
+                  padding: "0.75rem 1.25rem",
+                  borderTop: "1px solid #e2e8f0",
+                  background: "#f8fafc",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}
+              >
                 <button
                   type="button"
                   className="public-btn public-btn-secondary"

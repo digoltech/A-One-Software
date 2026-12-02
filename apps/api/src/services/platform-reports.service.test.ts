@@ -138,22 +138,18 @@ describe("platform reports", () => {
     expect(statements).toHaveLength(0);
   });
 
-  test("uses parameterized tenant and trip type filters with transport and tour occupancy", async () => {
+  test("uses parameterized tenant filters with tour occupancy", async () => {
     await getPlatformReport({
       ...filters,
       section: "occupancy",
-      tripType: "TOUR",
     });
     const sql = statements.map((query) => query.sql).join(" ");
     const values = statements.flatMap((query) => query.values);
     expect(sql).toContain('"BookingPassenger"');
-    expect(sql).toContain('"TripSeat"');
-    expect(sql).toContain('LEFT JOIN "Bus"');
     expect(sql).toContain("t.status <> 'CANCELLED'");
     expect(sql).toContain("AT TIME ZONE 'UTC'");
     expect(values).toContain("agency-a");
     expect(values).toContain("branch-a");
-    expect(values).toContain("TOUR");
   });
 
   test("CSV escapes formulas and quotes while preserving negative amounts", () => {

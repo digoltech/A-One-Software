@@ -10,17 +10,9 @@ import type { Stop } from "../auth/services/api-client";
 import "../../styles/route-stops.css";
 
 function stopUse(stop: Stop) {
-  if (stop.category === "HOTEL" || stop.category === "REST_STOP") return "Break stop";
-  const points = stop.points.filter((point) => point.status === "ACTIVE");
-  if (
-    points.some((point) => point.pointType === "BOTH") ||
-    (points.some((point) => point.pointType === "BOARDING") &&
-      points.some((point) => point.pointType === "DROP_OFF"))
-  )
-    return "Boarding & drop-off";
-  if (points.some((point) => point.pointType === "BOARDING")) return "Boarding";
-  if (points.some((point) => point.pointType === "DROP_OFF")) return "Drop-off";
-  return "Not set";
+  if (stop.category === "HOTEL") return "Hotel";
+  if (stop.category === "REST_STOP") return "Rest stop";
+  return "Route stop";
 }
 
 export function StopDetailsModal({
@@ -43,8 +35,6 @@ export function StopDetailsModal({
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
-
-  const activePoints = stop.points?.filter((p) => p.status === "ACTIVE") ?? [];
 
   return (
     <div
@@ -80,7 +70,10 @@ export function StopDetailsModal({
                 marginTop: "4px",
               }}
             >
-              <h2 id="route-stop-detail-title" style={{ margin: 0, fontSize: "1.35rem" }}>
+              <h2
+                id="route-stop-detail-title"
+                style={{ margin: 0, fontSize: "1.35rem" }}
+              >
                 {stop.name}
               </h2>
               <Badge>{stop.deletedAt ? "Deleted" : stop.status}</Badge>
@@ -193,7 +186,10 @@ export function StopDetailsModal({
                   marginTop: "2px",
                 }}
               >
-                <CheckCircle2 size={15} style={{ color: "var(--success, #059669)" }} />
+                <CheckCircle2
+                  size={15}
+                  style={{ color: "var(--success, #059669)" }}
+                />
                 {stopUse(stop)}
               </strong>
             </div>
@@ -284,7 +280,13 @@ export function StopDetailsModal({
               }}
             >
               <div>
-                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", display: "block" }}>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    color: "var(--muted, #64748b)",
+                    display: "block",
+                  }}
+                >
                   From route origin
                 </span>
                 <strong style={{ fontSize: "14px" }}>
@@ -295,7 +297,13 @@ export function StopDetailsModal({
               </div>
 
               <div>
-                <span style={{ fontSize: "11px", color: "var(--muted, #64748b)", display: "block" }}>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    color: "var(--muted, #64748b)",
+                    display: "block",
+                  }}
+                >
                   Approx. to destination
                 </span>
                 <strong style={{ fontSize: "14px" }}>
@@ -306,57 +314,6 @@ export function StopDetailsModal({
               </div>
             </div>
           </div>
-
-          {/* Active Points breakdown */}
-          {activePoints.length > 0 && (
-            <div
-              style={{
-                padding: "16px",
-                borderRadius: "12px",
-                background: "var(--surface, #ffffff)",
-                border: "1px solid var(--line, #e2e8f0)",
-                display: "grid",
-                gap: "8px",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  color: "var(--brand, #c62828)",
-                }}
-              >
-                Configured points ({activePoints.length})
-              </div>
-
-              <div style={{ display: "grid", gap: "6px", marginTop: "4px" }}>
-                {activePoints.map((point, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      background: "var(--surface-subtle, #f8fafc)",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <span>
-                      <strong>{point.pointType.replaceAll("_", " ")}</strong>
-                    </span>
-                    <span style={{ color: "var(--muted, #64748b)" }}>
-                      {point.timeOffset != null
-                        ? `Offset: ${point.timeOffset} min`
-                        : "No time offset"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <footer

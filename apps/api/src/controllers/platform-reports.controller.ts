@@ -30,7 +30,6 @@ const querySchema = z
       }),
     agencyId: z.string().min(1).optional(),
     branchId: z.string().min(1).optional(),
-    tripType: z.enum(["TRANSPORT", "TOUR"]).optional(),
     sort: z.string().default("bookings"),
     direction: z.enum(["asc", "desc"]).default("desc"),
     page: z.coerce.number().int().min(1).max(100000).default(1),

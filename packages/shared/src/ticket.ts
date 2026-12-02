@@ -30,7 +30,6 @@ export type TicketSource = {
   }[];
   trip: {
     status?: string;
-    type?: "TRANSPORT" | "TOUR";
     itinerary?: {
       place?: string | null;
       title?: string | null;
@@ -55,18 +54,6 @@ export type TicketSource = {
       operatorName?: string | null;
     } | null;
   };
-  boardingStop?: {
-    name: string;
-    city?: string | null;
-    address?: string | null;
-    estimatedMinutesFromOrigin?: number | null;
-  } | null;
-  dropOffStop?: {
-    name: string;
-    city?: string | null;
-    address?: string | null;
-    estimatedMinutesFromOrigin?: number | null;
-  } | null;
   payments?: { amount: Amount }[];
   refunds?: { amount: Amount }[];
 };
@@ -147,16 +134,24 @@ export function createTicketDocument(source: TicketSource) {
     offset == null
       ? undefined
       : new Date(
-          new Date(source.trip.departureTime ?? source.trip.travelDate).getTime() + offset * 60_000,
+          new Date(
+            source.trip.departureTime ?? source.trip.travelDate,
+          ).getTime() +
+            offset * 60_000,
         ).toISOString();
   return {
     pnr: source.pnr,
-    status: source.status === "CANCELLED" || source.trip.status === "CANCELLED" ? "CANCELLED" : source.status,
+    status:
+      source.status === "CANCELLED" || source.trip.status === "CANCELLED"
+        ? "CANCELLED"
+        : source.status,
     issuedAt: dateString(source.createdAt),
     currency: source.currency,
     agency: {
       name:
-        source.agency?.name ?? source.trip.bus?.operatorName ?? "A-One Transport",
+        source.agency?.name ??
+        source.trip.bus?.operatorName ??
+        "A-One Transport",
       email: source.agency?.email,
       phone: source.agency?.phone,
       address: [
@@ -174,7 +169,7 @@ export function createTicketDocument(source: TicketSource) {
     journey: {
       ...source.trip.route,
       ...source.trip.bus,
-      type: source.trip.type ?? "TRANSPORT",
+      type: "TOUR" as const,
       itinerary: (source.trip.itinerary ?? []).map((stop) => ({
         ...stop,
         arrivalTime: dateString(stop.arrivalTime),
@@ -183,20 +178,22 @@ export function createTicketDocument(source: TicketSource) {
       tripCode: source.trip.tripCode,
       travelDate: dateString(source.trip.travelDate)!,
       returnDate: dateString(source.trip.returnDate),
-      departureTime: dateString(source.trip.departureTime ?? source.trip.travelDate)!,
+      departureTime: dateString(
+        source.trip.departureTime ?? source.trip.travelDate,
+      )!,
       arrivalTime: dateString(source.trip.arrivalTime),
     },
     boarding: {
-      name: source.boardingStop?.name ?? source.trip.route.source,
-      city: source.boardingStop?.city,
-      address: source.boardingStop?.address,
-      time: offsetTime(source.boardingStop?.estimatedMinutesFromOrigin),
+      name: source.trip.route.source,
+      city: undefined as string | null | undefined,
+      address: undefined as string | null | undefined,
+      time: offsetTime(undefined),
     },
     dropOff: {
-      name: source.dropOffStop?.name ?? source.trip.route.destination,
-      city: source.dropOffStop?.city,
-      address: source.dropOffStop?.address,
-      time: offsetTime(source.dropOffStop?.estimatedMinutesFromOrigin),
+      name: source.trip.route.destination,
+      city: undefined as string | null | undefined,
+      address: undefined as string | null | undefined,
+      time: offsetTime(undefined),
     },
     passengers: source.passengers.map((p) => ({
       name: `${p.firstName} ${p.lastName}`.trim(),
@@ -264,7 +261,14 @@ export function renderTicketText(ticket: TicketDocument) {
     `PNR: ${ticket.pnr} · Status: ${ticket.status}`,
     `${j.source} → ${j.destination}`,
     `Travel date: ${ticketDate(j.travelDate)}`,
-    ...(j.type === "TOUR" ? [`Tour dates: ${ticketDate(j.travelDate)}${j.returnDate ? ` – ${ticketDate(j.returnDate)}` : ""}`] : [`Departure: ${ticketDate(j.departureTime, "en-IN", true)} IST`, `Arrival: ${ticketArrival(j.arrivalTime)}`]),
+    ...(j.type === "TOUR"
+      ? [
+          `Tour dates: ${ticketDate(j.travelDate)}${j.returnDate ? ` – ${ticketDate(j.returnDate)}` : ""}`,
+        ]
+      : [
+          `Departure: ${ticketDate(j.departureTime, "en-IN", true)} IST`,
+          `Arrival: ${ticketArrival(j.arrivalTime)}`,
+        ]),
     ...(j.type === "TOUR"
       ? []
       : [
@@ -317,82 +321,336 @@ export function renderTicketMarkup(
     const dayLabel = e(translate("Day"));
     const arrivalLabel = e(translate("Arrive"));
     const departureLabel = e(translate("Depart"));
-    const itinerary = j.itinerary.map((stop, index) => {
-      const day = stop.dayNumber ?? (stop.visitDate ? tourDay(j.travelDate, dateString(stop.visitDate)) : index + 1);
-      const times = [
-        stop.arrivalTime ? arrivalLabel + " " + ticketDate(stop.arrivalTime, locale, true) : "",
-        stop.departureTime ? departureLabel + " " + ticketDate(stop.departureTime, locale, true) : "",
-      ].filter(Boolean).join(" · ");
-      return [
-        '<article class="tour-ticket-stop"><span class="tour-ticket-stop-day">' + dayLabel + " " + day + '</span>',
-        '<div class="tour-ticket-stop-content"><strong>' + e(stop.title || stop.place || stop.kind || "Schedule item") + '</strong>',
-        stop.place && stop.title ? '<span class="tour-ticket-muted">' + e(stop.place) + '</span>' : "",
-        stop.visitDate ? '<span class="tour-ticket-stop-meta">' + e(ticketDate(dateString(stop.visitDate), locale)) + '</span>' : "",
-        times ? '<span class="tour-ticket-stop-meta">' + e(times) + '</span>' : "",
-        stop.overnight ? '<span class="tour-ticket-stop-meta">' + e(translate("Overnight")) + ": " + e(stop.overnight) + '</span>' : "",
-        stop.notes ? '<p class="tour-ticket-stop-notes">' + e(stop.notes) + '</p>' : "",
-        '</div><span class="tour-ticket-stop-kind">' + e(translate(stop.kind || "Stop")) + '</span></article>',
-      ].join("");
-    }).join("");
-    const hasSeats = ticket.passengers.some((passenger) => Boolean(passenger.seat));
-    const travelers = ticket.passengers.map((passenger, index) =>
-      '<tr><td>' + String(index + 1).padStart(2, "0") + '</td><th scope="row">' + e(passenger.name) + '</th><td>' + (passenger.age == null ? "—" : e(String(passenger.age))) + '</td><td>' + e(passenger.gender || "—") + '</td><td>' + e(passenger.phone || "—") + '</td>' + (hasSeats ? '<td>' + e(passenger.seat || "—") + '</td>' : "") + '</tr>'
-    ).join("");
-    const travelerHead = ["#", "Traveller", "Age", "Gender", "Phone", ...(hasSeats ? ["Seat"] : [])]
-      .map((heading) => '<th scope="col">' + e(translate(heading)) + '</th>').join("");
-    const support = [ticket.agency.phone, ticket.agency.email].filter(Boolean).join(" · ");
+    const itinerary = j.itinerary
+      .map((stop, index) => {
+        const day =
+          stop.dayNumber ??
+          (stop.visitDate
+            ? tourDay(j.travelDate, dateString(stop.visitDate))
+            : index + 1);
+        const times = [
+          stop.arrivalTime
+            ? arrivalLabel + " " + ticketDate(stop.arrivalTime, locale, true)
+            : "",
+          stop.departureTime
+            ? departureLabel +
+              " " +
+              ticketDate(stop.departureTime, locale, true)
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return [
+          '<article class="tour-ticket-stop"><span class="tour-ticket-stop-day">' +
+            dayLabel +
+            " " +
+            day +
+            "</span>",
+          '<div class="tour-ticket-stop-content"><strong>' +
+            e(stop.title || stop.place || stop.kind || "Schedule item") +
+            "</strong>",
+          stop.place && stop.title
+            ? '<span class="tour-ticket-muted">' + e(stop.place) + "</span>"
+            : "",
+          stop.visitDate
+            ? '<span class="tour-ticket-stop-meta">' +
+              e(ticketDate(dateString(stop.visitDate), locale)) +
+              "</span>"
+            : "",
+          times
+            ? '<span class="tour-ticket-stop-meta">' + e(times) + "</span>"
+            : "",
+          stop.overnight
+            ? '<span class="tour-ticket-stop-meta">' +
+              e(translate("Overnight")) +
+              ": " +
+              e(stop.overnight) +
+              "</span>"
+            : "",
+          stop.notes
+            ? '<p class="tour-ticket-stop-notes">' + e(stop.notes) + "</p>"
+            : "",
+          '</div><span class="tour-ticket-stop-kind">' +
+            e(translate(stop.kind || "Stop")) +
+            "</span></article>",
+        ].join("");
+      })
+      .join("");
+    const hasSeats = ticket.passengers.some((passenger) =>
+      Boolean(passenger.seat),
+    );
+    const travelers = ticket.passengers
+      .map(
+        (passenger, index) =>
+          "<tr><td>" +
+          String(index + 1).padStart(2, "0") +
+          '</td><th scope="row">' +
+          e(passenger.name) +
+          "</th><td>" +
+          (passenger.age == null ? "—" : e(String(passenger.age))) +
+          "</td><td>" +
+          e(passenger.gender || "—") +
+          "</td><td>" +
+          e(passenger.phone || "—") +
+          "</td>" +
+          (hasSeats ? "<td>" + e(passenger.seat || "—") + "</td>" : "") +
+          "</tr>",
+      )
+      .join("");
+    const travelerHead = [
+      "#",
+      "Traveller",
+      "Age",
+      "Gender",
+      "Phone",
+      ...(hasSeats ? ["Seat"] : []),
+    ]
+      .map((heading) => '<th scope="col">' + e(translate(heading)) + "</th>")
+      .join("");
+    const support = [ticket.agency.phone, ticket.agency.email]
+      .filter(Boolean)
+      .join(" · ");
     const cancelled = ticket.status === "CANCELLED";
     const dates = [
-      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' + e(translate("Travel date")) + '</span><strong>' + e(ticketDate(j.travelDate, locale)) + '</strong>' + (j.departureTime && j.departureTime !== j.travelDate ? '<small class="tour-ticket-date-sub">' + e(ticketDate(j.departureTime, locale, true)) + ' IST</small>' : '') + '</div>',
-      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' + e(translate("Return date")) + '</span><strong>' + e(j.returnDate ? ticketDate(j.returnDate, locale) : translate("Not set")) + '</strong></div>',
-      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' + e(translate("Travellers")) + '</span><strong>' + ticket.passengers.length + " " + e(translate(ticket.passengers.length === 1 ? "traveller" : "travellers")) + '</strong></div>',
+      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' +
+        e(translate("Travel date")) +
+        "</span><strong>" +
+        e(ticketDate(j.travelDate, locale)) +
+        "</strong>" +
+        (j.departureTime && j.departureTime !== j.travelDate
+          ? '<small class="tour-ticket-date-sub">' +
+            e(ticketDate(j.departureTime, locale, true)) +
+            " IST</small>"
+          : "") +
+        "</div>",
+      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' +
+        e(translate("Return date")) +
+        "</span><strong>" +
+        e(
+          j.returnDate
+            ? ticketDate(j.returnDate, locale)
+            : translate("Not set"),
+        ) +
+        "</strong></div>",
+      '<div class="tour-ticket-date-item"><span class="tour-ticket-label">' +
+        e(translate("Travellers")) +
+        "</span><strong>" +
+        ticket.passengers.length +
+        " " +
+        e(
+          translate(
+            ticket.passengers.length === 1 ? "traveller" : "travellers",
+          ),
+        ) +
+        "</strong></div>",
     ].join("");
-    const vehicleInfo = [j.busNumber, j.registrationNumber, j.busType?.replaceAll("_", " "), j.operatorName].filter(Boolean).join(" · ");
+    const vehicleInfo = [
+      j.busNumber,
+      j.registrationNumber,
+      j.busType?.replaceAll("_", " "),
+      j.operatorName,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const logisticsSection =
       '<section class="tour-ticket-logistics">' +
-        '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' + e(translate("Boarding point")) + '</span><strong>' + e(ticket.boarding.name) + '</strong>' +
-        (ticket.boarding.address ? '<span class="tour-ticket-muted">' + e(ticket.boarding.address) + '</span>' : '') +
-        (ticket.boarding.time ? '<span class="tour-ticket-muted">' + e(ticketDate(ticket.boarding.time, locale, true)) + ' IST</span>' : '') +
-        '</div>' +
-        '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' + e(translate("Drop-off point")) + '</span><strong>' + e(ticket.dropOff.name) + '</strong>' +
-        (ticket.dropOff.address ? '<span class="tour-ticket-muted">' + e(ticket.dropOff.address) + '</span>' : '') +
-        (ticket.dropOff.time ? '<span class="tour-ticket-muted">' + e(ticketDate(ticket.dropOff.time, locale, true)) + ' IST</span>' : '') +
-        '</div>' +
-        (vehicleInfo ? '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' + e(translate("Vehicle / Service")) + '</span><strong>' + e(vehicleInfo) + '</strong></div>' : '') +
-      '</section>';
-    const itinerarySection = j.itinerary.length > 0
-      ? '<section class="tour-ticket-section"><div class="tour-ticket-section-heading"><div><span class="tour-ticket-label">' + e(translate("YOUR TOUR PLAN")) + '</span><h3>' + e(translate("Itinerary")) + '</h3></div><span class="tour-ticket-section-count">' + j.itinerary.length + " " + e(translate(j.itinerary.length === 1 ? "stop" : "stops")) + '</span></div><div class="tour-ticket-stops">' + itinerary + '</div></section>'
-      : '<section class="tour-ticket-empty-plan"><strong>' + e(translate("Tour itinerary")) + '</strong><span>' + e(translate("Your itinerary details will be shared by the tour operator.")) + '</span></section>';
-    const checkmarkSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-    const alertSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
-    const printStyles = '<style>@media print{.tour-ticket{font-family:Arial,sans-serif;color:#102a36;border:1px solid #dce5e8;border-radius:12px;overflow:hidden;line-height:1.45}.tour-ticket-brand{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#102a36;color:white;border-top:4px solid #c62828}.tour-ticket-logo,.tour-ticket-brand-mark{width:40px;height:40px;object-fit:contain}.tour-ticket-brand-name{display:grid;gap:3px}.tour-ticket-brand-name strong{font-size:16px}.tour-ticket-brand-name span,.tour-ticket-label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#647780}.tour-ticket-brand-name span{color:#c4d4da}.tour-ticket-confirmed{margin-left:auto;padding:5px 10px;border-radius:20px;background:#dcfce7;color:#15803d;font-size:10px;font-weight:bold}.tour-ticket-confirmed.is-cancelled{background:#fee2e2;color:#991b1b}.tour-ticket-main{padding:18px 20px}.tour-ticket-reference{display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px dashed #cbd5e1}.tour-ticket-reference>div{display:grid;gap:4px}.tour-ticket-reference>div>strong{font-size:18px}.tour-ticket-code{text-align:right}.tour-ticket-code>strong{font-size:13px!important}.tour-ticket-route{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #f1f5f9}.tour-ticket-route-stop{display:grid;gap:3px;min-width:0}.tour-ticket-city{font-size:19px;font-weight:700;color:#0f172a;overflow-wrap:anywhere}.tour-ticket-route-arrow{font-size:18px;color:#94a3b8;font-weight:300;padding:0 12px;flex-shrink:0}.tour-ticket-route-destination{text-align:right}.tour-ticket-dates{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;margin-top:12px}.tour-ticket-date-item{display:grid;gap:3px;padding:10px 12px}.tour-ticket-date-item+div{border-left:1px solid #e2e8f0}.tour-ticket-date-item strong{font-size:13px;color:#0f172a}.tour-ticket-date-sub{font-size:10px;color:#64748b}.tour-ticket-logistics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-top:10px}.tour-ticket-logistics-item{display:grid;gap:2px}.tour-ticket-logistics-item strong{font-size:12px;color:#0f172a}.tour-ticket-logistics-item .tour-ticket-muted{font-size:10px;color:#64748b}.tour-ticket-section{margin-top:16px}.tour-ticket-section-heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}.tour-ticket-section-heading h3{margin:3px 0 0;font-size:15px}.tour-ticket-stops,.tour-ticket-travelers{display:grid;gap:6px}.tour-ticket-stop{display:grid;grid-template-columns:55px 1fr auto;gap:8px;padding:9px;border:1px solid #e2e8f0;border-radius:8px;break-inside:avoid}.tour-ticket-stop-day{padding:4px;background:#fee2e2;color:#991b1b;text-align:center;font-size:10px;font-weight:bold;border-radius:4px}.tour-ticket-stop-content{display:grid;gap:3px}.tour-ticket-stop-meta,.tour-ticket-muted,.tour-ticket-stop-kind{font-size:10px;color:#64748b}.tour-ticket-stop-notes{font-size:10px}.tour-ticket-total{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}.tour-ticket-total>div:first-child{display:grid;gap:2px}.tour-ticket-total>div:first-child>strong{font-size:20px;font-weight:700;color:#0f172a}.tour-ticket-total-breakdown{font-size:10px;color:#64748b;text-align:right}.tour-ticket-notice{display:flex;gap:8px;align-items:center;margin-top:10px;padding:9px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534}.tour-ticket-notice.is-cancelled{background:#fef2f2;border-color:#fecaca;color:#991b1b}.tour-ticket-notice-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:#dcfce7;color:#15803d}.tour-ticket-notice.is-cancelled .tour-ticket-notice-mark{background:#fee2e2;color:#b91c1c}.tour-ticket-notice p{margin:0;font-size:10px;font-weight:500}.tour-ticket-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0}.tour-ticket-footer>div:first-child{display:grid;gap:2px}.tour-ticket-footer>div:first-child strong{font-size:11px;color:#0f172a}.tour-ticket-footer>div:first-child small{font-size:9px;color:#64748b}.tour-ticket-footer-issued{text-align:right}.tour-ticket-footer-issued small{font-size:9px;color:#64748b}}</style>';
+      '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' +
+      e(translate("Boarding point")) +
+      "</span><strong>" +
+      e(ticket.boarding.name) +
+      "</strong>" +
+      (ticket.boarding.address
+        ? '<span class="tour-ticket-muted">' +
+          e(ticket.boarding.address) +
+          "</span>"
+        : "") +
+      (ticket.boarding.time
+        ? '<span class="tour-ticket-muted">' +
+          e(ticketDate(ticket.boarding.time, locale, true)) +
+          " IST</span>"
+        : "") +
+      "</div>" +
+      '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' +
+      e(translate("Drop-off point")) +
+      "</span><strong>" +
+      e(ticket.dropOff.name) +
+      "</strong>" +
+      (ticket.dropOff.address
+        ? '<span class="tour-ticket-muted">' +
+          e(ticket.dropOff.address) +
+          "</span>"
+        : "") +
+      (ticket.dropOff.time
+        ? '<span class="tour-ticket-muted">' +
+          e(ticketDate(ticket.dropOff.time, locale, true)) +
+          " IST</span>"
+        : "") +
+      "</div>" +
+      (vehicleInfo
+        ? '<div class="tour-ticket-logistics-item"><span class="tour-ticket-label">' +
+          e(translate("Vehicle / Service")) +
+          "</span><strong>" +
+          e(vehicleInfo) +
+          "</strong></div>"
+        : "") +
+      "</section>";
+    const itinerarySection =
+      j.itinerary.length > 0
+        ? '<section class="tour-ticket-section"><div class="tour-ticket-section-heading"><div><span class="tour-ticket-label">' +
+          e(translate("YOUR TOUR PLAN")) +
+          "</span><h3>" +
+          e(translate("Itinerary")) +
+          '</h3></div><span class="tour-ticket-section-count">' +
+          j.itinerary.length +
+          " " +
+          e(translate(j.itinerary.length === 1 ? "stop" : "stops")) +
+          '</span></div><div class="tour-ticket-stops">' +
+          itinerary +
+          "</div></section>"
+        : '<section class="tour-ticket-empty-plan"><strong>' +
+          e(translate("Tour itinerary")) +
+          "</strong><span>" +
+          e(
+            translate(
+              "Your itinerary details will be shared by the tour operator.",
+            ),
+          ) +
+          "</span></section>";
+    const checkmarkSvg =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    const alertSvg =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+    const printStyles =
+      "<style>@media print{.tour-ticket{font-family:Arial,sans-serif;color:#102a36;border:1px solid #dce5e8;border-radius:12px;overflow:hidden;line-height:1.45}.tour-ticket-brand{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#102a36;color:white;border-top:4px solid #c62828}.tour-ticket-logo,.tour-ticket-brand-mark{width:40px;height:40px;object-fit:contain}.tour-ticket-brand-name{display:grid;gap:3px}.tour-ticket-brand-name strong{font-size:16px}.tour-ticket-brand-name span,.tour-ticket-label{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#647780}.tour-ticket-brand-name span{color:#c4d4da}.tour-ticket-confirmed{margin-left:auto;padding:5px 10px;border-radius:20px;background:#dcfce7;color:#15803d;font-size:10px;font-weight:bold}.tour-ticket-confirmed.is-cancelled{background:#fee2e2;color:#991b1b}.tour-ticket-main{padding:18px 20px}.tour-ticket-reference{display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px dashed #cbd5e1}.tour-ticket-reference>div{display:grid;gap:4px}.tour-ticket-reference>div>strong{font-size:18px}.tour-ticket-code{text-align:right}.tour-ticket-code>strong{font-size:13px!important}.tour-ticket-route{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #f1f5f9}.tour-ticket-route-stop{display:grid;gap:3px;min-width:0}.tour-ticket-city{font-size:19px;font-weight:700;color:#0f172a;overflow-wrap:anywhere}.tour-ticket-route-arrow{font-size:18px;color:#94a3b8;font-weight:300;padding:0 12px;flex-shrink:0}.tour-ticket-route-destination{text-align:right}.tour-ticket-dates{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;margin-top:12px}.tour-ticket-date-item{display:grid;gap:3px;padding:10px 12px}.tour-ticket-date-item+div{border-left:1px solid #e2e8f0}.tour-ticket-date-item strong{font-size:13px;color:#0f172a}.tour-ticket-date-sub{font-size:10px;color:#64748b}.tour-ticket-logistics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-top:10px}.tour-ticket-logistics-item{display:grid;gap:2px}.tour-ticket-logistics-item strong{font-size:12px;color:#0f172a}.tour-ticket-logistics-item .tour-ticket-muted{font-size:10px;color:#64748b}.tour-ticket-section{margin-top:16px}.tour-ticket-section-heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}.tour-ticket-section-heading h3{margin:3px 0 0;font-size:15px}.tour-ticket-stops,.tour-ticket-travelers{display:grid;gap:6px}.tour-ticket-stop{display:grid;grid-template-columns:55px 1fr auto;gap:8px;padding:9px;border:1px solid #e2e8f0;border-radius:8px;break-inside:avoid}.tour-ticket-stop-day{padding:4px;background:#fee2e2;color:#991b1b;text-align:center;font-size:10px;font-weight:bold;border-radius:4px}.tour-ticket-stop-content{display:grid;gap:3px}.tour-ticket-stop-meta,.tour-ticket-muted,.tour-ticket-stop-kind{font-size:10px;color:#64748b}.tour-ticket-stop-notes{font-size:10px}.tour-ticket-total{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}.tour-ticket-total>div:first-child{display:grid;gap:2px}.tour-ticket-total>div:first-child>strong{font-size:20px;font-weight:700;color:#0f172a}.tour-ticket-total-breakdown{font-size:10px;color:#64748b;text-align:right}.tour-ticket-notice{display:flex;gap:8px;align-items:center;margin-top:10px;padding:9px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534}.tour-ticket-notice.is-cancelled{background:#fef2f2;border-color:#fecaca;color:#991b1b}.tour-ticket-notice-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:#dcfce7;color:#15803d}.tour-ticket-notice.is-cancelled .tour-ticket-notice-mark{background:#fee2e2;color:#b91c1c}.tour-ticket-notice p{margin:0;font-size:10px;font-weight:500}.tour-ticket-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0}.tour-ticket-footer>div:first-child{display:grid;gap:2px}.tour-ticket-footer>div:first-child strong{font-size:11px;color:#0f172a}.tour-ticket-footer>div:first-child small{font-size:9px;color:#64748b}.tour-ticket-footer-issued{text-align:right}.tour-ticket-footer-issued small{font-size:9px;color:#64748b}}</style>";
     // The preview uses the app stylesheet. Standalone HTML and PDF capture
     // need these same ticket rules in screen mode as well as print mode.
-    const travelerTableStyles = '<style>.tour-ticket-travelers{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;font-size:11px}.tour-ticket-travelers th,.tour-ticket-travelers td{padding:9px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.tour-ticket-travelers thead th{background:#f8fafc;color:#475569;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #e2e8f0}.tour-ticket-travelers tbody th{font-weight:600;color:#0f172a}.tour-ticket-travelers tbody td{color:#334155}.tour-ticket-travelers tbody tr+tr>*{border-top:1px solid #f1f5f9}.tour-ticket-travelers tbody tr:nth-child(even){background:#fafcfc}.tour-ticket-travelers tr>:nth-child(1){width:7%}.tour-ticket-travelers tr>:nth-child(2){width:31%}.tour-ticket-travelers tr>:nth-child(3){width:10%}.tour-ticket-travelers tr>:nth-child(4){width:17%}.tour-ticket-travelers tr>:nth-child(5){width:35%}.tour-ticket-travelers.has-seats tr>:nth-child(2){width:27%}.tour-ticket-travelers.has-seats tr>:nth-child(3){width:9%}.tour-ticket-travelers.has-seats tr>:nth-child(4){width:14%}.tour-ticket-travelers.has-seats tr>:nth-child(5){width:31%}.tour-ticket-travelers.has-seats tr>:nth-child(6){width:12%}@media(max-width:480px){.tour-ticket-travelers{font-size:9px}.tour-ticket-travelers th,.tour-ticket-travelers td{padding:6px 3px}.tour-ticket-travelers thead th{font-size:8px}}</style>';
-    const ticketStyles = (standalone
-      ? printStyles.replace("@media print{", "").replace(/}<\/style>$/, "</style>") +
-        '<style>.tour-ticket-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;color:white;font-size:18px;font-weight:800}.tour-ticket-empty-plan{display:grid;gap:4px;padding:12px 14px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc}.tour-ticket-empty-plan span{font-size:11px;color:#64748b}.tour-ticket-section-count{padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:10px;font-weight:600}.tour-ticket-traveler-index{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:6px;background:#eef3f4;color:#526b73;font-size:10px;font-weight:800}.tour-ticket-route-stop>div{min-width:0}.tour-ticket-route-stop strong{overflow-wrap:anywhere}.tour-ticket-total-breakdown{text-align:right}.tour-ticket-footer{line-height:1.4}</style>'
-      : printStyles) + travelerTableStyles;
+    const travelerTableStyles =
+      "<style>.tour-ticket-travelers{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;font-size:11px}.tour-ticket-travelers th,.tour-ticket-travelers td{padding:9px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.tour-ticket-travelers thead th{background:#f8fafc;color:#475569;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #e2e8f0}.tour-ticket-travelers tbody th{font-weight:600;color:#0f172a}.tour-ticket-travelers tbody td{color:#334155}.tour-ticket-travelers tbody tr+tr>*{border-top:1px solid #f1f5f9}.tour-ticket-travelers tbody tr:nth-child(even){background:#fafcfc}.tour-ticket-travelers tr>:nth-child(1){width:7%}.tour-ticket-travelers tr>:nth-child(2){width:31%}.tour-ticket-travelers tr>:nth-child(3){width:10%}.tour-ticket-travelers tr>:nth-child(4){width:17%}.tour-ticket-travelers tr>:nth-child(5){width:35%}.tour-ticket-travelers.has-seats tr>:nth-child(2){width:27%}.tour-ticket-travelers.has-seats tr>:nth-child(3){width:9%}.tour-ticket-travelers.has-seats tr>:nth-child(4){width:14%}.tour-ticket-travelers.has-seats tr>:nth-child(5){width:31%}.tour-ticket-travelers.has-seats tr>:nth-child(6){width:12%}@media(max-width:480px){.tour-ticket-travelers{font-size:9px}.tour-ticket-travelers th,.tour-ticket-travelers td{padding:6px 3px}.tour-ticket-travelers thead th{font-size:8px}}</style>";
+    const ticketStyles =
+      (standalone
+        ? printStyles
+            .replace("@media print{", "")
+            .replace(/}<\/style>$/, "</style>") +
+          "<style>.tour-ticket-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:8px;color:white;font-size:18px;font-weight:800}.tour-ticket-empty-plan{display:grid;gap:4px;padding:12px 14px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc}.tour-ticket-empty-plan span{font-size:11px;color:#64748b}.tour-ticket-section-count{padding:4px 8px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:10px;font-weight:600}.tour-ticket-traveler-index{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:6px;background:#eef3f4;color:#526b73;font-size:10px;font-weight:800}.tour-ticket-route-stop>div{min-width:0}.tour-ticket-route-stop strong{overflow-wrap:anywhere}.tour-ticket-total-breakdown{text-align:right}.tour-ticket-footer{line-height:1.4}</style>"
+        : printStyles) + travelerTableStyles;
     const base = e(ticketMoney(ticket, ticket.fare.base, locale));
-    const discount = ticket.fare.discount ? ' · ' + e(translate("Discount")) + " −" + e(ticketMoney(ticket, ticket.fare.discount, locale)) : "";
-    const tax = ticket.fare.tax ? ' · ' + e(translate("Tax")) + " " + e(ticketMoney(ticket, ticket.fare.tax, locale)) : "";
+    const discount = ticket.fare.discount
+      ? " · " +
+        e(translate("Discount")) +
+        " −" +
+        e(ticketMoney(ticket, ticket.fare.discount, locale))
+      : "";
+    const tax = ticket.fare.tax
+      ? " · " +
+        e(translate("Tax")) +
+        " " +
+        e(ticketMoney(ticket, ticket.fare.tax, locale))
+      : "";
     return [
       ticketStyles,
-      '<div data-ticket-document class="tour-ticket" style="--tour-ticket-accent:' + e(ticket.agency.brandColor) + '">',
+      '<div data-ticket-document class="tour-ticket" style="--tour-ticket-accent:' +
+        e(ticket.agency.brandColor) +
+        '">',
       '<header class="tour-ticket-brand">',
-      ticket.agency.logoUrl ? '<img class="tour-ticket-logo" src="' + e(ticket.agency.logoUrl) + '" alt="' + e(ticket.agency.name) + '" />' : '<span class="tour-ticket-brand-mark" style="background:' + e(ticket.agency.brandColor) + '" aria-hidden="true">T</span>',
-      '<div class="tour-ticket-brand-name"><strong>' + e(ticket.agency.name) + '</strong><span>' + e(translate("Tour package confirmation")) + '</span></div>',
-      '<span class="tour-ticket-confirmed' + (cancelled ? " is-cancelled" : "") + '">' + e(translate(cancelled ? "Cancelled" : "Confirmed")) + '</span></header>',
+      ticket.agency.logoUrl
+        ? '<img class="tour-ticket-logo" src="' +
+          e(ticket.agency.logoUrl) +
+          '" alt="' +
+          e(ticket.agency.name) +
+          '" />'
+        : '<span class="tour-ticket-brand-mark" style="background:' +
+          e(ticket.agency.brandColor) +
+          '" aria-hidden="true">T</span>',
+      '<div class="tour-ticket-brand-name"><strong>' +
+        e(ticket.agency.name) +
+        "</strong><span>" +
+        e(translate("Tour package confirmation")) +
+        "</span></div>",
+      '<span class="tour-ticket-confirmed' +
+        (cancelled ? " is-cancelled" : "") +
+        '">' +
+        e(translate(cancelled ? "Cancelled" : "Confirmed")) +
+        "</span></header>",
       '<main class="tour-ticket-main">',
-      '<section class="tour-ticket-reference"><div><span class="tour-ticket-label">' + e(translate("Booking reference")) + '</span><strong>' + e(ticket.pnr) + '</strong></div><div class="tour-ticket-code"><span class="tour-ticket-label">' + e(translate("Trip code")) + '</span><strong>' + e(j.tripCode) + '</strong></div></section>',
-      '<section class="tour-ticket-route"><div class="tour-ticket-route-stop"><span class="tour-ticket-label">' + e(translate("Starting from")) + '</span><strong class="tour-ticket-city">' + e(j.source) + '</strong></div><div class="tour-ticket-route-arrow" aria-hidden="true">→</div><div class="tour-ticket-route-stop tour-ticket-route-destination"><span class="tour-ticket-label">' + e(translate("Tour destination")) + '</span><strong class="tour-ticket-city">' + e(j.destination || translate("Multiple destinations")) + '</strong></div></section>',
-      '<section class="tour-ticket-dates">' + dates + '</section>',
+      '<section class="tour-ticket-reference"><div><span class="tour-ticket-label">' +
+        e(translate("Booking reference")) +
+        "</span><strong>" +
+        e(ticket.pnr) +
+        '</strong></div><div class="tour-ticket-code"><span class="tour-ticket-label">' +
+        e(translate("Trip code")) +
+        "</span><strong>" +
+        e(j.tripCode) +
+        "</strong></div></section>",
+      '<section class="tour-ticket-route"><div class="tour-ticket-route-stop"><span class="tour-ticket-label">' +
+        e(translate("Starting from")) +
+        '</span><strong class="tour-ticket-city">' +
+        e(j.source) +
+        '</strong></div><div class="tour-ticket-route-arrow" aria-hidden="true">→</div><div class="tour-ticket-route-stop tour-ticket-route-destination"><span class="tour-ticket-label">' +
+        e(translate("Tour destination")) +
+        '</span><strong class="tour-ticket-city">' +
+        e(j.destination || translate("Multiple destinations")) +
+        "</strong></div></section>",
+      '<section class="tour-ticket-dates">' + dates + "</section>",
       logisticsSection,
       itinerarySection,
-      '<section class="tour-ticket-section"><div class="tour-ticket-section-heading"><div><span class="tour-ticket-label">' + e(translate("BOOKING MANIFEST")) + '</span><h3>' + e(translate("Travellers")) + '</h3></div><span class="tour-ticket-section-count">' + ticket.passengers.length + " " + e(translate(ticket.passengers.length === 1 ? "person" : "people")) + '</span></div><table class="tour-ticket-travelers' + (hasSeats ? ' has-seats' : '') + '"><thead><tr>' + travelerHead + '</tr></thead><tbody>' + travelers + '</tbody></table></section>',
-      '<section class="tour-ticket-total"><div><span class="tour-ticket-label">' + e(translate("Total amount")) + '</span><strong>' + e(ticketMoney(ticket, ticket.fare.total, locale)) + '</strong></div><div class="tour-ticket-total-breakdown">' + e(translate("Base fare")) + " " + base + discount + tax + '</div></section>',
-      '<section class="tour-ticket-notice' + (cancelled ? " is-cancelled" : "") + '"><span class="tour-ticket-notice-mark" aria-hidden="true">' + (cancelled ? alertSvg : checkmarkSvg) + '</span><p>' + e(translate(cancelled ? "This booking is cancelled and is not valid for travel. Contact the agency for refund assistance." : "Keep this confirmation and a valid ID with you during the tour.")) + '</p></section>',
-      '</main><footer class="tour-ticket-footer"><div><span class="tour-ticket-label">' + e(translate("Need help with your trip?")) + '</span><strong>' + e(support || translate("Contact your booking agency")) + '</strong>' + (ticket.agency.address ? '<small style="display:block;margin-top:2px">' + e(ticket.agency.address) + '</small>' : "") + '</div>' + (ticket.issuedAt ? '<div class="tour-ticket-footer-issued"><span class="tour-ticket-label">' + e(translate("Issued")) + '</span><small style="display:block;margin-top:2px">' + e(ticketDate(ticket.issuedAt, locale, true)) + " IST</small></div>" : "") + '</footer></div>',
+      '<section class="tour-ticket-section"><div class="tour-ticket-section-heading"><div><span class="tour-ticket-label">' +
+        e(translate("BOOKING MANIFEST")) +
+        "</span><h3>" +
+        e(translate("Travellers")) +
+        '</h3></div><span class="tour-ticket-section-count">' +
+        ticket.passengers.length +
+        " " +
+        e(translate(ticket.passengers.length === 1 ? "person" : "people")) +
+        '</span></div><table class="tour-ticket-travelers' +
+        (hasSeats ? " has-seats" : "") +
+        '"><thead><tr>' +
+        travelerHead +
+        "</tr></thead><tbody>" +
+        travelers +
+        "</tbody></table></section>",
+      '<section class="tour-ticket-total"><div><span class="tour-ticket-label">' +
+        e(translate("Total amount")) +
+        "</span><strong>" +
+        e(ticketMoney(ticket, ticket.fare.total, locale)) +
+        '</strong></div><div class="tour-ticket-total-breakdown">' +
+        e(translate("Base fare")) +
+        " " +
+        base +
+        discount +
+        tax +
+        "</div></section>",
+      '<section class="tour-ticket-notice' +
+        (cancelled ? " is-cancelled" : "") +
+        '"><span class="tour-ticket-notice-mark" aria-hidden="true">' +
+        (cancelled ? alertSvg : checkmarkSvg) +
+        "</span><p>" +
+        e(
+          translate(
+            cancelled
+              ? "This booking is cancelled and is not valid for travel. Contact the agency for refund assistance."
+              : "Keep this confirmation and a valid ID with you during the tour.",
+          ),
+        ) +
+        "</p></section>",
+      '</main><footer class="tour-ticket-footer"><div><span class="tour-ticket-label">' +
+        e(translate("Need help with your trip?")) +
+        "</span><strong>" +
+        e(support || translate("Contact your booking agency")) +
+        "</strong>" +
+        (ticket.agency.address
+          ? '<small style="display:block;margin-top:2px">' +
+            e(ticket.agency.address) +
+            "</small>"
+          : "") +
+        "</div>" +
+        (ticket.issuedAt
+          ? '<div class="tour-ticket-footer-issued"><span class="tour-ticket-label">' +
+            e(translate("Issued")) +
+            '</span><small style="display:block;margin-top:2px">' +
+            e(ticketDate(ticket.issuedAt, locale, true)) +
+            " IST</small></div>"
+          : "") +
+        "</footer></div>",
     ].join("");
   }
   const e = escapeTicketHtml;

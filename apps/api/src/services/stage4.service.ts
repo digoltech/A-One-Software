@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import type { FinanceMethod } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
 import { environment } from "../config/env.js";
@@ -17,7 +16,12 @@ import {
 } from "./email-templates.js";
 import { sendEmail } from "./email.service.js";
 import { decodeDocumentImage } from "./user-documents.service.js";
-import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
+import {
+  deletionData,
+  restoreData,
+  visibilityWhere,
+  type Visibility,
+} from "./soft-delete.service.js";
 import { queueDelivery } from "./notifications.service.js";
 import { queueNotificationEvent } from "./notification-events.js";
 import {
@@ -34,7 +38,10 @@ function fail(statusCode: number, code: string, message: string): never {
   error.code = code;
   throw error;
 }
-const agencyScope = (_context: AuthContext) => ({});
+const agencyScope = (_context: AuthContext) => {
+  void _context;
+  return {};
+};
 
 export async function audit(
   context: AuthContext,
@@ -44,6 +51,7 @@ export async function audit(
   entityId?: string,
   details: Prisma.InputJsonValue = {},
 ) {
+  void _agencyId;
   await prisma.auditLog.create({
     data: {
       actorId: context.userId,
@@ -135,8 +143,6 @@ export async function sendBookingNotifications(
     where: { id: bookingId },
     include: {
       passengers: true,
-      boardingStop: true,
-      dropOffStop: true,
       payments: { select: { amount: true } },
       refunds: { select: { amount: true } },
       agency: {
@@ -291,7 +297,9 @@ export function notificationScope(
     ...visibilityWhere(visibility),
     OR: [
       { userId: context.userId },
-      ...(context.role === "ADMIN" || context.role === "SUPER_ADMIN" || context.role === "AGENCY_ADMIN"
+      ...(context.role === "ADMIN" ||
+      context.role === "SUPER_ADMIN" ||
+      context.role === "AGENCY_ADMIN"
         ? [{ channel: "IN_APP" as const, userId: null }]
         : []),
     ],
@@ -320,21 +328,49 @@ export function notificationScope(
 }
 export async function listNotifications(
   context: AuthContext,
-  query: { cursor?: string; search?: string; read?: "all" | "read" | "unread"; category?: string; visibility?: Visibility } = {},
+  query: {
+    cursor?: string;
+    search?: string;
+    read?: "all" | "read" | "unread";
+    category?: string;
+    visibility?: Visibility;
+  } = {},
 ) {
   const scope = notificationScope(context, query.visibility);
   const search = query.search?.trim();
   const where: Prisma.NotificationWhereInput = {
     AND: [
       scope,
-      ...(search ? [{ OR: [
-        { subject: { contains: search, mode: "insensitive" as const } },
-        { message: { contains: search, mode: "insensitive" as const } },
-        { booking: { pnr: { contains: search, mode: "insensitive" as const } } },
-      ] }] : []),
-      ...(query.read === "read" ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: { not: null } }] : []),
-      ...(query.read === "unread" ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: null }] : []),
-      ...(query.category ? [{ category: query.category === "general" ? null : query.category }] : []),
+      ...(search
+        ? [
+            {
+              OR: [
+                { subject: { contains: search, mode: "insensitive" as const } },
+                { message: { contains: search, mode: "insensitive" as const } },
+                {
+                  booking: {
+                    pnr: { contains: search, mode: "insensitive" as const },
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(query.read === "read"
+        ? [
+            {
+              userId: context.userId,
+              channel: "IN_APP" as const,
+              readAt: { not: null },
+            },
+          ]
+        : []),
+      ...(query.read === "unread"
+        ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: null }]
+        : []),
+      ...(query.category
+        ? [{ category: query.category === "general" ? null : query.category }]
+        : []),
     ],
   };
   const [rows, unreadCount, totalCount] = await Promise.all([
@@ -347,11 +383,14 @@ export async function listNotifications(
     }),
     prisma.notification.count({
       where: {
-        AND: [notificationScope(context), {
-        userId: context.userId,
-        channel: "IN_APP",
-        readAt: null,
-        }],
+        AND: [
+          notificationScope(context),
+          {
+            userId: context.userId,
+            channel: "IN_APP",
+            readAt: null,
+          },
+        ],
       },
     }),
     prisma.notification.count({ where }),
@@ -412,15 +451,29 @@ export async function updateNotificationState(
   return prisma.notification.update({ where: { id }, data: { readAt: null } });
 }
 export async function restoreNotification(context: AuthContext, id: string) {
-  const item = await prisma.notification.findFirst({ where: {
-    ...notificationScope(context, "deleted"), id, userId: context.userId,
-    channel: "IN_APP", purgeAt: { gt: new Date() },
-  } });
+  const item = await prisma.notification.findFirst({
+    where: {
+      ...notificationScope(context, "deleted"),
+      id,
+      userId: context.userId,
+      channel: "IN_APP",
+      purgeAt: { gt: new Date() },
+    },
+  });
   if (!item) fail(404, "NOT_FOUND", "Deleted notification is unavailable");
   return prisma.$transaction(async (tx) => {
-    const restored = await tx.notification.update({ where: { id }, data: restoreData() });
-    await tx.auditLog.create({ data: { actorId: context.userId,
-      action: "NOTIFICATION_RESTORED", entityType: "Notification", entityId: id } });
+    const restored = await tx.notification.update({
+      where: { id },
+      data: restoreData(),
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: context.userId,
+        action: "NOTIFICATION_RESTORED",
+        entityType: "Notification",
+        entityId: id,
+      },
+    });
     return restored;
   });
 }
@@ -508,12 +561,16 @@ export async function listCancellationRequests(context: AuthContext) {
     orderBy: { createdAt: "asc" },
   });
   const names = await actorAndBranchNames(
-    requests.flatMap((request) => [request.requestedBy, request.booking.bookedById]),
+    requests.flatMap((request) => [
+      request.requestedBy,
+      request.booking.bookedById,
+    ]),
     requests.map((request) => request.booking.branchId),
   );
   return requests.map((request) => ({
     ...request,
-    branchName: names.branches.get(request.booking.branchId) ?? request.booking.branchId,
+    branchName:
+      names.branches.get(request.booking.branchId) ?? request.booking.branchId,
     requestedByName: names.actors.get(request.requestedBy) ?? null,
     bookedByName: names.actors.get(request.booking.bookedById) ?? null,
   }));
@@ -592,6 +649,7 @@ export async function reviewCancellation(
 }
 
 export async function getAgencySettings(_context: AuthContext) {
+  void _context;
   const profile = await prisma.companyProfile.findUnique({
     where: { id: "default" },
   });
@@ -618,7 +676,11 @@ export async function updateAgencySettings(
     signatureUrl?: string | null;
   },
 ) {
-  if (context.role !== "ADMIN" && context.role !== "SUPER_ADMIN" && context.role !== "AGENCY_ADMIN")
+  if (
+    context.role !== "ADMIN" &&
+    context.role !== "SUPER_ADMIN" &&
+    context.role !== "AGENCY_ADMIN"
+  )
     fail(403, "FORBIDDEN", "Only administrators can update company settings");
   const updated = await prisma.companyProfile.upsert({
     where: { id: "default" },
@@ -791,7 +853,11 @@ export async function listAuditLogs(
   if (
     isBranchScoped(context) &&
     filters.branchId &&
-    !(context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"]).includes(filters.branchId)
+    !(
+      context.branchIds?.length
+        ? context.branchIds
+        : [context.branchId ?? "__missing__"]
+    ).includes(filters.branchId)
   )
     fail(
       403,
@@ -802,7 +868,13 @@ export async function listAuditLogs(
     where: {
       ...agencyScope(context),
       ...(isBranchScoped(context)
-        ? { branchId: filters.branchId ?? { in: context.branchIds?.length ? context.branchIds : [context.branchId ?? "__missing__"] } }
+        ? {
+            branchId: filters.branchId ?? {
+              in: context.branchIds?.length
+                ? context.branchIds
+                : [context.branchId ?? "__missing__"],
+            },
+          }
         : filters.branchId
           ? { branchId: filters.branchId }
           : {}),
@@ -852,11 +924,28 @@ export async function listAuditLogs(
   const can = (permission: string) => context.permissions.includes(permission);
   return rows
     .filter((row) => {
-      if (["SETTLEMENT_POSTED", "COMMISSION_SETTLEMENT_POSTED"].includes(row.action)) {
-        const selfOnly = context.role === "AGENT" || (context.roleScope === "BRANCH" && context.role !== "BRANCH_ADMIN" && !context.permissions.includes("agent:read"));
+      if (
+        ["SETTLEMENT_POSTED", "COMMISSION_SETTLEMENT_POSTED"].includes(
+          row.action,
+        )
+      ) {
+        const selfOnly =
+          context.role === "AGENT" ||
+          (context.roleScope === "BRANCH" &&
+            context.role !== "BRANCH_ADMIN" &&
+            !context.permissions.includes("agent:read"));
         if (selfOnly) {
-          const details = row.details && typeof row.details === "object" && !Array.isArray(row.details) ? row.details as Record<string, unknown> : {};
-          return (row.action === "COMMISSION_SETTLEMENT_POSTED" ? details.agentId : details.partyId) === context.userId;
+          const details =
+            row.details &&
+            typeof row.details === "object" &&
+            !Array.isArray(row.details)
+              ? (row.details as Record<string, unknown>)
+              : {};
+          return (
+            (row.action === "COMMISSION_SETTLEMENT_POSTED"
+              ? details.agentId
+              : details.partyId) === context.userId
+          );
         }
         return can("finance:read");
       }
@@ -872,7 +961,7 @@ export async function listAuditLogs(
       if (row.entityType === "Booking") return can("booking:read");
       if (row.entityType === "Bus") return can("bus:read");
       if (row.entityType === "Driver") return can("driver:read");
-      if (["Route", "Stop", "BoardingPoint"].includes(row.entityType))
+      if (["Route", "Stop"].includes(row.entityType))
         return can("route:read") || can("stop:read");
       if (["Trip", "TripSeries"].includes(row.entityType))
         return can("trip:read");
@@ -887,12 +976,15 @@ export async function listAuditLogs(
 }
 
 export async function getSubscription(_context: AuthContext) {
+  void _context;
   return null;
 }
 export async function requestPlan(
   _context: AuthContext,
   _input: { planName: string; price: number },
 ) {
+  void _context;
+  void _input;
   fail(
     400,
     "NOT_SUPPORTED",
@@ -904,6 +996,8 @@ export async function getAdminSubscription(
   _context: AuthContext,
   _agencyId: string,
 ) {
+  void _context;
+  void _agencyId;
   return null;
 }
 export async function adminSubscription(
@@ -911,6 +1005,9 @@ export async function adminSubscription(
   _agencyId: string,
   _input: unknown,
 ) {
+  void _context;
+  void _agencyId;
+  void _input;
   fail(
     400,
     "NOT_SUPPORTED",
@@ -921,12 +1018,13 @@ export async function invoices(
   _context: AuthContext,
   _requestedAgencyId?: string,
 ) {
+  void _context;
+  void _requestedAgencyId;
   return [];
 }
-export async function createInvoice(
-  _context: AuthContext,
-  _input: unknown,
-) {
+export async function createInvoice(_context: AuthContext, _input: unknown) {
+  void _context;
+  void _input;
   fail(
     400,
     "NOT_SUPPORTED",
@@ -939,6 +1037,10 @@ export async function markInvoicePaid(
   _method: unknown,
   _reference?: string,
 ) {
+  void _context;
+  void _id;
+  void _method;
+  void _reference;
   fail(
     400,
     "NOT_SUPPORTED",

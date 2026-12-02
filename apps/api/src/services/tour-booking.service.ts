@@ -2,7 +2,10 @@ import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
-import { canAccessTenant, isBranchScoped } from "../middleware/tenant-policy.js";
+import {
+  canAccessTenant,
+  isBranchScoped,
+} from "../middleware/tenant-policy.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   calculateCommission,
@@ -28,17 +31,32 @@ async function tour(context: AuthContext, tripId: string) {
       branch: true,
     },
   });
-  if (!trip || trip.deletedAt || trip.route.deletedAt || trip.type !== "TOUR") fail(404, "NOT_FOUND", "Tour package not found");
-  if (!canAccessTenant(context, undefined, trip.branchId) ||
-      (isBranchScoped(context) && !(context.branchIds?.length ? context.branchIds : context.branchId ? [context.branchId] : []).some((id) => trip.branchId === id || trip.branchIds.includes(id))))
+  if (!trip || trip.deletedAt || trip.route.deletedAt)
+    fail(404, "NOT_FOUND", "Tour package not found");
+  if (
+    !canAccessTenant(context, undefined, trip.branchId) ||
+    (isBranchScoped(context) &&
+      !(
+        context.branchIds?.length
+          ? context.branchIds
+          : context.branchId
+            ? [context.branchId]
+            : []
+      ).some((id) => trip.branchId === id || trip.branchIds.includes(id)))
+  )
     fail(403, "FORBIDDEN", "You cannot access this tour package");
   if (
     trip.status !== "SCHEDULED" ||
-    trip.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`) ||
+    trip.travelDate <
+      new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`) ||
     trip.branch.status !== "ACTIVE" ||
     trip.branch.deletedAt
   )
-    fail(409, "TRIP_UNAVAILABLE", "This tour package is not available for booking");
+    fail(
+      409,
+      "TRIP_UNAVAILABLE",
+      "This tour package is not available for booking",
+    );
   return trip;
 }
 async function remaining(
@@ -105,9 +123,14 @@ export async function hold(
         if (
           !current ||
           current.status !== "SCHEDULED" ||
-          current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
+          current.travelDate <
+            new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
         )
-          fail(409, "TRIP_UNAVAILABLE", "This tour package is no longer available");
+          fail(
+            409,
+            "TRIP_UNAVAILABLE",
+            "This tour package is no longer available",
+          );
         const existing = await tx.tourHold.findUnique({ where: { token } });
         if (
           existing &&
@@ -119,7 +142,11 @@ export async function hold(
           (await remaining(tx, trip.id, current.capacity, existing?.token))! <
             input.quantity
         )
-          fail(409, "PLACES_UNAVAILABLE", "Not enough tour package places remain");
+          fail(
+            409,
+            "PLACES_UNAVAILABLE",
+            "Not enough tour package places remain",
+          );
         await tx.tourHold.upsert({
           where: { token },
           create: {
@@ -183,8 +210,6 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     include: {
       passengers: true,
       trip: { include: { route: true, itinerary: true, bus: true } },
-      boardingStop: true,
-      dropOffStop: true,
     },
   });
   if (existing) {
@@ -196,26 +221,72 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     return existing;
   }
   const trip = await tour(context, input.tripId);
-  const company = await prisma.companyProfile.findUnique({ where: { id: "default" } });
-  const bookingBranchId = isBranchScoped(context) && context.branchId && (trip.branchId === context.branchId || trip.branchIds.includes(context.branchId)) ? context.branchId : trip.branchId;
+  const company = await prisma.companyProfile.findUnique({
+    where: { id: "default" },
+  });
+  const bookingBranchId =
+    isBranchScoped(context) &&
+    context.branchId &&
+    (trip.branchId === context.branchId ||
+      trip.branchIds.includes(context.branchId))
+      ? context.branchId
+      : trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
-  const categories = (trip.prices ?? []).filter((price) => price.kind === "PRICE" && price.busType && price.seatType);
-  const passengerCategories = input.passengers.map((passenger) => categories.find((price) => price.id === (passenger.categoryPriceId ?? input.categoryPriceId)) ?? null);
+  const categories = (trip.prices ?? []).filter(
+    (price) => price.kind === "PRICE" && price.busType && price.seatType,
+  );
+  const passengerCategories = input.passengers.map(
+    (passenger) =>
+      categories.find(
+        (price) =>
+          price.id === (passenger.categoryPriceId ?? input.categoryPriceId),
+      ) ?? null,
+  );
   if (categories.length && passengerCategories.some((category) => !category))
-    fail(400, "INVALID_TOUR_CATEGORY", "Choose an available tour package category");
-  const passengerFares = passengerCategories.map((category) => Number(category?.amount ?? trip.fare));
+    fail(
+      400,
+      "INVALID_TOUR_CATEGORY",
+      "Choose an available tour package category",
+    );
+  const passengerFares = passengerCategories.map((category) =>
+    Number(category?.amount ?? trip.fare),
+  );
   const baseFare = money(passengerFares.reduce((sum, fare) => sum + fare, 0));
-  const configuredDiscount = (trip.prices ?? []).filter((price) => price.kind === "DISCOUNT").reduce((sum, price) => {
-    const eligibleFares = price.audience === "COUPLE"
-      ? input.passengers.length === 2 ? [Math.min(...passengerFares)] : []
-      : price.audience === "CHILD" ? passengerFares.filter((_, index) => input.passengers[index].age <= 12)
-      : price.audience === "CUSTOM" ? passengerFares : [];
-    return sum + eligibleFares.reduce((discount, fare) => discount + (price.amountType === "PERCENTAGE" ? fare * Number(price.amount) / 100 : Number(price.amount)), 0);
-  }, 0);
+  const configuredDiscount = (trip.prices ?? [])
+    .filter((price) => price.kind === "DISCOUNT")
+    .reduce((sum, price) => {
+      const eligibleFares =
+        price.audience === "COUPLE"
+          ? input.passengers.length === 2
+            ? [Math.min(...passengerFares)]
+            : []
+          : price.audience === "CHILD"
+            ? passengerFares.filter(
+                (_, index) => input.passengers[index].age <= 12,
+              )
+            : price.audience === "CUSTOM"
+              ? passengerFares
+              : [];
+      return (
+        sum +
+        eligibleFares.reduce(
+          (discount, fare) =>
+            discount +
+            (price.amountType === "PERCENTAGE"
+              ? (fare * Number(price.amount)) / 100
+              : Number(price.amount)),
+          0,
+        )
+      );
+    }, 0);
   const tourDiscountAmount = money(configuredDiscount);
   if (tourDiscountAmount > baseFare)
-    fail(400, "INVALID_TOUR_DISCOUNT", "Configured discounts exceed the booking fare");
+    fail(
+      400,
+      "INVALID_TOUR_DISCOUNT",
+      "Configured discounts exceed the booking fare",
+    );
   const discountValue = input.discountValue ?? 0;
   if (
     discountValue < 0 ||
@@ -228,7 +299,11 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       input.discountType !== company.maxDiscountType ||
       discountValue > Number(company.maxDiscountValue))
   )
-    fail(400, "DISCOUNT_CAP_EXCEEDED", "Discount is disabled or exceeds the limit");
+    fail(
+      400,
+      "DISCOUNT_CAP_EXCEEDED",
+      "Discount is disabled or exceeds the limit",
+    );
   const operatorDiscount =
     input.discountType === "PERCENTAGE"
       ? money(((baseFare - tourDiscountAmount) * discountValue) / 100)
@@ -286,9 +361,14 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         if (
           !current ||
           current.status !== "SCHEDULED" ||
-          current.travelDate < new Date(`${new Date().toISOString().slice(0,10)}T00:00:00.000Z`)
+          current.travelDate <
+            new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
         )
-          fail(409, "TRIP_UNAVAILABLE", "This tour package is no longer available");
+          fail(
+            409,
+            "TRIP_UNAVAILABLE",
+            "This tour package is no longer available",
+          );
         const held = await tx.tourHold.findUnique({
           where: { token: input.holdToken },
         });
@@ -299,7 +379,11 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           held.expiresAt <= new Date() ||
           held.quantity !== input.passengers.length
         )
-          fail(409, "HOLD_EXPIRED", "Tour package place hold expired or changed");
+          fail(
+            409,
+            "HOLD_EXPIRED",
+            "Tour package place hold expired or changed",
+          );
         if (
           current.capacity != null &&
           (await remaining(tx, trip.id, current.capacity, held.token))! <
@@ -319,8 +403,18 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             tripId: trip.id,
             bookedById: context.userId,
             baseFare,
-            tourCategoryLabel: passengerCategories.every((category) => category?.id === passengerCategories[0]?.id) ? passengerCategories[0]?.label ?? null : "Mixed categories",
-            tourCategoryFare: passengerCategories[0] && passengerCategories.every((category) => category?.id === passengerCategories[0]?.id) ? passengerFares[0] : null,
+            tourCategoryLabel: passengerCategories.every(
+              (category) => category?.id === passengerCategories[0]?.id,
+            )
+              ? (passengerCategories[0]?.label ?? null)
+              : "Mixed categories",
+            tourCategoryFare:
+              passengerCategories[0] &&
+              passengerCategories.every(
+                (category) => category?.id === passengerCategories[0]?.id,
+              )
+                ? passengerFares[0]
+                : null,
             tourDiscountAmount,
             discountType: input.discountType,
             discountValue,
@@ -342,15 +436,15 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
                 documentType: p.documentType || null,
                 documentReference: p.documentReference || null,
                 tourCategoryLabel: passengerCategories[index]?.label ?? null,
-                tourCategoryFare: passengerCategories[index] ? passengerFares[index] : null,
+                tourCategoryFare: passengerCategories[index]
+                  ? passengerFares[index]
+                  : null,
               })),
             },
           },
           include: {
             passengers: true,
             trip: { include: { route: true, itinerary: true, bus: true } },
-            boardingStop: true,
-            dropOffStop: true,
           },
         });
         await tx.tourHold.delete({ where: { token: held.token } });
@@ -451,8 +545,6 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
         include: {
           passengers: true,
           trip: { include: { route: true, itinerary: true, bus: true } },
-          boardingStop: true,
-          dropOffStop: true,
         },
       });
       if (retried) {
