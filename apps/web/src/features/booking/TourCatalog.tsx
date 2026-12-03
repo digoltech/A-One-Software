@@ -1,20 +1,20 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   ArrowUp,
   ArrowUpDown,
   CalendarDays,
   Compass,
-  LayoutGrid,
-  MapPin,
+  Download,
+  Filter,
   RefreshCw,
   RotateCcw,
   Search,
-  Table as TableIcon,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -23,13 +23,23 @@ import {
 } from "../auth/services/api-client";
 import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
+import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useFormattingLocale } from "../../i18n/format-client";
+import { Translate } from "../../i18n/Translate";
 
 type SortKey = "date" | "fare" | "name" | "route" | "seats" | "climate";
 type SortDirection = "asc" | "desc";
 type ViewMode = "grid" | "table";
 type ClimateFilter = "ALL" | "AC" | "NON_AC";
 type SeatsFilter = "ALL" | "AVAILABLE" | "5" | "10" | "20" | "UNLIMITED";
+
+const BOOKING_FLOW_STEPS = [
+  "Package",
+  "Seats",
+  "Travellers",
+  "Fare",
+  "Payment",
+] as const;
 
 export function getTourClimates(tour: BookingTrip): Set<"AC" | "NON_AC"> {
   const result = new Set<"AC" | "NON_AC">();
@@ -68,6 +78,38 @@ export function getTourDateParts(tour: BookingTrip) {
   const yyyyMmDd = formatter.format(d);
   const yyyyMm = yyyyMmDd.slice(0, 7);
   return { yyyyMm, yyyyMmDd };
+}
+
+function getPackageDurationDays(tour: BookingTrip): number {
+  if (tour.durationDays && tour.durationDays > 0) return tour.durationDays;
+  const start = new Date(tour.travelDate);
+  const endRaw = tour.returnDate ?? tour.arrivalTime;
+  if (endRaw && !Number.isNaN(start.getTime())) {
+    const end = new Date(endRaw);
+    if (!Number.isNaN(end.getTime())) {
+      const diff = Math.round(
+        (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+      );
+      if (diff >= 1) return diff + (tour.returnDate ? 1 : 0);
+    }
+  }
+  return 1;
+}
+
+function getPackageNightsText(tour: BookingTrip): string {
+  const days = getPackageDurationDays(tour);
+  const nights = Math.max(0, days - 1);
+  if (nights === 0) return `${days} day`;
+  return `${nights} ${nights === 1 ? "night" : "nights"}`;
+}
+
+function packageDisplayName(tour: BookingTrip): string {
+  const name = tour.route?.name?.trim();
+  if (name) return name;
+  return (
+    `${tour.route?.source ?? ""} → ${tour.route?.destination ?? ""}`.trim() ||
+    tour.tripCode
+  );
 }
 
 function TableSortHeader({
@@ -117,9 +159,11 @@ function TableSortHeader({
 export function TourCatalog({
   onBook,
   onChangeType,
+  onSelectStep,
 }: {
   onBook: (trip: BookingTrip) => void;
   onChangeType?: () => void;
+  onSelectStep?: (flowStep: 0 | 1 | 2 | 3) => void;
 }) {
   const locale = useFormattingLocale();
   const [tours, setTours] = useState<BookingTrip[]>([]);
@@ -127,14 +171,21 @@ export function TourCatalog({
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
 
-  // Search & Filters State
   const [search, setSearch] = useState("");
+  const [durationFilter, setDurationFilter] = useState<number | "ALL">("ALL");
+  const [branchFilter, setBranchFilter] = useState<string>("ALL");
   const [climateFilter, setClimateFilter] = useState<ClimateFilter>("ALL");
   const [seatsFilter, setSeatsFilter] = useState<SeatsFilter>("ALL");
   const [monthFilter, setMonthFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState("");
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement>(null);
 
-  // View and Sorting State
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [soldOutClickedName, setSoldOutClickedName] = useState<string | null>(
+    null,
+  );
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
@@ -143,12 +194,12 @@ export function TourCatalog({
     let active = true;
     searchBookingTrips({})
       .then((rows) => {
-        if (active)
-          setTours(
-            rows.filter(
-              (trip) => trip.availableSeats == null || trip.availableSeats > 0,
-            ),
-          );
+        if (!active) return;
+        setTours(rows);
+        const firstAvailable = rows.find(
+          (trip) => trip.availableSeats == null || trip.availableSeats > 0,
+        );
+        setHighlightedId(firstAvailable?.id ?? null);
       })
       .catch((cause) => {
         if (active)
@@ -166,13 +217,46 @@ export function TourCatalog({
     };
   }, [reload]);
 
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        downloadMenuRef.current &&
+        !downloadMenuRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [downloadMenuOpen]);
+
   const refresh = () => {
     setError("");
     setLoading(true);
     setReload((value) => value + 1);
   };
 
-  // Extract distinct months from available tours
+  const durationOptions = useMemo(() => {
+    const daysSet = new Set<number>();
+    for (const tour of tours) {
+      daysSet.add(getPackageDurationDays(tour));
+    }
+    return Array.from(daysSet).sort((a, b) => a - b);
+  }, [tours]);
+
+  const branchOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tour of tours) {
+      if (tour.branch?.id && tour.branch?.name) {
+        map.set(tour.branch.id, tour.branch.name);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [tours]);
+
   const availableMonths = useMemo(() => {
     const map = new Map<string, string>();
     for (const tour of tours) {
@@ -192,12 +276,10 @@ export function TourCatalog({
       .map(([value, label]) => ({ value, label }));
   }, [tours, locale]);
 
-  // Filtered tours
   const filteredTours = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     return tours.filter((tour) => {
-      // 1. Search across any field (name, code, route, itinerary, bus, branch, fare)
       if (q) {
         const stopsText = (tour.itinerary ?? [])
           .map((s) => `${s.place ?? ""} ${s.city ?? ""} ${s.title ?? ""}`)
@@ -220,13 +302,22 @@ export function TourCatalog({
         if (!searchable.includes(q)) return false;
       }
 
-      // 2. Climate / Bus Type filter (AC / Non-AC)
+      if (durationFilter !== "ALL") {
+        if (getPackageDurationDays(tour) !== durationFilter) return false;
+      }
+
+      if (branchFilter !== "ALL") {
+        const matchesBranch =
+          tour.branch?.id === branchFilter ||
+          tour.branchIds?.includes(branchFilter);
+        if (!matchesBranch) return false;
+      }
+
       if (climateFilter !== "ALL") {
         const climates = getTourClimates(tour);
         if (!climates.has(climateFilter)) return false;
       }
 
-      // 3. Available seats filter
       if (seatsFilter === "AVAILABLE") {
         if (tour.availableSeats != null && tour.availableSeats <= 0)
           return false;
@@ -243,22 +334,23 @@ export function TourCatalog({
           return false;
       }
 
-      // 4. Month filter
       const { yyyyMm, yyyyMmDd } = getTourDateParts(tour);
-      if (monthFilter !== "ALL") {
-        if (yyyyMm !== monthFilter) return false;
-      }
-
-      // 5. Specific Date filter
-      if (dateFilter) {
-        if (yyyyMmDd !== dateFilter) return false;
-      }
+      if (monthFilter !== "ALL" && yyyyMm !== monthFilter) return false;
+      if (dateFilter && yyyyMmDd !== dateFilter) return false;
 
       return true;
     });
-  }, [tours, search, climateFilter, seatsFilter, monthFilter, dateFilter]);
+  }, [
+    tours,
+    search,
+    durationFilter,
+    branchFilter,
+    climateFilter,
+    seatsFilter,
+    monthFilter,
+    dateFilter,
+  ]);
 
-  // Sorted tours
   const sortedTours = useMemo(() => {
     return [...filteredTours].sort((a, b) => {
       let diff = 0;
@@ -294,8 +386,19 @@ export function TourCatalog({
     });
   }, [filteredTours, sortKey, sortDirection]);
 
+  const hasAdvancedFilter =
+    climateFilter !== "ALL" ||
+    seatsFilter !== "ALL" ||
+    monthFilter !== "ALL" ||
+    Boolean(dateFilter) ||
+    viewMode !== "grid" ||
+    sortKey !== "date" ||
+    sortDirection !== "asc";
+
   const activeFiltersCount =
     (search.trim() ? 1 : 0) +
+    (durationFilter !== "ALL" ? 1 : 0) +
+    (branchFilter !== "ALL" ? 1 : 0) +
     (climateFilter !== "ALL" ? 1 : 0) +
     (seatsFilter !== "ALL" ? 1 : 0) +
     (monthFilter !== "ALL" ? 1 : 0) +
@@ -303,10 +406,14 @@ export function TourCatalog({
 
   const resetFilters = () => {
     setSearch("");
+    setDurationFilter("ALL");
+    setBranchFilter("ALL");
     setClimateFilter("ALL");
     setSeatsFilter("ALL");
     setMonthFilter("ALL");
     setDateFilter("");
+    setSortKey("date");
+    setSortDirection("asc");
   };
 
   const handleSort = (key: SortKey) => {
@@ -318,162 +425,302 @@ export function TourCatalog({
     }
   };
 
-  const handleSortDropdown = (value: string) => {
-    const [key, dir] = value.split("-") as [SortKey, SortDirection];
-    setSortKey(key);
-    setSortDirection(dir);
-  };
-
-  const formatDepartureDate = (tour: BookingTrip) => {
+  const formatShortDeparture = (tour: BookingTrip) => {
     const raw = tour.departureTime ?? tour.travelDate;
     if (!raw) return "";
-    return (
-      new Intl.DateTimeFormat(
-        locale,
-        tour.departureTime
-          ? {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-              timeZone: "Asia/Kolkata",
-            }
-          : {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              timeZone: "UTC",
-            },
-      ).format(new Date(raw)) + (tour.departureTime ? " IST" : "")
-    );
+    return new Intl.DateTimeFormat(locale || "en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: tour.departureTime ? "Asia/Kolkata" : "UTC",
+    }).format(new Date(raw));
   };
 
-  const formatPrice = (fare: number | string) => {
-    return new Intl.NumberFormat(locale, {
+  const formatPrice = (fare: number | string) =>
+    new Intl.NumberFormat(locale || "en-IN", {
       style: "currency",
       currency: "INR",
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 0,
     }).format(Number(fare));
-  };
+
+  async function handleExportPackages(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    await downloadTable(
+      "Tour-Packages",
+      [
+        {
+          header: "Package",
+          values: sortedTours.map((tour) => packageDisplayName(tour)),
+        },
+        {
+          header: "Code",
+          values: sortedTours.map((tour) => tour.tripCode),
+        },
+        {
+          header: "Date",
+          values: sortedTours.map((tour) => formatShortDeparture(tour)),
+        },
+        {
+          header: "Duration",
+          values: sortedTours.map((tour) => getPackageNightsText(tour)),
+        },
+        {
+          header: "Available places",
+          values: sortedTours.map((tour) =>
+            tour.availableSeats == null
+              ? "Open"
+              : tour.availableSeats === 0
+                ? "Full"
+                : `${tour.availableSeats} left`,
+          ),
+        },
+        {
+          header: "Fare",
+          values: sortedTours.map((tour) => formatPrice(tour.fare)),
+        },
+      ],
+      format,
+      new Date().toISOString().slice(0, 10),
+    );
+  }
+
+  const firstSoldOutTour = sortedTours.find(
+    (tour) => tour.availableSeats === 0,
+  );
+  const fullAlertName =
+    soldOutClickedName ??
+    (firstSoldOutTour ? packageDisplayName(firstSoldOutTour) : null);
 
   return (
     <section
-      className="booking-tour-catalog"
-      aria-labelledby="tour-catalog-heading"
+      className="new-booking-page"
+      aria-labelledby="new-booking-heading"
       aria-busy={loading}
     >
-      <div className="booking-catalog-heading">
-        <div>
-          <span className="booking-type-eyebrow">TOUR PACKAGES</span>
-          <h2 id="tour-catalog-heading">Choose a tour package</h2>
-          <p>
-            All available upcoming tour packages. Choose a package to view the
-            itinerary and book travellers.
-          </p>
+      <header className="new-booking-header">
+        <div className="new-booking-title-group">
+          {onChangeType ? (
+            <button
+              type="button"
+              className="new-booking-back-btn"
+              aria-label="Back"
+              onClick={onChangeType}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <Link
+              href="/dashboard/bookings"
+              className="new-booking-back-btn"
+              aria-label="Back to bookings"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </Link>
+          )}
+          <div>
+            <h1 id="new-booking-heading">
+              <Translate text="New booking" />
+            </h1>
+            <p className="new-booking-subtitle">
+              <Translate text="Which tour package?" />
+            </p>
+          </div>
         </div>
-        {onChangeType && (
-          <Button variant="secondary" onClick={onChangeType}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            Change booking type
-          </Button>
-        )}
-      </div>
+        <Link href="/dashboard/bookings" className="new-booking-cancel-btn">
+          <X size={14} aria-hidden="true" />
+          <span>
+            <Translate text="Cancel" />
+          </span>
+        </Link>
+      </header>
+
+      <nav className="new-booking-stepper" aria-label="Booking progress">
+        <ol className="new-booking-step-list">
+          {BOOKING_FLOW_STEPS.map((label, idx) => {
+            const active = idx === 0;
+            const clickable = idx >= 1 && Boolean(onSelectStep);
+            return (
+              <li
+                key={label}
+                className={`new-booking-step ${active ? "is-active" : ""}`}
+                aria-current={active ? "step" : undefined}
+              >
+                {clickable ? (
+                  <button
+                    type="button"
+                    className="new-booking-step-btn"
+                    onClick={() => onSelectStep?.((idx - 1) as 0 | 1 | 2 | 3)}
+                  >
+                    <span className="new-booking-step-badge" aria-hidden="true">
+                      {idx + 1}
+                    </span>
+                    <span className="new-booking-step-label">
+                      <Translate text={label} />
+                    </span>
+                  </button>
+                ) : (
+                  <span className="new-booking-step-btn is-current">
+                    <span className="new-booking-step-badge" aria-hidden="true">
+                      {idx + 1}
+                    </span>
+                    <span className="new-booking-step-label">
+                      <Translate text={label} />
+                    </span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="new-booking-step-bars" aria-hidden="true">
+          {BOOKING_FLOW_STEPS.map((label, idx) => (
+            <span
+              key={label}
+              className={`new-booking-step-bar ${idx === 0 ? "is-active" : ""}`}
+            />
+          ))}
+        </div>
+      </nav>
 
       <FormError message={error} />
 
       {loading ? (
-        <div className="booking-tour-loading" role="status">
+        <div className="new-booking-state-card" role="status">
           <Compass size={26} aria-hidden="true" />
-          Loading available tour packages…
+          <span>Loading available tour packages…</span>
         </div>
       ) : error ? (
-        <Button variant="secondary" onClick={refresh}>
-          <RefreshCw size={15} aria-hidden="true" />
-          Try again
-        </Button>
-      ) : !tours.length ? (
-        <div className="booking-tour-empty">
-          <Compass size={32} aria-hidden="true" />
-          <h3>No tour packages available right now</h3>
-          <p>
-            New tour packages will appear here once they are scheduled and have
-            places available.
-          </p>
+        <div className="new-booking-state-card">
           <Button variant="secondary" onClick={refresh}>
             <RefreshCw size={15} aria-hidden="true" />
-            Refresh tour packages
+            Try again
+          </Button>
+        </div>
+      ) : !tours.length ? (
+        <div className="new-booking-state-card">
+          <Compass size={30} aria-hidden="true" />
+          <h3>No tour packages available right now</h3>
+          <p>New tour packages will appear here once they are scheduled.</p>
+          <Button variant="secondary" onClick={refresh}>
+            <RefreshCw size={15} aria-hidden="true" />
+            Refresh packages
           </Button>
         </div>
       ) : (
         <>
-          {/* Search, Filter and View Controls Bar */}
-          <div className="booking-tour-filter-bar">
-            <div className="booking-tour-filter-inputs">
-              {/* Search across any field */}
-              <div className="booking-tour-search-wrap">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  type="text"
-                  placeholder="Search packages, code, route, stops, bus…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  aria-label="Search tour packages"
-                />
-                {search && (
+          <div className="new-booking-toolbar">
+            <div className="new-booking-search-wrap">
+              <Search
+                size={16}
+                className="new-booking-search-icon"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                className="new-booking-search-input"
+                placeholder="Search tour package or destination"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search tour package or destination"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="new-booking-search-clear"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search text"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={`new-booking-filter-btn ${filterDrawerOpen || hasAdvancedFilter ? "is-active" : ""}`}
+              aria-expanded={filterDrawerOpen}
+              onClick={() => setFilterDrawerOpen((open) => !open)}
+            >
+              <Filter size={15} aria-hidden="true" />
+              <span>Filter</span>
+              {hasAdvancedFilter && (
+                <span className="new-booking-filter-dot" aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="new-booking-download-wrap" ref={downloadMenuRef}>
+              <button
+                type="button"
+                className="new-booking-download-btn"
+                aria-expanded={downloadMenuOpen}
+                onClick={() => setDownloadMenuOpen((open) => !open)}
+              >
+                <Download size={15} aria-hidden="true" />
+                <span>Download</span>
+              </button>
+              {downloadMenuOpen && (
+                <div className="new-booking-download-menu" role="menu">
                   <button
                     type="button"
-                    className="booking-tour-clear-btn"
-                    onClick={() => setSearch("")}
-                    aria-label="Clear search text"
+                    role="menuitem"
+                    onClick={() => void handleExportPackages("csv")}
                   >
-                    <X size={14} aria-hidden="true" />
+                    CSV (.csv)
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportPackages("xlsx")}
+                  >
+                    Excel (.xlsx)
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportPackages("pdf")}
+                  >
+                    PDF (.pdf)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
-              {/* Climate (AC / Non-AC) Filter */}
-              <div className="booking-tour-select-wrap">
+          {filterDrawerOpen && (
+            <div className="new-booking-advanced-filters">
+              <label>
+                <span>Bus type</span>
                 <select
-                  className="booking-tour-select"
                   value={climateFilter}
                   onChange={(e) =>
                     setClimateFilter(e.target.value as ClimateFilter)
                   }
-                  aria-label="Filter by bus climate"
                 >
                   <option value="ALL">All bus types</option>
                   <option value="AC">AC only</option>
                   <option value="NON_AC">Non-AC only</option>
                 </select>
-              </div>
-
-              {/* Available Seats Filter */}
-              <div className="booking-tour-select-wrap">
+              </label>
+              <label>
+                <span>Availability</span>
                 <select
-                  className="booking-tour-select"
                   value={seatsFilter}
                   onChange={(e) =>
                     setSeatsFilter(e.target.value as SeatsFilter)
                   }
-                  aria-label="Filter by available seats"
                 >
-                  <option value="ALL">All seats</option>
-                  <option value="AVAILABLE">Seats available</option>
+                  <option value="ALL">All packages</option>
+                  <option value="AVAILABLE">Available seats only</option>
                   <option value="5">5+ places</option>
                   <option value="10">10+ places</option>
                   <option value="20">20+ places</option>
                   <option value="UNLIMITED">No limit</option>
                 </select>
-              </div>
-
-              {/* Month Filter */}
-              <div className="booking-tour-select-wrap">
+              </label>
+              <label>
+                <span>Month</span>
                 <select
-                  className="booking-tour-select"
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
-                  aria-label="Filter by month"
                 >
                   <option value="ALL">All months</option>
                   {availableMonths.map((m) => (
@@ -482,358 +729,276 @@ export function TourCatalog({
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* Specific Date Filter */}
-              <div className="booking-tour-date-wrap">
+              </label>
+              <label>
+                <span>Exact date</span>
                 <input
                   type="date"
-                  className="booking-tour-date-input"
                   value={dateFilter}
                   onChange={(e) => setDateFilter(e.target.value)}
-                  aria-label="Filter by specific date"
-                  title="Filter by exact departure date"
                 />
-                {dateFilter && (
-                  <button
-                    type="button"
-                    className="booking-tour-clear-btn booking-tour-date-clear"
-                    onClick={() => setDateFilter("")}
-                    aria-label="Clear date filter"
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Bottom Toolbar: Count, Reset, Sorting, and View Switcher */}
-            <div className="booking-tour-toolbar">
-              <div className="booking-tour-toolbar-left">
-                <span className="booking-tour-count-badge">
-                  {activeFiltersCount > 0 ? (
-                    <>
-                      Showing <strong>{sortedTours.length}</strong> of{" "}
-                      {tours.length} tour packages
-                    </>
-                  ) : (
-                    <>
-                      <strong>{tours.length}</strong>{" "}
-                      {tours.length === 1 ? "tour package" : "tour packages"}{" "}
-                      available
-                    </>
-                  )}
-                </span>
-                {activeFiltersCount > 0 && (
-                  <button
-                    type="button"
-                    className="booking-tour-reset-btn"
-                    onClick={resetFilters}
-                  >
-                    <RotateCcw size={13} aria-hidden="true" />
-                    Clear filters ({activeFiltersCount})
-                  </button>
-                )}
-              </div>
-
-              <div className="booking-tour-toolbar-right">
-                {/* Sort dropdown */}
-                <div className="booking-tour-sort-wrap">
-                  <select
-                    className="booking-tour-sort-select"
-                    value={`${sortKey}-${sortDirection}`}
-                    onChange={(e) => handleSortDropdown(e.target.value)}
-                    aria-label="Sort tour packages"
-                  >
-                    <option value="date-asc">
-                      Departure Date: Earliest first
-                    </option>
-                    <option value="date-desc">
-                      Departure Date: Latest first
-                    </option>
-                    <option value="fare-asc">Fare: Low to High</option>
-                    <option value="fare-desc">Fare: High to Low</option>
-                    <option value="name-asc">Package Name: A to Z</option>
-                    <option value="name-desc">Package Name: Z to A</option>
-                    <option value="seats-desc">
-                      Available Seats: Most first
-                    </option>
-                    <option value="seats-asc">
-                      Available Seats: Least first
-                    </option>
-                  </select>
-                </div>
-
-                {/* View Switcher: Grid vs Table */}
-                <div
-                  className="booking-view-switcher"
-                  role="group"
-                  aria-label="View layout"
+              </label>
+              <label>
+                <span>Layout</span>
+                <select
+                  value={viewMode}
+                  onChange={(e) => setViewMode(e.target.value as ViewMode)}
                 >
-                  <button
-                    type="button"
-                    className={`booking-view-btn ${viewMode === "grid" ? "is-active" : ""}`}
-                    onClick={() => setViewMode("grid")}
-                    aria-pressed={viewMode === "grid"}
-                    title="Grid view"
-                  >
-                    <LayoutGrid size={15} aria-hidden="true" />
-                    <span>Grid</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`booking-view-btn ${viewMode === "table" ? "is-active" : ""}`}
-                    onClick={() => setViewMode("table")}
-                    aria-pressed={viewMode === "table"}
-                    title="Table view"
-                  >
-                    <TableIcon size={15} aria-hidden="true" />
-                    <span>Table</span>
-                  </button>
-                </div>
-              </div>
+                  <option value="grid">Cards view</option>
+                  <option value="table">Table view</option>
+                </select>
+              </label>
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  className="new-booking-reset-btn"
+                  onClick={resetFilters}
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  Clear all
+                </button>
+              )}
             </div>
+          )}
+
+          <div className="new-booking-chips-stack">
+            <div
+              className="new-booking-chip-row"
+              role="group"
+              aria-label="Duration filter"
+            >
+              <button
+                type="button"
+                className={`new-booking-chip ${durationFilter === "ALL" ? "is-active" : ""}`}
+                onClick={() => setDurationFilter("ALL")}
+              >
+                All
+              </button>
+              {durationOptions.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  className={`new-booking-chip ${durationFilter === days ? "is-active" : ""}`}
+                  onClick={() =>
+                    setDurationFilter((curr) => (curr === days ? "ALL" : days))
+                  }
+                >
+                  {days} {days === 1 ? "Day" : "Days"}
+                </button>
+              ))}
+            </div>
+
+            {branchOptions.length > 0 && (
+              <div
+                className="new-booking-chip-row"
+                role="group"
+                aria-label="Branch filter"
+              >
+                <button
+                  type="button"
+                  className={`new-booking-chip ${branchFilter === "ALL" ? "is-active" : ""}`}
+                  onClick={() => setBranchFilter("ALL")}
+                >
+                  All branches
+                </button>
+                {branchOptions.map((branch) => (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    className={`new-booking-chip ${branchFilter === branch.id ? "is-active" : ""}`}
+                    onClick={() =>
+                      setBranchFilter((curr) =>
+                        curr === branch.id ? "ALL" : branch.id,
+                      )
+                    }
+                  >
+                    {branch.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Empty state when no tours match active filters */}
           {!sortedTours.length ? (
-            <div className="booking-tour-empty">
-              <Compass size={32} aria-hidden="true" />
-              <h3>No matching tour packages found</h3>
+            <div className="new-booking-state-card">
+              <Compass size={30} aria-hidden="true" />
+              <h3>No matching tour packages</h3>
               <p>
-                No tour packages matched your current search and filter
-                selections. Try adjusting your search query or clearing some
-                filters.
+                Try clearing one of the filters or searching a different
+                destination.
               </p>
-              <Button variant="secondary" onClick={resetFilters}>
-                <RotateCcw size={15} aria-hidden="true" />
+              <button
+                type="button"
+                className="new-booking-reset-btn"
+                onClick={resetFilters}
+              >
                 Clear all filters
-              </Button>
+              </button>
             </div>
           ) : viewMode === "grid" ? (
-            /* GRID VIEW */
-            <div className="booking-tour-grid">
+            <div className="new-booking-cards-grid">
               {sortedTours.map((tour) => {
-                const climates = getTourClimates(tour);
+                const isFull = tour.availableSeats === 0;
+                const isLow =
+                  tour.availableSeats != null &&
+                  tour.availableSeats > 0 &&
+                  tour.availableSeats <= 10;
+                const isSelected = !isFull && highlightedId === tour.id;
+                const pkgTitle = packageDisplayName(tour);
+
                 return (
-                  <article key={tour.id} className="booking-tour-tile">
-                    <div className="booking-tour-art" aria-hidden="true">
-                      <Compass size={48} strokeWidth={1} />
-                      <span>THE WHOLE JOURNEY</span>
-                      <span className="booking-tour-art-orbit" />
-                    </div>
-                    <div className="booking-tour-body">
-                      <div className="booking-tour-card-header">
-                        <span className="booking-tour-code">
-                          {tour.tripCode}
+                  <article
+                    key={tour.id}
+                    className={`new-booking-card ${isSelected ? "is-selected" : ""} ${isFull ? "is-full" : ""}`}
+                    onMouseEnter={() => {
+                      if (!isFull) setHighlightedId(tour.id);
+                    }}
+                    onClick={() => {
+                      if (isFull) {
+                        setSoldOutClickedName(pkgTitle);
+                      } else {
+                        setHighlightedId(tour.id);
+                      }
+                    }}
+                  >
+                    <div className="new-booking-card-top">
+                      <h2 className="new-booking-card-title">{pkgTitle}</h2>
+                      {isFull ? (
+                        <span className="new-booking-seats-badge is-full">
+                          Full
                         </span>
-                        {climates.size > 0 && (
-                          <div className="booking-climate-badges">
-                            {Array.from(climates).map((c) => (
-                              <span
-                                key={c}
-                                className={`booking-climate-badge ${c === "AC" ? "badge-ac" : "badge-non-ac"}`}
-                              >
-                                {c === "AC" ? "AC" : "Non-AC"}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <h3>{tour.route.name}</h3>
-                      <p className="booking-tour-route">
-                        <MapPin size={15} aria-hidden="true" />
-                        {tour.route.source}
-                        <ArrowRight size={14} aria-hidden="true" />
-                        {tour.route.destination || "Multiple locations"}
-                      </p>
-                      <p className="booking-tour-meta">
-                        <CalendarDays size={15} aria-hidden="true" />
-                        {formatDepartureDate(tour)}
-                      </p>
-                      <p className="booking-tour-meta">
-                        <Users size={15} aria-hidden="true" />
-                        {tour.availableSeats == null
-                          ? "No fixed traveller limit"
-                          : `${tour.availableSeats} ${tour.availableSeats === 1 ? "place" : "places"} available`}
-                      </p>
-                      <div className="booking-tour-stops">
-                        {tour.itinerary?.length ? (
-                          <>
-                            {tour.itinerary.slice(0, 3).map((stop, index) => (
-                              <span key={index}>{stop.place}</span>
-                            ))}
-                            {tour.itinerary.length > 3 && (
-                              <span>+{tour.itinerary.length - 3} more</span>
-                            )}
-                          </>
-                        ) : (
-                          <span>Complete journey</span>
-                        )}
-                      </div>
-                      <div className="booking-tour-footer">
-                        <div>
-                          <strong>{formatPrice(tour.fare)}</strong>
-                          <span>per person</span>
-                        </div>
-                        <Button
-                          onClick={() => onBook(tour)}
-                          aria-label={`Book tour package: ${tour.route.name}`}
+                      ) : tour.availableSeats == null ? (
+                        <span className="new-booking-seats-badge is-open">
+                          Open
+                        </span>
+                      ) : (
+                        <span
+                          className={`new-booking-seats-badge ${isLow ? "is-low" : "is-good"}`}
                         >
-                          Book tour package{" "}
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Button>
+                          {tour.availableSeats} left
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="new-booking-card-meta">
+                      <CalendarDays size={14} aria-hidden="true" />
+                      <span>
+                        {formatShortDeparture(tour)} ·{" "}
+                        {getPackageNightsText(tour)}
+                      </span>
+                    </p>
+
+                    <div className="new-booking-card-foot">
+                      <div className="new-booking-card-price">
+                        <strong>{formatPrice(tour.fare)}</strong>
+                        <span>/ person</span>
                       </div>
+                      {!isFull && (
+                        <button
+                          type="button"
+                          className="new-booking-select-btn"
+                          aria-label={`Select tour package: ${pkgTitle}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onBook(tour);
+                          }}
+                        >
+                          Select
+                        </button>
+                      )}
                     </div>
                   </article>
                 );
               })}
             </div>
           ) : (
-            /* TABLE VIEW */
             <div className="booking-tour-table-card">
               <table className="booking-tour-table">
                 <thead>
                   <tr>
                     <TableSortHeader
                       columnKey="name"
-                      label="Tour Package"
-                      currentKey={sortKey}
-                      currentDirection={sortDirection}
-                      onSort={handleSort}
-                    />
-                    <TableSortHeader
-                      columnKey="route"
-                      label="Route"
+                      label="Package"
                       currentKey={sortKey}
                       currentDirection={sortDirection}
                       onSort={handleSort}
                     />
                     <TableSortHeader
                       columnKey="date"
-                      label="Departure Date"
-                      currentKey={sortKey}
-                      currentDirection={sortDirection}
-                      onSort={handleSort}
-                    />
-                    <TableSortHeader
-                      columnKey="climate"
-                      label="Bus Type"
+                      label="Departure"
                       currentKey={sortKey}
                       currentDirection={sortDirection}
                       onSort={handleSort}
                     />
                     <TableSortHeader
                       columnKey="seats"
-                      label="Available Seats"
+                      label="Places"
                       currentKey={sortKey}
                       currentDirection={sortDirection}
                       onSort={handleSort}
                     />
                     <TableSortHeader
                       columnKey="fare"
-                      label="Fare (per person)"
+                      label="Fare"
                       currentKey={sortKey}
                       currentDirection={sortDirection}
                       onSort={handleSort}
                     />
-                    <th scope="col" className="booking-table-th-action">
+                    <th scope="col" className="booking-table-actions-col">
                       Action
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedTours.map((tour) => {
-                    const climates = getTourClimates(tour);
+                    const isFull = tour.availableSeats === 0;
+                    const pkgTitle = packageDisplayName(tour);
                     return (
                       <tr key={tour.id}>
                         <td>
-                          <div className="booking-table-pkg-cell">
-                            <span className="booking-table-pkg-name">
-                              {tour.route.name}
-                            </span>
-                            <span className="booking-tour-code">
-                              {tour.tripCode}
-                            </span>
+                          <strong>{pkgTitle}</strong>
+                          <div className="booking-table-code">
+                            {tour.tripCode}
                           </div>
                         </td>
                         <td>
-                          <div className="booking-table-route-cell">
-                            <span className="booking-table-route-main">
-                              {tour.route.source}
-                              <ArrowRight size={13} aria-hidden="true" />
-                              {tour.route.destination || "Multiple locations"}
-                            </span>
-                            {tour.itinerary?.length ? (
-                              <span className="booking-table-route-stops">
-                                {tour.itinerary
-                                  .map((s) => s.place)
-                                  .filter(Boolean)
-                                  .slice(0, 3)
-                                  .join(", ")}
-                                {tour.itinerary.length > 3
-                                  ? ` +${tour.itinerary.length - 3} more`
-                                  : ""}
-                              </span>
-                            ) : null}
-                          </div>
+                          {formatShortDeparture(tour)} ·{" "}
+                          {getPackageNightsText(tour)}
                         </td>
                         <td>
-                          <div className="booking-table-date-cell">
-                            <CalendarDays size={14} aria-hidden="true" />
-                            <span>{formatDepartureDate(tour)}</span>
-                          </div>
+                          {isFull
+                            ? "Full"
+                            : tour.availableSeats == null
+                              ? "Open"
+                              : `${tour.availableSeats} left`}
                         </td>
-                        <td>
-                          {climates.size > 0 ? (
-                            <div className="booking-climate-badges">
-                              {Array.from(climates).map((c) => (
-                                <span
-                                  key={c}
-                                  className={`booking-climate-badge ${c === "AC" ? "badge-ac" : "badge-non-ac"}`}
-                                >
-                                  {c === "AC" ? "AC" : "Non-AC"}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="booking-climate-badge badge-standard">
-                              Standard
-                            </span>
+                        <td>{formatPrice(tour.fare)} / person</td>
+                        <td className="booking-table-actions-col">
+                          {!isFull && (
+                            <button
+                              type="button"
+                              className="new-booking-select-btn"
+                              onClick={() => onBook(tour)}
+                            >
+                              Select
+                            </button>
                           )}
-                        </td>
-                        <td>
-                          <span
-                            className={`booking-table-seats-badge ${
-                              tour.availableSeats != null &&
-                              tour.availableSeats <= 5
-                                ? "seats-low"
-                                : ""
-                            }`}
-                          >
-                            {tour.availableSeats == null
-                              ? "No fixed limit"
-                              : `${tour.availableSeats} ${tour.availableSeats === 1 ? "place" : "places"}`}
-                          </span>
-                        </td>
-                        <td>
-                          <strong className="booking-table-fare">
-                            {formatPrice(tour.fare)}
-                          </strong>
-                        </td>
-                        <td className="booking-table-td-action">
-                          <Button
-                            onClick={() => onBook(tour)}
-                            aria-label={`Book tour package: ${tour.route.name}`}
-                          >
-                            Book <ArrowRight size={14} aria-hidden="true" />
-                          </Button>
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {fullAlertName && (
+            <div className="new-booking-full-warning" role="status">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                All places for &ldquo;{fullAlertName}&rdquo; are full. Choose
+                another tour package or date.
+              </span>
             </div>
           )}
         </>

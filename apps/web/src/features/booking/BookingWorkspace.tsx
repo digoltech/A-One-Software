@@ -12,7 +12,7 @@ import { cn } from "../../lib/utils";
 import Link from "next/link";
 import { FormError } from "../../ui/FormError";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Card } from "../../ui/Card";
 import { PageHeader } from "../../ui/PageHeader";
@@ -38,15 +38,24 @@ export function BookingWorkspace({
   hideHistory = false,
   tourId,
   pnr,
+  draftId,
 }: {
   hideHistory?: boolean;
   tourId?: string;
   pnr?: string;
+  draftId?: string;
 }) {
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [tourTrip, setTourTrip] = useState<BookingTrip | null>(null);
+  const [flowActive, setFlowActive] = useState(Boolean(tourId || draftId));
+  const [initialFlowStep, setInitialFlowStep] = useState<0 | 1 | 2 | 3>(0);
+  const selectedTourIdRef = useRef<string | null>(null);
   const [tourPrefillLoading, setTourPrefillLoading] = useState(Boolean(tourId));
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    selectedTourIdRef.current = tourTrip?.id ?? null;
+  }, [tourTrip]);
 
   useEffect(() => {
     if (!pnr) return;
@@ -63,6 +72,10 @@ export function BookingWorkspace({
 
   useEffect(() => {
     if (!tourId) return;
+    if (selectedTourIdRef.current === tourId) {
+      setTourPrefillLoading(false);
+      return;
+    }
 
     let active = true;
     Promise.resolve()
@@ -76,6 +89,7 @@ export function BookingWorkspace({
         if (!active || !res) return;
         const { trip, availablePlaces } = res;
         setTourTrip({ ...trip, availableSeats: availablePlaces });
+        setFlowActive(true);
       })
       .catch((cause) => {
         if (active) {
@@ -95,12 +109,17 @@ export function BookingWorkspace({
     };
   }, [tourId]);
 
-  if (tourTrip)
+  if (flowActive || tourTrip)
     return (
       <TourBookingFlow
-        key={tourTrip.id}
+        key={tourTrip?.id ?? "no-package"}
         selected={tourTrip}
-        onBack={() => setTourTrip(null)}
+        initialStep={initialFlowStep}
+        draftId={draftId}
+        onBack={() => {
+          setFlowActive(false);
+          setTourTrip(null);
+        }}
       />
     );
 
@@ -124,7 +143,7 @@ export function BookingWorkspace({
     <>
       <PageHeader
         eyebrow="BOOKING DESK"
-        title="Tour packages"
+        title="New booking"
         description="Browse upcoming tour packages and book travellers."
       />
       <FormError message={error} />
@@ -133,7 +152,17 @@ export function BookingWorkspace({
           Loading selected tour package…
         </Card>
       ) : (
-        <TourCatalog onBook={(trip) => setTourTrip(trip)} />
+        <TourCatalog
+          onBook={(trip) => {
+            setTourTrip(trip);
+            setInitialFlowStep(0);
+            setFlowActive(true);
+          }}
+          onSelectStep={(flowStep) => {
+            setInitialFlowStep(flowStep);
+            setFlowActive(true);
+          }}
+        />
       )}
       {!hideHistory && <BookingHistory />}
     </>
