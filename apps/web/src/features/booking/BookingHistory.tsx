@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   Filter,
+  Info,
   LoaderCircle,
   Plus,
   Search,
@@ -41,12 +42,30 @@ import {
   getBookingByPnr,
   getBookingDrafts,
   getBookings,
-  type BookingDraftRecord,
+  releaseTourHold,
   type BookingRecord,
 } from "../auth/services/api-client";
 import { cancelBookingFinance } from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { BookingShareModal } from "./BookingShareModal";
+import {
+  deleteLocalBookingDraft,
+  formatDraftRelativeTime,
+  loadLocalBookingDrafts,
+} from "./booking-drafts";
+
+type UnifiedDraftItem = {
+  id: string;
+  tripId: string;
+  tripCode: string;
+  packageName: string;
+  customerLabel: string;
+  stepLabel: string;
+  stepIndex: number;
+  updatedAt: string;
+  holdToken?: string | null;
+  isLocal: boolean;
+};
 
 type PeriodFilter = "" | "today" | "yesterday" | "week" | "month";
 
@@ -140,8 +159,15 @@ export function BookingHistory({
     { id: string; tripCode: string; name: string }[]
   >([]);
   const [rows, setRows] = useState<BookingRecord[]>([]);
-  const [drafts, setDrafts] = useState<BookingDraftRecord[]>([]);
+  const [drafts, setDrafts] = useState<UnifiedDraftItem[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftSearch, setDraftSearch] = useState("");
+  const [draftPeriod, setDraftPeriod] = useState<"" | "today" | "week">("");
+  const [draftStepFilter, setDraftStepFilter] = useState("");
+  const [draftFilterOpen, setDraftFilterOpen] = useState(false);
+  const [draftDownloadOpen, setDraftDownloadOpen] = useState(false);
+  const draftDownloadRef = useRef<HTMLDivElement>(null);
+  const [removingDraftId, setRemovingDraftId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
@@ -224,7 +250,8 @@ export function BookingHistory({
         setTotalAllCount(result.meta.totalAllCount);
       }
       if (typeof result.meta.draftCount === "number") {
-        setDraftCount(result.meta.draftCount);
+        const localCount = loadLocalBookingDrafts().length;
+        setDraftCount(Math.max(result.meta.draftCount, localCount));
       }
       if (Array.isArray(result.meta.packageOptions)) {
         setPackageOptions(result.meta.packageOptions);
@@ -255,9 +282,46 @@ export function BookingHistory({
     setDraftsLoading(true);
     setError("");
     try {
-      const list = await getBookingDrafts();
-      setDrafts(list);
-      setDraftCount(list.length);
+      const localList = loadLocalBookingDrafts();
+      const serverList = await getBookingDrafts().catch(() => []);
+      const localHoldTokens = new Set(
+        localList.map((d) => d.holdToken).filter(Boolean),
+      );
+      const localTripIds = new Set(localList.map((d) => d.tripId));
+      const merged: UnifiedDraftItem[] = [
+        ...localList.map((d) => ({
+          id: d.id,
+          tripId: d.tripId,
+          tripCode: d.tripCode,
+          packageName: d.packageName,
+          customerLabel: d.customerLabel,
+          stepLabel: d.stepLabel,
+          stepIndex: d.stepIndex,
+          updatedAt: d.updatedAt,
+          holdToken: d.holdToken,
+          isLocal: true,
+        })),
+        ...serverList
+          .filter(
+            (s) => !localHoldTokens.has(s.token) && !localTripIds.has(s.tripId),
+          )
+          .map((s) => ({
+            id: s.id,
+            tripId: s.tripId,
+            tripCode: s.tripCode,
+            packageName: s.packageName,
+            customerLabel: `${s.quantity} ${s.quantity === 1 ? "traveller" : "travellers"}`,
+            stepLabel: "Step 2: Places",
+            stepIndex: 0,
+            updatedAt: s.expiresAt,
+            holdToken: s.token,
+            isLocal: false,
+          })),
+      ].sort(
+        (a, b) => Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || ""),
+      );
+      setDrafts(merged);
+      setDraftCount(merged.length);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -268,6 +332,20 @@ export function BookingHistory({
       setDraftsLoading(false);
     }
   }, []);
+
+  async function handleRemoveDraft(draft: UnifiedDraftItem) {
+    if (removingDraftId) return;
+    setRemovingDraftId(draft.id);
+    try {
+      if (draft.isLocal) deleteLocalBookingDraft(draft.id);
+      if (draft.holdToken) {
+        await releaseTourHold(draft.holdToken).catch(() => undefined);
+      }
+      await loadDrafts();
+    } finally {
+      setRemovingDraftId(null);
+    }
+  }
 
   async function cancelSelected(
     selectedRows: BookingRecord[],
@@ -388,7 +466,7 @@ export function BookingHistory({
   }, [activeTab, loadDrafts]);
 
   useEffect(() => {
-    if (!downloadMenuOpen) return;
+    if (!downloadMenuOpen && !draftDownloadOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (
         downloadMenuRef.current &&
@@ -396,10 +474,79 @@ export function BookingHistory({
       ) {
         setDownloadMenuOpen(false);
       }
+      if (
+        draftDownloadRef.current &&
+        !draftDownloadRef.current.contains(event.target as Node)
+      ) {
+        setDraftDownloadOpen(false);
+      }
     };
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [downloadMenuOpen]);
+  }, [downloadMenuOpen, draftDownloadOpen]);
+
+  const filteredDrafts = useMemo(() => {
+    const q = draftSearch.trim().toLowerCase();
+    const tz = "Asia/Kolkata";
+    const dayFmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const todayKey = today;
+    const weekAgoMs = Date.parse(`${today}T00:00:00+05:30`) - 7 * 86_400_000;
+
+    return drafts.filter((item) => {
+      if (q) {
+        const hay =
+          `${item.packageName} ${item.customerLabel} ${item.tripCode} ${item.stepLabel}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (draftStepFilter && String(item.stepIndex) !== draftStepFilter) {
+        return false;
+      }
+      if (draftPeriod === "today") {
+        const d = new Date(item.updatedAt);
+        if (Number.isNaN(d.getTime()) || dayFmt.format(d) !== todayKey) {
+          return false;
+        }
+      } else if (draftPeriod === "week") {
+        const ms = Date.parse(item.updatedAt);
+        if (!Number.isFinite(ms) || ms < weekAgoMs) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [drafts, draftSearch, draftStepFilter, draftPeriod, today]);
+
+  async function handleExportDrafts(format: ExportFormat) {
+    setDraftDownloadOpen(false);
+    await downloadTable(
+      "Booking-Drafts",
+      [
+        {
+          header: "Draft",
+          values: filteredDrafts.map(
+            (d) => `${d.packageName} · ${d.customerLabel}`,
+          ),
+        },
+        {
+          header: "Saved at",
+          values: filteredDrafts.map((d) => d.stepLabel),
+        },
+        {
+          header: "Last saved",
+          values: filteredDrafts.map((d) =>
+            formatDraftRelativeTime(d.updatedAt, locale),
+          ),
+        },
+      ],
+      format,
+      todayInIndia(),
+    );
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(todayInIndia()), 60_000);
@@ -635,8 +782,14 @@ export function BookingHistory({
             <Translate text="All bookings" />
           </h1>
           <p className="tickets-subtitle">
-            Today {todayCount.toLocaleString(locale)} · Total{" "}
-            {totalAllCount.toLocaleString(locale)}
+            {activeTab === "drafts" ? (
+              <Translate text="Incomplete bookings, finish later" />
+            ) : (
+              <>
+                Today {todayCount.toLocaleString(locale)} · Total{" "}
+                {totalAllCount.toLocaleString(locale)}
+              </>
+            )}
           </p>
         </div>
         {canCreateBooking && (
@@ -984,6 +1137,9 @@ export function BookingHistory({
                         <th scope="col" className="is-right">
                           Status
                         </th>
+                        <th scope="col" className="is-right">
+                          Action
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1054,6 +1210,16 @@ export function BookingHistory({
                                   Confirmed
                                 </span>
                               )}
+                            </td>
+                            <td className="tickets-cell-action">
+                              <Link
+                                prefetch={false}
+                                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                                className="tickets-view-btn"
+                                aria-label={`View ticket ${row.pnr}`}
+                              >
+                                View
+                              </Link>
                             </td>
                           </tr>
                         );
@@ -1167,78 +1333,272 @@ export function BookingHistory({
           )}
         </>
       ) : (
-        <div className="tickets-table-card">
-          {draftsLoading ? (
-            <div className="tickets-loading" role="status">
-              <LoaderCircle size={18} className="spin" aria-hidden="true" />
-              <span>Loading booking drafts…</span>
-            </div>
-          ) : drafts.length === 0 ? (
-            <div className="tickets-empty">
-              <Ticket size={24} aria-hidden="true" />
-              <strong>No active booking drafts</strong>
-              <p>
-                Seat or tour holds that are saved in progress will appear here
-                until completed or expired.
-              </p>
-              {canCreateBooking && (
-                <Link
-                  href="/dashboard/bookings/new"
-                  className="tickets-empty-action"
+        <>
+          <div className="tickets-toolbar">
+            <div className="tickets-search-wrap">
+              <Search
+                size={16}
+                className="tickets-search-icon"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                className="tickets-search-input"
+                value={draftSearch}
+                onChange={(event) => setDraftSearch(event.target.value)}
+                placeholder={t("Search drafts")}
+                aria-label={t("Search drafts")}
+              />
+              {draftSearch && (
+                <button
+                  type="button"
+                  className="tickets-search-clear"
+                  aria-label="Clear draft search"
+                  onClick={() => setDraftSearch("")}
                 >
-                  + New booking
-                </Link>
+                  <X size={14} />
+                </button>
               )}
             </div>
-          ) : (
-            <div className="tickets-table-scroll">
-              <table className="tickets-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Tour package</th>
-                    <th scope="col">Code</th>
-                    <th scope="col">Travellers</th>
-                    <th scope="col">Expires</th>
-                    <th scope="col" className="is-right">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {drafts.map((draft) => (
-                    <tr key={draft.id}>
-                      <td className="tickets-cell-customer">
-                        {draft.packageName}
-                        {draft.travelDate
-                          ? ` · ${formatShortDate(draft.travelDate, locale)}`
-                          : ""}
-                      </td>
-                      <td className="tickets-pnr-link">{draft.tripCode}</td>
-                      <td>
-                        {draft.quantity}{" "}
-                        {draft.quantity === 1 ? "traveller" : "travellers"}
-                      </td>
-                      <td className="tickets-cell-passengers">
-                        {new Date(draft.expiresAt).toLocaleTimeString(locale, {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </td>
-                      <td className="tickets-cell-status">
-                        <Link
-                          href={`/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}`}
-                          className="tickets-empty-action"
-                        >
-                          Resume booking
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+
+            <button
+              type="button"
+              className={`tickets-filter-button ${draftFilterOpen || draftStepFilter ? "is-active" : ""}`}
+              aria-expanded={draftFilterOpen}
+              onClick={() => setDraftFilterOpen((open) => !open)}
+            >
+              <Filter size={15} aria-hidden="true" />
+              <span>
+                <Translate text="Filter" />
+              </span>
+              {draftStepFilter && (
+                <span className="tickets-filter-dot" aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="tickets-download-wrap" ref={draftDownloadRef}>
+              <button
+                type="button"
+                className="tickets-download-button"
+                aria-expanded={draftDownloadOpen}
+                onClick={() => setDraftDownloadOpen((open) => !open)}
+              >
+                <Download size={15} aria-hidden="true" />
+                <span>
+                  <Translate text="Download" />
+                </span>
+              </button>
+              {draftDownloadOpen && (
+                <div className="tickets-download-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportDrafts("csv")}
+                  >
+                    CSV (.csv)
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportDrafts("xlsx")}
+                  >
+                    Excel (.xlsx)
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportDrafts("pdf")}
+                  >
+                    PDF (.pdf)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {draftFilterOpen && (
+            <div className="tickets-filter-drawer">
+              <label>
+                <span>Saved step</span>
+                <select
+                  value={draftStepFilter}
+                  onChange={(e) => setDraftStepFilter(e.target.value)}
+                >
+                  <option value="">All steps</option>
+                  <option value="0">Step 2: Places</option>
+                  <option value="1">Step 3: Travellers</option>
+                  <option value="2">Step 4: Fare</option>
+                  <option value="3">Step 5: Payment</option>
+                </select>
+              </label>
+              {draftStepFilter && (
+                <button
+                  type="button"
+                  className="tickets-clear-filters"
+                  onClick={() => setDraftStepFilter("")}
+                >
+                  Clear filter
+                </button>
+              )}
             </div>
           )}
-        </div>
+
+          <div
+            className="tickets-chip-row"
+            role="group"
+            aria-label="Draft date filter"
+          >
+            {(
+              [
+                ["", "All"],
+                ["today", "Today"],
+                ["week", "This week"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                className={`tickets-chip ${draftPeriod === value ? "is-active" : ""}`}
+                onClick={() => setDraftPeriod(value)}
+              >
+                <Translate text={label} />
+              </button>
+            ))}
+          </div>
+
+          <div className="tickets-table-card">
+            {draftsLoading ? (
+              <div className="tickets-loading" role="status">
+                <LoaderCircle size={18} className="spin" aria-hidden="true" />
+                <span>Loading booking drafts…</span>
+              </div>
+            ) : filteredDrafts.length === 0 ? (
+              <div className="tickets-empty">
+                <Ticket size={24} aria-hidden="true" />
+                <strong>No booking drafts found</strong>
+                <p>
+                  {drafts.length === 0
+                    ? "Incomplete tour bookings saved in progress will appear here so you can finish them later."
+                    : "Try clearing the search or date filter."}
+                </p>
+                {drafts.length === 0 && canCreateBooking && (
+                  <Link
+                    href="/dashboard/bookings/new"
+                    className="tickets-empty-action"
+                  >
+                    + New booking
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="tickets-table-scroll">
+                  <table className="tickets-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Draft</th>
+                        <th scope="col">Saved at</th>
+                        <th scope="col">Last saved</th>
+                        <th scope="col" className="is-right">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDrafts.map((draft) => {
+                        const resumeHref = draft.isLocal
+                          ? `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}&draft=${encodeURIComponent(draft.id)}`
+                          : `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}`;
+                        return (
+                          <tr key={draft.id}>
+                            <td className="tickets-cell-customer">
+                              {draft.packageName} · {draft.customerLabel}
+                            </td>
+                            <td>{draft.stepLabel}</td>
+                            <td className="tickets-cell-passengers">
+                              {formatDraftRelativeTime(draft.updatedAt, locale)}
+                            </td>
+                            <td className="tickets-cell-action">
+                              <div className="tickets-draft-actions">
+                                <Link
+                                  prefetch={false}
+                                  href={resumeHref}
+                                  className="tickets-draft-btn"
+                                >
+                                  Continue
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="tickets-draft-btn"
+                                  disabled={removingDraftId === draft.id}
+                                  onClick={() => void handleRemoveDraft(draft)}
+                                >
+                                  {removingDraftId === draft.id
+                                    ? "Removing…"
+                                    : "Remove"}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="tickets-mobile-list">
+                  {filteredDrafts.map((draft) => {
+                    const resumeHref = draft.isLocal
+                      ? `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}&draft=${encodeURIComponent(draft.id)}`
+                      : `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}`;
+                    return (
+                      <div key={draft.id} className="tickets-mobile-card">
+                        <div className="tickets-mobile-top">
+                          <strong>
+                            {draft.packageName} · {draft.customerLabel}
+                          </strong>
+                        </div>
+                        <div className="tickets-mobile-mid">
+                          <span>{draft.stepLabel}</span>
+                          <span>
+                            {formatDraftRelativeTime(draft.updatedAt, locale)}
+                          </span>
+                        </div>
+                        <div className="tickets-draft-actions">
+                          <Link
+                            prefetch={false}
+                            href={resumeHref}
+                            className="tickets-draft-btn"
+                          >
+                            Continue
+                          </Link>
+                          <button
+                            type="button"
+                            className="tickets-draft-btn"
+                            disabled={removingDraftId === draft.id}
+                            onClick={() => void handleRemoveDraft(draft)}
+                          >
+                            {removingDraftId === draft.id
+                              ? "Removing…"
+                              : "Remove"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="tickets-draft-info" role="note">
+            <Info size={16} aria-hidden="true" />
+            <span>
+              Draft details stay saved. The 10-minute seat hold expires when its
+              timer runs out.
+            </span>
+          </div>
+        </>
       )}
 
       {shareBooking && (
