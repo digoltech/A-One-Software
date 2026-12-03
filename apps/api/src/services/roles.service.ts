@@ -4,7 +4,12 @@ import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { standardRoleNames } from "@traos/shared/team-access";
-import { deletionData, restoreData, visibilityWhere, type Visibility } from "./soft-delete.service.js";
+import {
+  deletionData,
+  restoreData,
+  visibilityWhere,
+  type Visibility,
+} from "./soft-delete.service.js";
 import {
   assertTeamManager,
   assertActiveBranch,
@@ -30,7 +35,11 @@ const roleInclude = {
   },
 } satisfies Prisma.RoleInclude;
 
-export async function listRoles(context: AuthContext, _requested?: string, visibility: Visibility = "active") {
+export async function listRoles(
+  context: AuthContext,
+  _requested?: string,
+  visibility: Visibility = "active",
+) {
   assertTeamManager(context);
   if (
     context.role !== "SUPER_ADMIN" &&
@@ -107,6 +116,7 @@ export async function assignUserRole(
   roleId: string,
   _requested?: string,
 ) {
+  void _requested;
   await ensureAgencyAdmin(context);
   if (userId === context.userId)
     fail(400, "INVALID_REQUEST", "You cannot change your own role");
@@ -131,8 +141,7 @@ export async function assignUserRole(
   if (!user) fail(404, "NOT_FOUND", "Team member not found");
   if (user.role.code === "SUPER_ADMIN")
     fail(403, "FORBIDDEN", "The platform admin role cannot be changed here");
-  if (!role)
-    fail(400, "INVALID_REQUEST", "Role is not available");
+  if (!role) fail(400, "INVALID_REQUEST", "Role is not available");
   if (role.scope === "BRANCH" && !user.branchId)
     fail(
       400,
@@ -170,13 +179,17 @@ export async function assignUserRole(
   return { id: user.id, roleId: role.id };
 }
 
+function toPrismaRoleScope(scope: "GLOBAL" | "AGENCY" | "BRANCH") {
+  return scope === "BRANCH" ? "BRANCH" : "GLOBAL";
+}
+
 export async function customizeUserRole(
   context: AuthContext,
   userId: string,
   input: {
     agencyId?: string;
     name: string;
-    scope: "AGENCY" | "BRANCH";
+    scope: "GLOBAL" | "AGENCY" | "BRANCH";
     permissions: string[];
   },
 ) {
@@ -226,7 +239,7 @@ export async function customizeUserRole(
       data: {
         code: `CUSTOM_${randomUUID()}`,
         name: input.name.trim(),
-        scope: input.scope,
+        scope: toPrismaRoleScope(input.scope),
         isSystem: false,
         permissions: {
           create: allowed.map(({ id }) => ({ permissionId: id })),
@@ -265,7 +278,7 @@ export async function createRole(
   input: {
     agencyId?: string;
     name: string;
-    scope: "AGENCY" | "BRANCH";
+    scope: "GLOBAL" | "AGENCY" | "BRANCH";
     permissions: string[];
   },
 ) {
@@ -291,7 +304,7 @@ export async function createRole(
     data: {
       code: `CUSTOM_${randomUUID()}`,
       name: input.name.trim(),
-      scope: input.scope,
+      scope: toPrismaRoleScope(input.scope),
       isSystem: false,
       permissions: { create: allowed.map(({ id }) => ({ permissionId: id })) },
     },
@@ -319,7 +332,7 @@ export async function updateRole(
   input: {
     agencyId?: string;
     name: string;
-    scope: "AGENCY" | "BRANCH";
+    scope: "GLOBAL" | "AGENCY" | "BRANCH";
     permissions: string[];
   },
 ) {
@@ -366,7 +379,7 @@ export async function updateRole(
       where: { id },
       data: {
         name: input.name.trim(),
-        scope: input.scope,
+        scope: toPrismaRoleScope(input.scope),
         permissions: {
           create: allowed.map(({ id: permissionId }) => ({ permissionId })),
         },
@@ -395,13 +408,13 @@ export async function deleteRole(
   id: string,
   _requested?: string,
 ) {
+  void _requested;
   await ensureAgencyAdmin(context);
   const role = await prisma.role.findUnique({
     where: { id },
     include: { _count: { select: { users: true, invitations: true } } },
   });
-  if (!role || role.isSystem)
-    fail(404, "NOT_FOUND", "Custom role not found");
+  if (!role || role.isSystem) fail(404, "NOT_FOUND", "Custom role not found");
   if (role._count.users || role._count.invitations)
     fail(
       409,
@@ -421,15 +434,36 @@ export async function deleteRole(
   return { deleted: true };
 }
 
-export async function restoreRole(context: AuthContext, id: string, _requested?: string) {
+export async function restoreRole(
+  context: AuthContext,
+  id: string,
+  _requested?: string,
+) {
+  void _requested;
   await ensureAgencyAdmin(context);
-  const role = await prisma.role.findFirst({ where: { id, isSystem: false,
-    deletedAt: { not: null }, purgedAt: null, purgeAt: { gt: new Date() } } });
+  const role = await prisma.role.findFirst({
+    where: {
+      id,
+      isSystem: false,
+      deletedAt: { not: null },
+      purgedAt: null,
+      purgeAt: { gt: new Date() },
+    },
+  });
   if (!role) fail(404, "NOT_FOUND", "Deleted role is unavailable");
   return prisma.$transaction(async (tx) => {
-    const restored = await tx.role.update({ where: { id }, data: restoreData() });
-    await tx.auditLog.create({ data: { actorId: context.userId,
-      action: "ROLE_RESTORED", entityType: "Role", entityId: id } });
+    const restored = await tx.role.update({
+      where: { id },
+      data: restoreData(),
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: context.userId,
+        action: "ROLE_RESTORED",
+        entityType: "Role",
+        entityId: id,
+      },
+    });
     return restored;
   });
 }
