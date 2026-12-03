@@ -139,35 +139,40 @@ export async function sendBookingNotifications(
   bookingId: string,
   event: "BOOKING_CONFIRMED" | "CANCELLATION_APPROVED",
 ) {
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: {
-      passengers: true,
-      payments: { select: { amount: true } },
-      refunds: { select: { amount: true } },
-      agency: {
-        select: {
-          name: true,
-          email: true,
-          phone: true,
-          address: true,
-          city: true,
-          state: true,
-          logoUrl: true,
-          brandColor: true,
+  const [booking, companyProfile] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        passengers: true,
+        payments: { select: { amount: true } },
+        refunds: { select: { amount: true } },
+        trip: {
+          include: {
+            route: true,
+            bus: true,
+            itinerary: { orderBy: { sequence: "asc" } },
+          },
         },
       },
-      trip: {
-        include: {
-          route: true,
-          bus: true,
-          itinerary: { orderBy: { sequence: "asc" } },
-        },
+    }),
+    prisma.companyProfile?.findUnique({
+      where: { id: "default" },
+      select: {
+        name: true,
+        email: true,
+        phone: true,
+        address: true,
+        city: true,
+        state: true,
+        logoUrl: true,
+        brandColor: true,
       },
-    },
-  });
+    }) ?? Promise.resolve(null),
+  ]);
   if (!booking) return;
-  const email = buildBookingEmail(createTicketDocument(booking));
+  const email = buildBookingEmail(
+    createTicketDocument({ ...booking, agency: companyProfile ?? undefined }),
+  );
   const text = email.text;
   const smsText =
     event === "BOOKING_CONFIRMED"

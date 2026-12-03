@@ -267,57 +267,60 @@ export async function updateDiscountCap(
 }
 
 export async function getBookingByPnr(context: AuthContext, pnr: string) {
-  const booking = await prisma.booking.findUnique({
-    where: { pnr: pnr.toUpperCase() },
-    include: {
-      agency: {
-        select: {
-          name: true,
-          email: true,
-          phone: true,
-          address: true,
-          city: true,
-          state: true,
-          logoUrl: true,
-          brandColor: true,
+  const [booking, companyProfile] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { pnr: pnr.toUpperCase() },
+      include: {
+        payments: {
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            reference: true,
+            receivedAt: true,
+            recordedById: true,
+          },
+          orderBy: { receivedAt: "asc" },
         },
-      },
-      payments: {
-        select: {
-          id: true,
-          amount: true,
-          method: true,
-          reference: true,
-          receivedAt: true,
-          recordedById: true,
+        refunds: {
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            reference: true,
+            refundedAt: true,
+            recordedById: true,
+          },
+          orderBy: { refundedAt: "asc" },
         },
-        orderBy: { receivedAt: "asc" },
-      },
-      refunds: {
-        select: {
-          id: true,
-          amount: true,
-          method: true,
-          reference: true,
-          refundedAt: true,
-          recordedById: true,
+        passengers: true,
+        trip: {
+          include: {
+            route: true,
+            prices: { orderBy: { sequence: "asc" } },
+            bus: true,
+            branch: true,
+            itinerary: { orderBy: { sequence: "asc" } },
+          },
         },
-        orderBy: { refundedAt: "asc" },
+        cancellationRequest: true,
+        cancellation: true,
       },
-      passengers: true,
-      trip: {
-        include: {
-          route: true,
-          prices: { orderBy: { sequence: "asc" } },
-          bus: true,
-          branch: true,
-          itinerary: { orderBy: { sequence: "asc" } },
-        },
+    }),
+    prisma.companyProfile?.findUnique({
+      where: { id: "default" },
+      select: {
+        name: true,
+        email: true,
+        phone: true,
+        address: true,
+        city: true,
+        state: true,
+        logoUrl: true,
+        brandColor: true,
       },
-      cancellationRequest: true,
-      cancellation: true,
-    },
-  });
+    }) ?? Promise.resolve(null),
+  ]);
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAccess(context, undefined, booking.branchId);
   const actorIds = [
@@ -331,6 +334,7 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
   const names = await actorAndBranchNames(actorIds, [booking.branchId]);
   return {
     ...booking,
+    agency: companyProfile ?? undefined,
     branchName: names.branches.get(booking.branchId) ?? booking.branchId,
     bookedByName: names.actors.get(booking.bookedById) ?? null,
     cancelledByName: booking.cancellation
