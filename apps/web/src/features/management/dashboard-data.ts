@@ -4,11 +4,37 @@ import type { PageResult, Trip } from "../auth/services/api-client";
 import { serverApiRequest } from "../../lib/server-api";
 import { isUpcomingDeparture } from "./upcoming-trip";
 
+export type HomeBookingSummaryItem = {
+  id: string;
+  pnr: string;
+  customerName: string;
+  totalAmount: number;
+  currency: string;
+  createdAt: string;
+};
+
+export type HomeUpcomingPackageItem = {
+  id: string;
+  tripCode: string;
+  name: string;
+  source: string;
+  destination: string;
+  travelDate: string;
+  totalSeats: number | null;
+  availableSeats: number | null;
+};
+
 export type BookingDashboardSummary = {
   todayBookings: number;
   todaySales: number;
   activeBuses: number;
   upcomingTrips: number;
+  activeBranchName?: string | null;
+  pendingCollection?: number;
+  pendingCollectionCustomers?: number;
+  pendingCancellations?: number;
+  recentTodayBookings?: HomeBookingSummaryItem[];
+  upcomingPackages?: HomeUpcomingPackageItem[];
 };
 
 export type SuperAdminDashboardSummary = {
