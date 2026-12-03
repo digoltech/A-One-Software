@@ -14,6 +14,7 @@ const protectedPaths = [
   "/profile",
   "/routes",
   "/seat-layout",
+  "/select-branch",
   "/settings",
   "/trips",
 ];
