@@ -16,9 +16,15 @@ import {
   Banknote,
   Check,
   CircleHelp,
+  Download,
+  Info,
   ReceiptText,
   Save,
+  Search,
   Share2,
+  ShieldCheck,
+  Ticket,
+  Undo2,
   UsersRound,
   X,
 } from "lucide-react";
@@ -37,9 +43,9 @@ import {
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { RecordSkeleton } from "../../ui/Skeleton";
-import { TicketView } from "./TicketView";
-import { TicketExportMenu } from "./TicketExportMenu";
+import { TicketReadyView } from "./TicketReadyView";
 import { BookingShareModal } from "./BookingShareModal";
+import { PaymentMethodLogo } from "./PaymentMethodLogo";
 import {
   EditRecordLink,
   RecordFields,
@@ -50,6 +56,150 @@ import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import "../../styles/booking-cancellation.css";
 import "../../styles/booking-record-details.css";
+import "../../styles/booking-entry.css";
+
+function formatShortTripDate(booking: BookingRecord) {
+  const raw = booking.trip.departureTime ?? booking.trip.travelDate;
+  if (!raw) return "";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: booking.trip.departureTime ? "Asia/Kolkata" : "UTC",
+  }).format(date);
+}
+
+function formatPickupSummary(booking: BookingRecord) {
+  const source = booking.trip.route?.source?.trim() || "Main pickup point";
+  if (!booking.trip.departureTime) return source;
+  const dep = new Date(booking.trip.departureTime);
+  if (Number.isNaN(dep.getTime())) return source;
+  const time = new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Kolkata",
+  }).format(dep);
+  return `${source} · ${time}`;
+}
+
+function formatDisplayPhone(phone?: string | null) {
+  if (!phone) return "—";
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return `${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return phone.trim();
+}
+
+function formatGenderLabel(gender?: string | null) {
+  if (!gender) return "—";
+  const upper = gender.trim().toUpperCase();
+  if (upper === "M" || upper === "MALE") return "Male";
+  if (upper === "F" || upper === "FEMALE") return "Female";
+  if (upper === "O" || upper === "OTHER") return "Other";
+  return gender.trim();
+}
+
+function shortCategoryLabel(label?: string | null) {
+  if (!label) return "Standard";
+  return (
+    label
+      .replace(/\s*\([^)]*\)\s*/g, "")
+      .replace(/\s+years$/i, "")
+      .trim() || label
+  );
+}
+
+function formatIdProof(type?: string | null, reference?: string | null) {
+  const cleanType = type?.trim();
+  const cleanRef = reference?.trim();
+  if (cleanType && cleanRef) return `${cleanType} · ${cleanRef}`;
+  return cleanType || cleanRef || "—";
+}
+
+function formatHistoryTimestamp(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+}
+
+const CANCELLATION_REASONS = [
+  "Customer health issue",
+  "Change in travel plans",
+  "Family emergency",
+  "Schedule conflict",
+  "Booked by mistake",
+  "Other reason",
+] as const;
+
+function todayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatInrWhole(value: number) {
+  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+}
+
+function escapeCsvCell(value: unknown) {
+  const str = String(value ?? "");
+  return `"${str.replaceAll('"', '""')}"`;
+}
+
+function downloadTravellersCsv(
+  booking: BookingRecord,
+  passengers: BookingRecord["passengers"],
+) {
+  const headers = [
+    "Name",
+    "Age",
+    "Gender",
+    "Category",
+    "Phone",
+    "ID Proof Type",
+    "ID Proof Reference",
+  ];
+  const lines = passengers.map((p, index) => {
+    const fullName =
+      [p.firstName, p.lastName].filter(Boolean).join(" ") ||
+      `Traveller ${index + 1}`;
+    return [
+      fullName,
+      Number.isInteger(p.age) ? p.age : "",
+      formatGenderLabel(p.gender),
+      shortCategoryLabel(p.tourCategoryLabel ?? booking.tourCategoryLabel),
+      p.phone ?? "",
+      p.documentType ?? "",
+      p.documentReference ?? "",
+    ]
+      .map(escapeCsvCell)
+      .join(",");
+  });
+  const csv = [headers.map(escapeCsvCell).join(","), ...lines].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${booking.pnr}-travellers.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 const refundMethods: { id: FinanceMethod; label: string; icon?: string }[] = [
   {
@@ -326,9 +476,34 @@ export function BookingRecordPage({
     "price" | "passengers" | "cancellation" | null
   >(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [detailSubView, setDetailSubView] = useState<
+    "overview" | "ticket" | "payment" | "cancel-request"
+  >(confirmed ? "ticket" : "overview");
+  const [travellerSearchOpen, setTravellerSearchOpen] = useState(false);
+  const [travellerSearch, setTravellerSearch] = useState("");
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentModalMethod, setPaymentModalMethod] =
+    useState<FinanceMethod>("CASH");
+  const [paymentModalAmount, setPaymentModalAmount] = useState("");
+  const [paymentModalDate, setPaymentModalDate] = useState(() =>
+    todayIsoDate(),
+  );
+  const [paymentModalReference, setPaymentModalReference] = useState("");
+  const [paymentModalError, setPaymentModalError] = useState("");
+  const [cancelReasonPreset, setCancelReasonPreset] = useState<string>(
+    CANCELLATION_REASONS[0],
+  );
+  const [cancelDetails, setCancelDetails] = useState("");
+  const [cancelRefundMethod, setCancelRefundMethod] = useState<
+    "CASH" | "UPI" | "BANK_TRANSFER"
+  >("UPI");
+  const [cancelCustomDeduction, setCancelCustomDeduction] = useState("");
+  const [cancelPolicyPercent, setCancelPolicyPercent] = useState(10);
+  const [cancelRequestError, setCancelRequestError] = useState("");
   const [openedAt] = useState(() => Date.now());
   const cancelDialog = useRef<HTMLDialogElement>(null);
   const detailDialog = useRef<HTMLDialogElement>(null);
+  const paymentDialog = useRef<HTMLDialogElement>(null);
   const can = (permission: string) =>
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes(permission));
@@ -439,6 +614,12 @@ export function BookingRecordPage({
     if (detailModal && !dialog.open) dialog.showModal();
     if (!detailModal && dialog.open) dialog.close();
   }, [detailModal]);
+  useEffect(() => {
+    const dialog = paymentDialog.current;
+    if (!dialog) return;
+    if (paymentModalOpen && !dialog.open) dialog.showModal();
+    if (!paymentModalOpen && dialog.open) dialog.close();
+  }, [paymentModalOpen]);
   async function openCancellation() {
     if (!booking || departurePassed || !can("finance:cancel")) return;
     setCancelLoading(true);
@@ -556,122 +737,302 @@ export function BookingRecordPage({
       },
     );
   }
-  return (
-    <RecordPage
-      title={mode === "edit" ? `Manage booking ${pnr}` : pnr}
-      description={
-        ticketCancelled
-          ? "Cancelled · This ticket is not valid for travel."
-          : "Passenger ticket, journey details and booking status."
+
+  const totalAmountNum = Number(booking?.totalAmount ?? 0);
+  const balanceDue = Math.max(0, totalAmountNum - paidAmount);
+  const isRefundMode = booking?.status === "CANCELLED";
+  const maxModalAmount = isRefundMode ? refundableRemaining : balanceDue;
+
+  function openBalancePaymentView() {
+    if (!booking) return;
+    setPaymentModalError("");
+    setPaymentModalMethod("CASH");
+    setPaymentModalDate(todayIsoDate());
+    setPaymentModalReference("");
+    setPaymentModalAmount(
+      balanceDue > 0 ? String(Math.round(balanceDue * 100) / 100) : "",
+    );
+    setDetailSubView("payment");
+  }
+
+  function openRefundModal() {
+    if (!booking) return;
+    setPaymentModalError("");
+    setPaymentModalMethod("CASH");
+    setPaymentModalReference("");
+    setPaymentModalAmount(
+      refundableRemaining > 0
+        ? String(Math.round(refundableRemaining * 100) / 100)
+        : "",
+    );
+    setPaymentModalOpen(true);
+  }
+
+  async function submitPaymentModal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!booking || saving) return;
+    const numericAmount = Number(paymentModalAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setPaymentModalError("Enter an amount greater than 0.");
+      return;
+    }
+    if (numericAmount > maxModalAmount + 0.009) {
+      setPaymentModalError(
+        `Amount cannot exceed ${formatInrWhole(maxModalAmount)}.`,
+      );
+      return;
+    }
+    setSaving(true);
+    setPaymentModalError("");
+    try {
+      const combinedRef = [
+        paymentModalReference.trim(),
+        !isRefundMode && paymentModalDate ? `Date: ${paymentModalDate}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (isRefundMode) {
+        await recordBookingRefund(booking.id, {
+          amount: numericAmount,
+          method: paymentModalMethod,
+          reference: combinedRef || undefined,
+        });
+      } else {
+        await recordBookingPayment(booking.id, {
+          amount: numericAmount,
+          method: paymentModalMethod,
+          reference: combinedRef || undefined,
+        });
       }
-      backHref={mode === "edit" ? href : "/dashboard/bookings"}
-      backLabel={mode === "edit" ? "Back to details" : "Back to list"}
-      eyebrow="Booking details"
-      summary={
-        booking
-          ? [
-              {
-                label: "Total",
-                value: (
-                  <span className="booking-summary-content">
-                    <ReceiptText size={19} aria-hidden="true" />
-                    <strong>{bookingMoney(Number(booking.totalAmount))}</strong>
-                    <small>View fare details</small>
-                  </span>
-                ),
-                onClick: () => setDetailModal("price"),
-                className: "booking-summary-total",
-              },
-              {
-                label: "Passengers",
-                value: (
-                  <span className="booking-summary-content">
-                    <UsersRound size={19} aria-hidden="true" />
-                    <strong>{booking.passengers.length}</strong>
-                    <small>View passenger details</small>
-                  </span>
-                ),
-                onClick: () => setDetailModal("passengers"),
-                className: "booking-summary-passengers",
-              },
-              {
-                label: "Travel date",
-                value: new Date(booking.trip.travelDate).toLocaleDateString(
-                  locale,
-                  { timeZone: "UTC" },
-                ),
-              },
-              {
-                label: "Tour package",
-                value: booking.trip.tripCode,
-                href: `/dashboard/trips/${booking.trip.id}`,
-              },
-            ]
-          : undefined
-      }
-      actions={
-        booking && (
-          <>
-            {ticketCancelled ? (
-              <button
-                type="button"
-                className="badge booking-status-cancelled"
-                onClick={() => setDetailModal("cancellation")}
-                title={t("View cancellation details")}
-                aria-label={t(
-                  "Cancelled booking. Click to view cancellation details.",
-                )}
-              >
-                <span>CANCELLED</span>
-                <CircleHelp size={14} aria-hidden="true" />
-              </button>
-            ) : (
-              <Badge>{booking.status}</Badge>
-            )}
-            {mode === "detail" &&
-              booking.status === "CONFIRMED" &&
-              can("finance:cancel") && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  loading={cancelLoading}
-                  disabled={departurePassed}
-                  title={
-                    departurePassed
-                      ? t(
-                          "Departure has passed; this booking can no longer be cancelled.",
-                        )
-                      : undefined
-                  }
-                  onClick={() => void openCancellation()}
-                >
-                  {t("Cancel booking")}
-                </Button>
-              )}
-            {mode === "edit" && <EditRecordLink href={`${href}/edit`} />}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setShareOpen(true)}
-              title="Share ticket via WhatsApp or copy details"
-            >
-              <Share2 size={16} />
-              {t("Share")}
-            </Button>
-            <TicketExportMenu
-              booking={booking}
-              autoOpenOnConfirm={confirmed && mode === "detail"}
-            />
-          </>
-        )
-      }
-    >
+      const updated = await getBookingByPnr(pnr);
+      setBooking(updated);
+      setPaymentModalOpen(false);
+      setDetailSubView("overview");
+      router.refresh();
+    } catch (cause) {
+      setPaymentModalError(
+        cause instanceof Error ? cause.message : "Unable to record transaction",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openCancelRequestView() {
+    if (!booking) return;
+    setCancelRequestError("");
+    setCancelReasonPreset(CANCELLATION_REASONS[0]);
+    setCancelDetails("");
+    setCancelRefundMethod("UPI");
+    setCancelCustomDeduction("");
+    setCancelPolicyPercent(10);
+    setDetailSubView("cancel-request");
+    if (can("finance:cancel")) {
+      void getCancellationQuote(booking.id)
+        .then((quote) => {
+          if (Number.isFinite(quote.feePercent)) {
+            setCancelPolicyPercent(quote.feePercent);
+          }
+        })
+        .catch(() => {
+          // Keep default 10% estimate when quote fetch is unavailable
+        });
+    }
+  }
+
+  async function submitCancelRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!booking || saving) return;
+    const customTrimmed = cancelCustomDeduction.trim();
+    const customNum = Number(customTrimmed);
+    if (
+      customTrimmed !== "" &&
+      (!Number.isFinite(customNum) || customNum < 0 || customNum > paidAmount)
+    ) {
+      setCancelRequestError(
+        `Deduction amount must be between ₹0 and ${formatInrWhole(paidAmount)}.`,
+      );
+      return;
+    }
+    const effectiveDeduction =
+      customTrimmed !== ""
+        ? customNum
+        : Math.round(((paidAmount * cancelPolicyPercent) / 100) * 100) / 100;
+    const methodLabel =
+      cancelRefundMethod === "BANK_TRANSFER"
+        ? "Bank transfer"
+        : cancelRefundMethod === "UPI"
+          ? "UPI"
+          : "Cash";
+    const fullReason = [
+      cancelReasonPreset,
+      cancelDetails.trim(),
+      `Refund method: ${methodLabel}`,
+      `Requested deduction: ${formatInrWhole(effectiveDeduction)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    setSaving(true);
+    setCancelRequestError("");
+    try {
+      await requestBookingCancellation(booking.id, fullReason);
+      const updated = await getBookingByPnr(pnr);
+      setBooking(updated);
+      setDetailSubView("overview");
+      setCancelDetails("");
+      router.refresh();
+    } catch (cause) {
+      setCancelRequestError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to send cancellation request",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const sharedDialogs = (
+    <>
       {shareOpen && booking && (
         <BookingShareModal
           booking={booking}
           onClose={() => setShareOpen(false)}
         />
       )}
+      <dialog
+        ref={paymentDialog}
+        className="booking-view-modal"
+        aria-labelledby="booking-payment-modal-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!saving) setPaymentModalOpen(false);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !saving)
+            setPaymentModalOpen(false);
+        }}
+      >
+        {booking && (
+          <form
+            className="booking-view-modal-body"
+            onSubmit={(event) => void submitPaymentModal(event)}
+          >
+            <header className="booking-view-modal-head">
+              <div>
+                <h2 id="booking-payment-modal-title">
+                  {isRefundMode ? "Record refund" : "Record balance payment"}
+                </h2>
+                <p>
+                  {booking.pnr} · Remaining {formatInrWhole(maxModalAmount)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="booking-detail-close"
+                aria-label="Close"
+                disabled={saving}
+                onClick={() => setPaymentModalOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="booking-view-modal-methods">
+              {(
+                [
+                  { id: "CASH", label: "Cash" },
+                  { id: "UPI", label: "UPI" },
+                  { id: "CARD", label: "Card" },
+                  { id: "BANK_TRANSFER", label: "Bank transfer" },
+                ] as const
+              ).map(({ id: methodId, label }) => {
+                const selectedMethod = paymentModalMethod === methodId;
+                return (
+                  <button
+                    key={methodId}
+                    type="button"
+                    aria-pressed={selectedMethod}
+                    className={`payment-method-tile${selectedMethod ? " is-selected" : ""}`}
+                    onClick={() => setPaymentModalMethod(methodId)}
+                  >
+                    <PaymentMethodLogo method={methodId} />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="booking-view-modal-fields">
+              <div className="traveller-field-group">
+                <label htmlFor="view-booking-pay-amount">
+                  Amount ({booking.currency === "INR" ? "₹" : booking.currency})
+                </label>
+                <input
+                  id="view-booking-pay-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  max={maxModalAmount}
+                  step="0.01"
+                  required
+                  value={paymentModalAmount}
+                  onChange={(event) => {
+                    setPaymentModalAmount(event.target.value);
+                    setPaymentModalError("");
+                  }}
+                />
+              </div>
+              <div className="traveller-field-group">
+                <label htmlFor="view-booking-pay-ref">
+                  Reference <span>(optional)</span>
+                </label>
+                <input
+                  id="view-booking-pay-ref"
+                  type="text"
+                  maxLength={200}
+                  placeholder="UTR / receipt / ref no."
+                  value={paymentModalReference}
+                  onChange={(event) =>
+                    setPaymentModalReference(event.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            {paymentModalError && (
+              <p className="booking-view-modal-error" role="alert">
+                {paymentModalError}
+              </p>
+            )}
+
+            <footer className="booking-view-modal-actions">
+              <button
+                type="button"
+                className="places-back-cta"
+                disabled={saving}
+                onClick={() => setPaymentModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="payment-confirm-cta"
+                disabled={saving}
+              >
+                <Check size={16} aria-hidden="true" />
+                <span>
+                  {saving
+                    ? "Saving…"
+                    : isRefundMode
+                      ? "Save refund"
+                      : "Save payment"}
+                </span>
+              </button>
+            </footer>
+          </form>
+        )}
+      </dialog>
       <dialog
         ref={cancelDialog}
         className="booking-cancellation-dialog"
@@ -1161,6 +1522,956 @@ export function BookingRecordPage({
           </div>
         )}
       </dialog>
+    </>
+  );
+
+  if (mode === "detail") {
+    if (loading) {
+      return (
+        <section className="new-booking-page booking-view-page">
+          <RecordSkeleton />
+        </section>
+      );
+    }
+
+    if (!booking) {
+      return (
+        <section className="new-booking-page booking-view-page">
+          <header className="booking-view-header">
+            <div className="new-booking-title-group">
+              <Link
+                href="/dashboard/bookings"
+                className="new-booking-back-btn"
+                aria-label="Back to bookings"
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+              </Link>
+              <div>
+                <h1>{pnr}</h1>
+                <p className="new-booking-subtitle">Booking not available</p>
+              </div>
+            </div>
+          </header>
+          <p className="state-message state-error" role="alert">
+            {t(error || "Unable to load booking")}
+          </p>
+        </section>
+      );
+    }
+
+    const packageTitle =
+      booking.trip.route?.name?.trim() ||
+      `${booking.trip.route?.source ?? ""} → ${booking.trip.route?.destination ?? ""}`.trim() ||
+      booking.trip.tripCode;
+
+    if (detailSubView === "ticket") {
+      return (
+        <TicketReadyView
+          booking={booking}
+          pickupPoint={formatPickupSummary(booking)}
+          onBack={() => setDetailSubView("overview")}
+        />
+      );
+    }
+
+    if (detailSubView === "payment") {
+      const numericPay = Number(paymentModalAmount);
+      const isValidPayAmount =
+        paymentModalAmount.trim() !== "" &&
+        Number.isFinite(numericPay) &&
+        numericPay > 0 &&
+        numericPay <= balanceDue + 0.009;
+      const afterTodayBalance = Math.max(
+        0,
+        balanceDue - (isValidPayAmount ? numericPay : 0),
+      );
+      const inlineAmountError =
+        paymentModalAmount.trim() !== "" && !isValidPayAmount
+          ? !Number.isFinite(numericPay) || numericPay <= 0
+            ? "Enter an amount greater than ₹0"
+            : `Amount cannot exceed balance (${formatInrWhole(balanceDue)})`
+          : "";
+
+      return (
+        <section
+          className="new-booking-page booking-view-page"
+          aria-labelledby="balance-pay-heading"
+        >
+          <header className="booking-view-header">
+            <div className="new-booking-title-group">
+              <button
+                type="button"
+                className="new-booking-back-btn"
+                aria-label="Back to booking details"
+                onClick={() => setDetailSubView("overview")}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+              </button>
+              <div>
+                <h1 id="balance-pay-heading">Balance payment</h1>
+                <p className="new-booking-subtitle">
+                  {booking.pnr} · Balance {formatInrWhole(balanceDue)}
+                </p>
+              </div>
+            </div>
+          </header>
+
+          <form
+            className="booking-view-card balance-pay-card"
+            onSubmit={(event) => void submitPaymentModal(event)}
+          >
+            <div className="balance-pay-kpis">
+              <div className="balance-pay-kpi">
+                <span>Total</span>
+                <strong>{formatInrWhole(totalAmountNum)}</strong>
+              </div>
+              <div className="balance-pay-kpi">
+                <span>Received</span>
+                <strong>{formatInrWhole(paidAmount)}</strong>
+              </div>
+              <div className="balance-pay-kpi is-dark">
+                <span>Balance</span>
+                <strong>{formatInrWhole(balanceDue)}</strong>
+                <small>After today {formatInrWhole(afterTodayBalance)}</small>
+              </div>
+            </div>
+
+            <div className="balance-pay-method-group">
+              <span className="balance-pay-label">Payment method</span>
+              <div className="balance-pay-methods">
+                {(
+                  [
+                    { id: "CASH", label: "Cash" },
+                    { id: "UPI", label: "UPI" },
+                    { id: "CARD", label: "Card" },
+                  ] as const
+                ).map((option) => {
+                  const active = paymentModalMethod === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={active}
+                      className={`balance-pay-method-pill${active ? " is-selected" : ""}`}
+                      onClick={() => setPaymentModalMethod(option.id)}
+                    >
+                      <PaymentMethodLogo method={option.id} />
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="balance-pay-row">
+              <div className="traveller-field-group">
+                <label htmlFor="balance-pay-amount">Amount received (₹)</label>
+                <div
+                  className={`balance-pay-amount-wrap${
+                    isValidPayAmount
+                      ? " is-valid"
+                      : inlineAmountError
+                        ? " is-invalid"
+                        : ""
+                  }`}
+                >
+                  <input
+                    id="balance-pay-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min="1"
+                    max={balanceDue}
+                    step="0.01"
+                    value={paymentModalAmount}
+                    onChange={(event) => {
+                      setPaymentModalAmount(event.target.value);
+                      setPaymentModalError("");
+                    }}
+                  />
+                  {isValidPayAmount && (
+                    <Check
+                      size={16}
+                      className="balance-pay-valid-icon"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                {(inlineAmountError || paymentModalError) && (
+                  <p className="booking-view-modal-error" role="alert">
+                    {inlineAmountError || paymentModalError}
+                  </p>
+                )}
+              </div>
+
+              <div className="traveller-field-group">
+                <label htmlFor="balance-pay-date">Date</label>
+                <input
+                  id="balance-pay-date"
+                  type="date"
+                  value={paymentModalDate}
+                  onChange={(event) => setPaymentModalDate(event.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="traveller-field-group">
+              <label htmlFor="balance-pay-ref">
+                Reference / note <span>(optional)</span>
+              </label>
+              <input
+                id="balance-pay-ref"
+                type="text"
+                maxLength={200}
+                placeholder="UTR, receipt no., or optional note"
+                value={paymentModalReference}
+                onChange={(event) =>
+                  setPaymentModalReference(event.target.value)
+                }
+              />
+            </div>
+
+            <div className="balance-pay-actions">
+              <button
+                type="submit"
+                className="payment-confirm-cta balance-pay-save-btn"
+                disabled={saving || !isValidPayAmount}
+              >
+                <Check size={16} aria-hidden="true" />
+                <span>{saving ? "Saving…" : "Save payment"}</span>
+              </button>
+              <button
+                type="button"
+                className="balance-pay-cancel-btn"
+                disabled={saving}
+                onClick={() => setDetailSubView("overview")}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      );
+    }
+
+    if (detailSubView === "cancel-request") {
+      const defaultDeduction =
+        Math.round(((paidAmount * cancelPolicyPercent) / 100) * 100) / 100;
+      const customTrimmed = cancelCustomDeduction.trim();
+      const customNum = Number(customTrimmed);
+      const customInvalid =
+        customTrimmed !== "" &&
+        (!Number.isFinite(customNum) ||
+          customNum < 0 ||
+          customNum > paidAmount);
+      const effectiveDeduction =
+        customTrimmed !== "" && !customInvalid ? customNum : defaultDeduction;
+      const estimatedRefund = Math.max(0, paidAmount - effectiveDeduction);
+
+      return (
+        <section
+          className="new-booking-page booking-view-page"
+          aria-labelledby="cancel-request-heading"
+        >
+          <header className="booking-view-header">
+            <div className="new-booking-title-group">
+              <button
+                type="button"
+                className="new-booking-back-btn"
+                aria-label="Back to booking details"
+                onClick={() => setDetailSubView("overview")}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+              </button>
+              <div>
+                <h1 id="cancel-request-heading">Request cancellation</h1>
+                <p className="new-booking-subtitle">
+                  {booking.pnr} · {packageTitle}
+                </p>
+              </div>
+            </div>
+          </header>
+
+          <form
+            className="places-step-layout booking-view-layout"
+            onSubmit={(event) => void submitCancelRequest(event)}
+          >
+            <div className="booking-view-main">
+              <div className="booking-view-card cancel-req-card">
+                <div className="traveller-field-group">
+                  <label htmlFor="cancel-req-reason">Reason</label>
+                  <select
+                    id="cancel-req-reason"
+                    value={cancelReasonPreset}
+                    onChange={(event) =>
+                      setCancelReasonPreset(event.target.value)
+                    }
+                  >
+                    {CANCELLATION_REASONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="traveller-field-group">
+                  <label htmlFor="cancel-req-details">
+                    Additional details <span>(optional)</span>
+                  </label>
+                  <textarea
+                    id="cancel-req-details"
+                    rows={3}
+                    placeholder="Add any details for review"
+                    value={cancelDetails}
+                    onChange={(event) => {
+                      setCancelDetails(event.target.value);
+                      setCancelRequestError("");
+                    }}
+                  />
+                </div>
+
+                <div className="balance-pay-method-group">
+                  <span className="balance-pay-label">Refund method</span>
+                  <div className="balance-pay-methods">
+                    {(
+                      [
+                        { id: "CASH", label: "Cash" },
+                        { id: "UPI", label: "UPI" },
+                        { id: "BANK_TRANSFER", label: "Back to bank" },
+                      ] as const
+                    ).map((option) => {
+                      const active = cancelRefundMethod === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={active}
+                          className={`balance-pay-method-pill${active ? " is-selected" : ""}`}
+                          onClick={() => setCancelRefundMethod(option.id)}
+                        >
+                          <PaymentMethodLogo method={option.id} />
+                          <span>{option.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="cancel-req-charge-section">
+                  <span className="balance-pay-label">Cancellation charge</span>
+                  <div className="booking-info-banner">
+                    <Info size={16} aria-hidden="true" />
+                    <span>
+                      Default {cancelPolicyPercent}% deduction applies. Enter a
+                      custom amount below if needed.
+                    </span>
+                  </div>
+
+                  <div className="traveller-field-group">
+                    <label htmlFor="cancel-req-deduction">
+                      Deduction amount ₹ <span>(optional)</span>
+                    </label>
+                    <input
+                      id="cancel-req-deduction"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      max={paidAmount}
+                      step="0.01"
+                      placeholder="Enter custom amount"
+                      value={cancelCustomDeduction}
+                      onChange={(event) => {
+                        setCancelCustomDeduction(event.target.value);
+                        setCancelRequestError("");
+                      }}
+                    />
+                    <small className="cancel-req-helper">
+                      Leave blank to apply {cancelPolicyPercent}% ={" "}
+                      {formatInrWhole(defaultDeduction)}
+                    </small>
+                    {customInvalid && (
+                      <p className="booking-view-modal-error" role="alert">
+                        Enter an amount from ₹0 to {formatInrWhole(paidAmount)}.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {cancelRequestError && (
+                  <p className="booking-view-modal-error" role="alert">
+                    {cancelRequestError}
+                  </p>
+                )}
+              </div>
+
+              <div className="booking-info-banner" role="note">
+                <ShieldCheck size={16} aria-hidden="true" />
+                <span>
+                  Refund is issued only after finance approval. Submitting sends
+                  a cancellation request.
+                </span>
+              </div>
+            </div>
+
+            <aside
+              className="places-summary-card cancel-req-summary"
+              aria-label="Estimated refund"
+            >
+              <h2>Estimated refund</h2>
+              <dl className="payment-summary-rows">
+                <div>
+                  <dt>Total paid</dt>
+                  <dd>{formatInrWhole(paidAmount)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    Deduction (
+                    {customTrimmed !== "" && !customInvalid
+                      ? "custom"
+                      : `${cancelPolicyPercent}% default`}
+                    )
+                  </dt>
+                  <dd>− {formatInrWhole(effectiveDeduction)}</dd>
+                </div>
+                <div className="payment-summary-due">
+                  <dt>Refund</dt>
+                  <dd>{formatInrWhole(estimatedRefund)}</dd>
+                </div>
+              </dl>
+
+              <div className="booking-view-action-stack">
+                <button
+                  type="submit"
+                  className="places-next-cta"
+                  disabled={saving || customInvalid}
+                >
+                  <Undo2 size={15} aria-hidden="true" />
+                  <span>
+                    {saving ? "Sending…" : "Send cancellation request"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="places-back-cta"
+                  disabled={saving}
+                  onClick={() => setDetailSubView("overview")}
+                >
+                  Keep booking
+                </button>
+              </div>
+            </aside>
+          </form>
+        </section>
+      );
+    }
+    const shortDate = formatShortTripDate(booking);
+    const leadPassenger = booking.passengers[0];
+    const leadName = leadPassenger
+      ? [leadPassenger.firstName, leadPassenger.lastName]
+          .filter(Boolean)
+          .join(" ") || "Not recorded"
+      : "Not recorded";
+    const leadPhone = formatDisplayPhone(leadPassenger?.phone);
+    const pickupText = formatPickupSummary(booking);
+    const searchQuery = travellerSearch.trim().toLowerCase();
+    const filteredPassengers = searchQuery
+      ? booking.passengers.filter((p, index) => {
+          const fullName = [p.firstName, p.lastName]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          const cat = shortCategoryLabel(
+            p.tourCategoryLabel ?? booking.tourCategoryLabel,
+          ).toLowerCase();
+          const doc = formatIdProof(
+            p.documentType,
+            p.documentReference,
+          ).toLowerCase();
+          return (
+            fullName.includes(searchQuery) ||
+            cat.includes(searchQuery) ||
+            doc.includes(searchQuery) ||
+            String(p.age).includes(searchQuery) ||
+            `traveller ${index + 1}`.includes(searchQuery)
+          );
+        })
+      : booking.passengers;
+
+    const historyEvents: { id: string; text: string }[] = [];
+    if (booking.createdAt) {
+      const ts = formatHistoryTimestamp(booking.createdAt);
+      historyEvents.push({
+        id: "created",
+        text: ts ? `Booking created · ${ts}` : "Booking created",
+      });
+    }
+    for (const [idx, payment] of (booking.payments ?? []).entries()) {
+      const ts = formatHistoryTimestamp(payment.receivedAt);
+      const amtText = formatInrWhole(Number(payment.amount ?? 0));
+      historyEvents.push({
+        id: `payment-${payment.id ?? idx}`,
+        text: ts
+          ? `Payment received ${amtText} · ${ts}`
+          : `Payment received ${amtText}`,
+      });
+    }
+    historyEvents.push({
+      id: "ticket",
+      text: `Ticket issued · PNR ${booking.pnr}`,
+    });
+    if (booking.cancellationRequest) {
+      const ts = formatHistoryTimestamp(booking.cancellationRequest.createdAt);
+      historyEvents.push({
+        id: "cancel-req",
+        text: ts ? `Cancellation requested · ${ts}` : "Cancellation requested",
+      });
+    }
+    if (booking.cancellation) {
+      const ts = formatHistoryTimestamp(booking.cancellation.cancelledAt);
+      historyEvents.push({
+        id: "cancelled",
+        text: ts ? `Booking cancelled · ${ts}` : "Booking cancelled",
+      });
+    }
+    for (const [idx, refund] of (booking.refunds ?? []).entries()) {
+      const ts = formatHistoryTimestamp(refund.refundedAt);
+      const amtText = formatInrWhole(Number(refund.amount ?? 0));
+      historyEvents.push({
+        id: `refund-${refund.id ?? idx}`,
+        text: ts
+          ? `Refund recorded ${amtText} · ${ts}`
+          : `Refund recorded ${amtText}`,
+      });
+    }
+
+    const pendingCancelRequest =
+      booking.cancellationRequest?.status === "PENDING";
+
+    return (
+      <section
+        className="new-booking-page booking-view-page"
+        aria-labelledby="booking-view-heading"
+      >
+        <header className="booking-view-header">
+          <div className="new-booking-title-group">
+            <Link
+              href="/dashboard/bookings"
+              className="new-booking-back-btn"
+              aria-label="Back to bookings"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </Link>
+            <div>
+              <h1 id="booking-view-heading">{booking.pnr}</h1>
+              <p className="new-booking-subtitle">
+                {packageTitle}
+                {shortDate ? ` · ${shortDate}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="booking-view-badges">
+            {ticketCancelled ? (
+              <button
+                type="button"
+                className="ticket-status-pill is-cancelled booking-view-status-btn"
+                onClick={() => setDetailModal("cancellation")}
+                title={t("View cancellation details")}
+              >
+                <span>Cancelled</span>
+                <CircleHelp size={13} aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="ticket-status-pill is-confirmed">Confirmed</span>
+            )}
+            {booking.status === "CONFIRMED" && pendingCancelRequest && (
+              <span className="booking-view-balance-pill">
+                Cancel requested
+              </span>
+            )}
+            {!ticketCancelled && balanceDue > 0 && (
+              <span className="booking-view-balance-pill">
+                Balance {formatInrWhole(balanceDue)}
+              </span>
+            )}
+          </div>
+        </header>
+
+        {error && (
+          <p className="state-message state-error" role="alert">
+            {t(error)}
+          </p>
+        )}
+
+        <div className="places-step-layout booking-view-layout">
+          <div className="booking-view-main">
+            <section
+              className="booking-view-card"
+              aria-label="Booking overview"
+            >
+              <dl className="booking-view-overview-grid">
+                <div>
+                  <dt>Customer</dt>
+                  <dd>{leadName}</dd>
+                </div>
+                <div>
+                  <dt>Mobile</dt>
+                  <dd>{leadPhone}</dd>
+                </div>
+                <div>
+                  <dt>Pickup</dt>
+                  <dd>{pickupText}</dd>
+                </div>
+                <div>
+                  <dt>Travellers</dt>
+                  <dd>{booking.passengers.length}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section
+              className="booking-view-card"
+              aria-labelledby="booking-view-travellers-title"
+            >
+              <div className="booking-view-card-head">
+                <h2 id="booking-view-travellers-title">Traveller details</h2>
+                <div className="booking-view-traveller-tools">
+                  <button
+                    type="button"
+                    className={`booking-view-icon-btn${travellerSearchOpen ? " is-active" : ""}`}
+                    aria-label="Search travellers"
+                    aria-pressed={travellerSearchOpen}
+                    onClick={() => {
+                      setTravellerSearchOpen((prev) => {
+                        if (prev) setTravellerSearch("");
+                        return !prev;
+                      });
+                    }}
+                  >
+                    <Search size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="booking-view-download-btn"
+                    onClick={() =>
+                      downloadTravellersCsv(booking, filteredPassengers)
+                    }
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
+
+              {travellerSearchOpen && (
+                <div className="booking-view-search-bar">
+                  <Search size={14} aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Filter travellers"
+                    placeholder="Search by name, category, or ID proof…"
+                    value={travellerSearch}
+                    onChange={(event) => setTravellerSearch(event.target.value)}
+                    autoFocus
+                  />
+                  {travellerSearch && (
+                    <button
+                      type="button"
+                      className="booking-view-search-clear"
+                      aria-label="Clear traveller search"
+                      onClick={() => setTravellerSearch("")}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="review-table-scroll">
+                <table className="review-travellers-table booking-view-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Age</th>
+                      <th scope="col">Gender</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">ID proof</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPassengers.length > 0 ? (
+                      filteredPassengers.map((p, index) => {
+                        const fullName =
+                          [p.firstName, p.lastName].filter(Boolean).join(" ") ||
+                          `Traveller ${index + 1}`;
+                        return (
+                          <tr key={p.id ?? index}>
+                            <td className="review-cell-name">{fullName}</td>
+                            <td>{Number.isInteger(p.age) ? p.age : "—"}</td>
+                            <td>{formatGenderLabel(p.gender)}</td>
+                            <td>
+                              {shortCategoryLabel(
+                                p.tourCategoryLabel ??
+                                  booking.tourCategoryLabel,
+                              )}
+                            </td>
+                            <td>
+                              {formatIdProof(
+                                p.documentType,
+                                p.documentReference,
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="booking-view-table-empty">
+                          No matching travellers found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section
+              className="booking-view-card"
+              aria-labelledby="booking-view-history-title"
+            >
+              <div className="booking-view-card-head">
+                <h2 id="booking-view-history-title">History</h2>
+              </div>
+              <ul className="booking-view-history-list">
+                {historyEvents.map((item) => (
+                  <li key={item.id}>
+                    <span
+                      className="booking-view-history-icon"
+                      aria-hidden="true"
+                    >
+                      <Check size={13} strokeWidth={2.6} />
+                    </span>
+                    <span>{item.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <aside
+            className="booking-view-sidebar"
+            aria-label="Payment and actions"
+          >
+            <section
+              className="places-summary-card booking-view-summary-card"
+              aria-labelledby="booking-view-payment-heading"
+            >
+              <div className="booking-view-summary-head">
+                <h2 id="booking-view-payment-heading">Payment summary</h2>
+                <button
+                  type="button"
+                  className="booking-view-link-btn"
+                  onClick={() => setDetailModal("price")}
+                >
+                  Fare details
+                </button>
+              </div>
+              <dl className="payment-summary-rows">
+                <div>
+                  <dt>Total</dt>
+                  <dd>{formatInrWhole(totalAmountNum)}</dd>
+                </div>
+                <div>
+                  <dt>Received</dt>
+                  <dd>{formatInrWhole(paidAmount)}</dd>
+                </div>
+                <div className="payment-summary-due">
+                  <dt>Balance due</dt>
+                  <dd>{formatInrWhole(balanceDue)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section
+              className="places-summary-card booking-view-actions-card"
+              aria-labelledby="booking-view-actions-heading"
+            >
+              <h2 id="booking-view-actions-heading">What&apos;s next?</h2>
+              <div className="booking-view-action-stack">
+                <button
+                  type="button"
+                  className="places-next-cta"
+                  onClick={() => setDetailSubView("ticket")}
+                >
+                  <Ticket size={16} aria-hidden="true" />
+                  <span>View / download ticket</span>
+                </button>
+
+                {booking.status === "CONFIRMED" &&
+                  balanceDue > 0 &&
+                  can("finance:payment") && (
+                    <button
+                      type="button"
+                      className="payment-confirm-cta"
+                      onClick={openBalancePaymentView}
+                    >
+                      <Banknote size={16} aria-hidden="true" />
+                      <span>Record balance payment</span>
+                    </button>
+                  )}
+
+                {booking.status === "CANCELLED" &&
+                  refundableRemaining > 0 &&
+                  can("finance:refund") && (
+                    <button
+                      type="button"
+                      className="payment-confirm-cta"
+                      onClick={openRefundModal}
+                    >
+                      <Banknote size={16} aria-hidden="true" />
+                      <span>Record refund</span>
+                    </button>
+                  )}
+
+                {booking.status === "CONFIRMED" && (
+                  <button
+                    type="button"
+                    className="booking-view-cancel-outline-btn"
+                    disabled={pendingCancelRequest}
+                    onClick={openCancelRequestView}
+                  >
+                    <Undo2 size={15} aria-hidden="true" />
+                    <span>
+                      {pendingCancelRequest
+                        ? "Cancellation requested"
+                        : "Request cancellation"}
+                    </span>
+                  </button>
+                )}
+
+                {booking.status === "CONFIRMED" &&
+                  can("finance:cancel") &&
+                  !departurePassed && (
+                    <button
+                      type="button"
+                      className="booking-view-direct-cancel-btn"
+                      disabled={cancelLoading}
+                      onClick={() => void openCancellation()}
+                    >
+                      {cancelLoading
+                        ? "Loading cancellation…"
+                        : "Cancel booking directly"}
+                    </button>
+                  )}
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        {sharedDialogs}
+      </section>
+    );
+  }
+
+  return (
+    <RecordPage
+      title={`Manage booking ${pnr}`}
+      description={
+        ticketCancelled
+          ? "Cancelled · This ticket is not valid for travel."
+          : "Passenger ticket, journey details and booking status."
+      }
+      backHref={href}
+      backLabel="Back to details"
+      eyebrow="Booking details"
+      summary={
+        booking
+          ? [
+              {
+                label: "Total",
+                value: (
+                  <span className="booking-summary-content">
+                    <ReceiptText size={19} aria-hidden="true" />
+                    <strong>{bookingMoney(Number(booking.totalAmount))}</strong>
+                    <small>View fare details</small>
+                  </span>
+                ),
+                onClick: () => setDetailModal("price"),
+                className: "booking-summary-total",
+              },
+              {
+                label: "Passengers",
+                value: (
+                  <span className="booking-summary-content">
+                    <UsersRound size={19} aria-hidden="true" />
+                    <strong>{booking.passengers.length}</strong>
+                    <small>View passenger details</small>
+                  </span>
+                ),
+                onClick: () => setDetailModal("passengers"),
+                className: "booking-summary-passengers",
+              },
+              {
+                label: "Travel date",
+                value: new Date(booking.trip.travelDate).toLocaleDateString(
+                  locale,
+                  { timeZone: "UTC" },
+                ),
+              },
+              {
+                label: "Tour package",
+                value: booking.trip.tripCode,
+                href: `/dashboard/trips/${booking.trip.id}`,
+              },
+            ]
+          : undefined
+      }
+      actions={
+        booking && (
+          <>
+            {ticketCancelled ? (
+              <button
+                type="button"
+                className="badge booking-status-cancelled"
+                onClick={() => setDetailModal("cancellation")}
+                title={t("View cancellation details")}
+                aria-label={t(
+                  "Cancelled booking. Click to view cancellation details.",
+                )}
+              >
+                <span>CANCELLED</span>
+                <CircleHelp size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              <Badge>{booking.status}</Badge>
+            )}
+            <EditRecordLink href={`${href}/edit`} />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShareOpen(true)}
+              title="Share ticket via WhatsApp or copy details"
+            >
+              <Share2 size={16} />
+              {t("Share")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setDetailSubView("ticket");
+                router.push(href);
+              }}
+            >
+              <Ticket size={16} />
+              {t("View ticket")}
+            </Button>
+          </>
+        )
+      }
+    >
+      {sharedDialogs}
       {error && (
         <div className="state-message state-error" role="alert">
           {t(error)}
@@ -1171,173 +2482,156 @@ export function BookingRecordPage({
       ) : (
         booking && (
           <>
-            {mode === "edit" && (
-              <RecordSection title="Journey">
-                <RecordFields
-                  fields={[
-                    { label: "PNR", value: booking.pnr },
-                    {
-                      label: "Tour package",
-                      value: (
-                        <Link
-                          className="text-link"
-                          href={`/dashboard/trips/${booking.trip.id}`}
-                        >
-                          {booking.trip.tripCode}
-                        </Link>
-                      ),
-                    },
-                    {
-                      label: "Route",
-                      value: `${booking.trip.route.source} → ${booking.trip.route.destination}`,
-                    },
-                    {
-                      label: "Travel date",
-                      value: new Date(
-                        booking.trip.travelDate,
-                      ).toLocaleDateString(locale),
-                    },
-                    {
-                      label: "Total",
-                      value: `${booking.currency} ${Number(booking.totalAmount).toLocaleString(locale)}`,
-                    },
-                    { label: "Passengers", value: booking.passengers.length },
-                  ]}
-                />
+            <RecordSection title="Journey">
+              <RecordFields
+                fields={[
+                  { label: "PNR", value: booking.pnr },
+                  {
+                    label: "Tour package",
+                    value: (
+                      <Link
+                        className="text-link"
+                        href={`/dashboard/trips/${booking.trip.id}`}
+                      >
+                        {booking.trip.tripCode}
+                      </Link>
+                    ),
+                  },
+                  {
+                    label: "Route",
+                    value: `${booking.trip.route.source} → ${booking.trip.route.destination}`,
+                  },
+                  {
+                    label: "Travel date",
+                    value: new Date(booking.trip.travelDate).toLocaleDateString(
+                      locale,
+                    ),
+                  },
+                  {
+                    label: "Total",
+                    value: `${booking.currency} ${Number(booking.totalAmount).toLocaleString(locale)}`,
+                  },
+                  { label: "Passengers", value: booking.passengers.length },
+                ]}
+              />
+            </RecordSection>
+            {booking.status === "CONFIRMED" && (
+              <RecordSection
+                title="Request cancellation"
+                description="Send a reason to the agency for review."
+              >
+                <ValidatedForm
+                  className="record-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void act(
+                      () => requestBookingCancellation(booking.id, reason),
+                      {
+                        title: "Request cancellation?",
+                        description: `Send a cancellation request for ${booking.pnr} to the agency for review. Your ticket remains confirmed until approval.`,
+                        confirmLabel: "Request cancellation",
+                      },
+                    );
+                  }}
+                >
+                  <label>
+                    {t("Reason")}
+                    <textarea
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      disabled={
+                        booking.cancellationRequest?.status === "PENDING"
+                      }
+                    />
+                  </label>
+                  <div className="record-form-footer">
+                    <Link className="button button-secondary" href={href}>
+                      {t("Cancel")}
+                    </Link>
+                    <Button
+                      type="submit"
+                      loading={saving}
+                      disabled={
+                        booking.cancellationRequest?.status === "PENDING"
+                      }
+                    >
+                      <Save size={15} />
+                      {t(
+                        booking.cancellationRequest?.status === "PENDING"
+                          ? "Cancellation pending"
+                          : "Request cancellation",
+                      )}
+                    </Button>
+                  </div>
+                </ValidatedForm>
               </RecordSection>
             )}
-            {mode === "detail" ? (
-              <TicketView booking={booking} confirmed={confirmed} />
-            ) : (
-              <>
-                {booking.status === "CONFIRMED" && (
-                  <RecordSection
-                    title="Request cancellation"
-                    description="Send a reason to the agency for review."
-                  >
-                    <ValidatedForm
-                      className="record-form"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void act(
-                          () => requestBookingCancellation(booking.id, reason),
-                          {
-                            title: "Request cancellation?",
-                            description: `Send a cancellation request for ${booking.pnr} to the agency for review. Your ticket remains confirmed until approval.`,
-                            confirmLabel: "Request cancellation",
-                          },
-                        );
-                      }}
-                    >
-                      <label>
-                        {t("Reason")}
-                        <textarea
-                          value={reason}
-                          onChange={(event) => setReason(event.target.value)}
-                          disabled={
-                            booking.cancellationRequest?.status === "PENDING"
-                          }
-                        />
-                      </label>
-                      <div className="record-form-footer">
-                        <Link className="button button-secondary" href={href}>
-                          {t("Cancel")}
-                        </Link>
-                        <Button
-                          type="submit"
-                          loading={saving}
-                          disabled={
-                            booking.cancellationRequest?.status === "PENDING"
-                          }
-                        >
-                          <Save size={15} />
-                          {t(
-                            booking.cancellationRequest?.status === "PENDING"
-                              ? "Cancellation pending"
-                              : "Request cancellation",
-                          )}
-                        </Button>
-                      </div>
-                    </ValidatedForm>
-                  </RecordSection>
-                )}
-                {((booking.status === "CONFIRMED" && can("finance:payment")) ||
-                  (booking.status === "CANCELLED" &&
-                    refundableRemaining > 0 &&
-                    can("finance:refund"))) && (
-                  <RecordSection
-                    title={
-                      booking.status === "CANCELLED"
-                        ? "Record refund"
-                        : "Record payment"
-                    }
-                  >
-                    <ValidatedForm
-                      className="record-form"
-                      onSubmit={transaction}
-                    >
-                      <div className="record-form-grid">
-                        <label>
-                          {t("Amount")} *
-                          <input
-                            required
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            value={amount}
-                            onChange={(event) => setAmount(event.target.value)}
-                          />
-                        </label>
-                        <label>
-                          {t("Method")}
-                          <select
-                            value={method}
-                            onChange={(event) =>
-                              setMethod(event.target.value as FinanceMethod)
-                            }
-                          >
-                            {[
-                              "CASH",
-                              "BANK_TRANSFER",
-                              "CARD",
-                              "UPI",
-                              "OTHER",
-                            ].map((value) => (
-                              <option key={value} value={value}>
-                                {value.replaceAll("_", " ")}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          {t("Reference")}
-                          <input
-                            value={reference}
-                            onChange={(event) =>
-                              setReference(event.target.value)
-                            }
-                          />
-                        </label>
-                      </div>
-                      <Button type="submit" loading={saving}>
-                        <Save size={15} />
-                        {t("Save record")}
-                      </Button>
-                    </ValidatedForm>
-                  </RecordSection>
-                )}
-                {booking.status !== "CONFIRMED" &&
-                  !(
-                    booking.status === "CANCELLED" &&
-                    refundableRemaining > 0 &&
-                    can("finance:refund")
-                  ) && (
-                    <RecordSection title="Booking status">
-                      <p>{t("This ticket has no available changes.")}</p>
-                    </RecordSection>
-                  )}
-              </>
+            {((booking.status === "CONFIRMED" && can("finance:payment")) ||
+              (booking.status === "CANCELLED" &&
+                refundableRemaining > 0 &&
+                can("finance:refund"))) && (
+              <RecordSection
+                title={
+                  booking.status === "CANCELLED"
+                    ? "Record refund"
+                    : "Record payment"
+                }
+              >
+                <ValidatedForm className="record-form" onSubmit={transaction}>
+                  <div className="record-form-grid">
+                    <label>
+                      {t("Amount")} *
+                      <input
+                        required
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={amount}
+                        onChange={(event) => setAmount(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      {t("Method")}
+                      <select
+                        value={method}
+                        onChange={(event) =>
+                          setMethod(event.target.value as FinanceMethod)
+                        }
+                      >
+                        {["CASH", "BANK_TRANSFER", "CARD", "UPI", "OTHER"].map(
+                          (value) => (
+                            <option key={value} value={value}>
+                              {value.replaceAll("_", " ")}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      {t("Reference")}
+                      <input
+                        value={reference}
+                        onChange={(event) => setReference(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <Button type="submit" loading={saving}>
+                    <Save size={15} />
+                    {t("Save record")}
+                  </Button>
+                </ValidatedForm>
+              </RecordSection>
             )}
+            {booking.status !== "CONFIRMED" &&
+              !(
+                booking.status === "CANCELLED" &&
+                refundableRemaining > 0 &&
+                can("finance:refund")
+              ) && (
+                <RecordSection title="Booking status">
+                  <p>{t("This ticket has no available changes.")}</p>
+                </RecordSection>
+              )}
           </>
         )
       )}
