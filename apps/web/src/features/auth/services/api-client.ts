@@ -227,6 +227,7 @@ export function register(data: {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string;
   password: string;
   confirmPassword: string;
   planSlug?: string;
@@ -369,8 +370,18 @@ export function acceptInvitation(token: string, password: string) {
 }
 export function completeOnboarding(data: {
   agencyName: string;
+  gstNumber?: string;
+  agencyCity?: string;
+  agencyState?: string;
+  agencyAddress?: string;
+  logoUrl?: string;
   branchName: string;
+  branchCode?: string;
+  city?: string;
+  state?: string;
+  address?: string;
   phone?: string;
+  email?: string;
 }) {
   return request<{ user: AuthUser }>("/api/auth/onboarding", {
     method: "POST",
@@ -379,6 +390,22 @@ export function completeOnboarding(data: {
 }
 export function getCurrentUser() {
   return request<AuthUser>("/api/auth/me");
+}
+export type AccessibleBranch = {
+  id: string;
+  name: string;
+  code: string;
+  city: string | null;
+  state: string | null;
+};
+export function getAccessibleBranches() {
+  return request<{ branches: AccessibleBranch[] }>("/api/auth/branches");
+}
+export function selectActiveBranch(branchId: string) {
+  return request<{ user: AuthUser }>("/api/auth/select-branch", {
+    method: "POST",
+    body: JSON.stringify({ branchId }),
+  });
 }
 export type ProfileDetails = {
   id: string;

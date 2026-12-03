@@ -22,11 +22,10 @@ export type UserWithAccess = User & {
   role: {
     code: string;
     name: string;
-    scope: any;
+    scope: "GLOBAL" | "BRANCH" | "PLATFORM" | "AGENCY";
     deletedAt?: Date | null;
     permissions: { permission: { code: string } }[];
   };
-  agency?: never;
   branch?: { status: string; deletedAt?: Date | null } | null;
 };
 
@@ -52,12 +51,11 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     lastName: user.lastName,
     role: user.role.code,
     roleName: standardRoleNames[user.role.code] ?? user.role.name,
-    roleScope:
-      ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(user.role.code)
-        ? "GLOBAL"
-        : ["AGENT", "BRANCH_ADMIN"].includes(user.role.code)
-          ? "BRANCH"
-          : user.role.scope,
+    roleScope: ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(user.role.code)
+      ? "GLOBAL"
+      : ["AGENT", "BRANCH_ADMIN"].includes(user.role.code)
+        ? "BRANCH"
+        : user.role.scope,
     agencyId: null,
     agencyName: "A-One",
     branchId: user.branchId,
@@ -70,7 +68,7 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
       ...(standardRolePermissions[user.role.code] ??
         user.role.permissions.map(({ permission }) => permission.code)),
     ],
-    onboardingCompleted: true,
+    onboardingCompleted: user.onboardingCompleted === true,
     walkthroughVersion: user.walkthroughVersion,
     walkthroughOutcome: user.walkthroughOutcome as
       "COMPLETED" | "SKIPPED" | null,
@@ -103,6 +101,31 @@ export function toSafeUser(context: AuthContext): SafeUser {
     billingAccess: context.billingAccess,
     billingPreviewEndsAt: context.billingPreviewEndsAt,
   };
+}
+
+export async function findUserByLoginIdentifier(identifier: string) {
+  const trimmed = identifier.trim();
+  if (trimmed.includes("@")) return findUserByEmail(trimmed);
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const lastTen = digits.slice(-10);
+  const candidates = await prisma.user.findMany({
+    where: {
+      deletedAt: null,
+      OR: [
+        { phone: trimmed },
+        { phone: `+${digits}` },
+        { phone: `+91${lastTen}` },
+        { phone: lastTen },
+      ],
+    },
+    take: 2,
+    include: {
+      role: { include: { permissions: { include: { permission: true } } } },
+      branch: { select: { status: true } },
+    },
+  });
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 export async function findUserByEmail(email: string) {
@@ -168,7 +191,7 @@ export async function verifySession(
   token: string,
   realm: "CUSTOMER" | "ADMIN" = "CUSTOMER",
 ) {
-  let payload: any;
+  let payload: Record<string, unknown>;
   try {
     const verified = await jwtVerify(token, secret, {
       algorithms: ["HS256"],
@@ -299,11 +322,13 @@ export async function registerUser(input: {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string;
   password: string;
   planSlug?: string;
   interval?: "monthly" | "yearly";
 }) {
   const email = input.email.toLowerCase().trim();
+  const phone = input.phone?.trim() || null;
   let role = await prisma.role.findFirst({
     where: { code: { in: ["ADMIN", "AGENCY_ADMIN"] } },
   });
@@ -321,7 +346,7 @@ export async function registerUser(input: {
   try {
     return await prisma.$transaction(async (transaction) => {
       let branch = await transaction.branch.findFirst({
-        where: { code: "MAIN" },
+        where: { code: { in: ["HQ-01", "MAIN"] }, deletedAt: null },
       });
       if (!branch) {
         branch = await transaction.branch.create({
@@ -337,10 +362,12 @@ export async function registerUser(input: {
           firstName: input.firstName.trim(),
           lastName: input.lastName.trim(),
           email,
+          phone,
           passwordHash,
           roleId: role.id,
           branchId: branch.id,
-          onboardingCompleted: true,
+          branchIds: [branch.id],
+          onboardingCompleted: false,
         },
         include: {
           role: { include: { permissions: { include: { permission: true } } } },
@@ -366,48 +393,107 @@ export async function registerUser(input: {
 
 export async function completeOnboarding(
   userId: string,
-  input: { agencyName: string; branchName: string; phone?: string },
+  input: {
+    agencyName: string;
+    gstNumber?: string;
+    agencyCity?: string;
+    agencyState?: string;
+    agencyAddress?: string;
+    logoUrl?: string;
+    branchName: string;
+    branchCode?: string;
+    city?: string;
+    state?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+  },
 ) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: { role: true },
   });
   if (!user) throw new Error("Onboarding account is invalid");
-  await prisma.$transaction([
-    prisma.companyProfile.upsert({
+  const normalizedCode = input.branchCode?.trim().toUpperCase();
+  const branchData = {
+    name: input.branchName.trim(),
+    ...(normalizedCode ? { code: normalizedCode } : {}),
+    ...(input.city?.trim() ? { city: input.city.trim() } : {}),
+    ...(input.state?.trim() ? { state: input.state.trim() } : {}),
+    ...(input.address?.trim() ? { address: input.address.trim() } : {}),
+    ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
+    ...(input.email?.trim() ? { email: input.email.trim().toLowerCase() } : {}),
+  };
+  const companyDetails = {
+    name: input.agencyName.trim() || "A-One",
+    isInitialized: true,
+    ...(input.gstNumber?.trim()
+      ? { gstNumber: input.gstNumber.trim().toUpperCase() }
+      : {}),
+    ...(input.agencyCity?.trim() ? { city: input.agencyCity.trim() } : {}),
+    ...(input.agencyState?.trim() ? { state: input.agencyState.trim() } : {}),
+    ...(input.agencyAddress?.trim()
+      ? { address: input.agencyAddress.trim() }
+      : {}),
+    ...(input.logoUrl?.trim() ? { logoUrl: input.logoUrl.trim() } : {}),
+    ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
+  };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.companyProfile.upsert({
       where: { id: "default" },
       create: {
         id: "default",
-        isInitialized: true,
-        name: input.agencyName.trim() || "A-One",
+        ...companyDetails,
       },
-      update: {
-        name: input.agencyName.trim() || "A-One",
-        isInitialized: true,
-      },
-    }),
-    ...(user.branchId
-      ? [
-          prisma.branch.update({
-            where: { id: user.branchId },
-            data: {
-              name: input.branchName.trim(),
-              phone: input.phone?.trim() || undefined,
-            },
-          }),
-        ]
-      : []),
-    prisma.user.update({
+      update: companyDetails,
+    });
+
+    let targetBranchId = user.branchId;
+    if (normalizedCode) {
+      const existingByCode = await tx.branch.findUnique({
+        where: { code: normalizedCode },
+      });
+      if (existingByCode && existingByCode.id !== user.branchId) {
+        throw new Error(`Branch code ${normalizedCode} is already in use`);
+      }
+      if (!existingByCode) {
+        const created = await tx.branch.create({
+          data: {
+            ...branchData,
+            code: normalizedCode,
+            status: "ACTIVE",
+          },
+        });
+        targetBranchId = created.id;
+      } else {
+        await tx.branch.update({
+          where: { id: existingByCode.id },
+          data: branchData,
+        });
+        targetBranchId = existingByCode.id;
+      }
+    } else if (user.branchId) {
+      await tx.branch.update({
+        where: { id: user.branchId },
+        data: branchData,
+      });
+    }
+
+    await tx.user.update({
       where: { id: userId },
       data: {
+        ...(targetBranchId
+          ? { branchId: targetBranchId, branchIds: [targetBranchId] }
+          : {}),
         phone: input.phone?.trim() || undefined,
         onboardingCompleted: true,
       },
-    }),
-  ]);
+    });
+  });
   const updated = await findUserById(userId);
   if (!updated) throw new Error("Unable to reload account");
-  return toAuthContext(updated as any);
+  return toAuthContext(updated);
 }
 
 function hashToken(token: string) {
@@ -677,4 +763,76 @@ export async function resetPassword(
       data: { revokedAt: new Date() },
     });
   });
+}
+
+export async function listAccessibleBranches(context: AuthContext) {
+  const isGlobal =
+    ["SUPER_ADMIN", "ADMIN", "AGENCY_ADMIN"].includes(context.role) ||
+    context.roleScope === "GLOBAL";
+  const allowedIds = context.branchIds?.length
+    ? context.branchIds
+    : context.branchId
+      ? [context.branchId]
+      : [];
+
+  return prisma.branch.findMany({
+    where: {
+      deletedAt: null,
+      status: "ACTIVE",
+      ...(!isGlobal ? { id: { in: allowedIds } } : {}),
+    },
+    orderBy: [{ name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      city: true,
+      state: true,
+    },
+  });
+}
+
+export async function selectActiveBranch(
+  context: AuthContext,
+  branchId: string,
+) {
+  const isGlobal =
+    ["SUPER_ADMIN", "ADMIN", "AGENCY_ADMIN"].includes(context.role) ||
+    context.roleScope === "GLOBAL";
+  const allowedIds = context.branchIds?.length
+    ? context.branchIds
+    : context.branchId
+      ? [context.branchId]
+      : [];
+
+  if (!isGlobal && !allowedIds.includes(branchId)) {
+    const forbidden = new Error(
+      "You do not have access to this branch",
+    ) as Error & { statusCode?: number; code?: string };
+    forbidden.statusCode = 403;
+    forbidden.code = "FORBIDDEN";
+    throw forbidden;
+  }
+
+  const branch = await prisma.branch.findFirst({
+    where: { id: branchId, deletedAt: null, status: "ACTIVE" },
+    select: { id: true, name: true, code: true },
+  });
+  if (!branch) {
+    const notFound = new Error("Branch not found or inactive") as Error & {
+      statusCode?: number;
+      code?: string;
+    };
+    notFound.statusCode = 404;
+    notFound.code = "NOT_FOUND";
+    throw notFound;
+  }
+
+  await prisma.user.update({
+    where: { id: context.userId },
+    data: { branchId: branch.id },
+  });
+  const updated = await findUserById(context.userId);
+  if (!updated) throw new Error("Unable to reload account");
+  return toAuthContext(updated);
 }

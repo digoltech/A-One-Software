@@ -14,7 +14,9 @@ import {
 } from "@traos/shared/team-access";
 import {
   createSession,
-  findUserByEmail,
+  findUserByLoginIdentifier,
+  listAccessibleBranches,
+  selectActiveBranch,
   toAuthContext,
   toSafeUser,
   verifyPassword,
@@ -30,7 +32,6 @@ import {
   resendEmailVerification,
   accountIsActive,
 } from "../services/auth.service.js";
-import { enqueueBillingJob } from "../services/billing.service.js";
 import { sendRegistrationConfirmation } from "../services/email.service.js";
 import { environment } from "../config/env.js";
 import { startLoginMfa } from "../services/account-security.service.js";
@@ -38,18 +39,20 @@ import { startLoginMfa } from "../services/account-security.service.js";
 const loginSchema = z.object({
   email: z
     .string()
-    .email()
-    .transform((value) => value.toLowerCase()),
+    .trim()
+    .min(3)
+    .transform((value) => (value.includes("@") ? value.toLowerCase() : value)),
   password: z.string().min(8),
 });
 const registerSchema = z
   .object({
     firstName: z.string().trim().min(2),
-    lastName: z.string().trim().min(2),
+    lastName: z.string().trim().min(1),
     email: z
       .string()
       .email()
       .transform((value) => value.toLowerCase()),
+    phone: z.string().trim().optional(),
     password: z.string().min(8),
     confirmPassword: z.string(),
     planSlug: z
@@ -65,8 +68,18 @@ const registerSchema = z
   });
 const onboardingSchema = z.object({
   agencyName: z.string().trim().min(2),
+  gstNumber: z.string().trim().max(24).optional(),
+  agencyCity: z.string().trim().optional(),
+  agencyState: z.string().trim().optional(),
+  agencyAddress: z.string().trim().optional(),
+  logoUrl: z.string().trim().max(1000).optional(),
   branchName: z.string().trim().min(2),
+  branchCode: z.string().trim().min(2).max(6).optional(),
+  city: z.string().trim().optional(),
+  state: z.string().trim().optional(),
+  address: z.string().trim().optional(),
   phone: z.string().trim().optional(),
+  email: z.string().trim().email().optional(),
 });
 const resetRequestSchema = z.object({
   email: z
@@ -88,12 +101,12 @@ export async function login(request: Request, response: Response) {
       response,
       400,
       "INVALID_REQUEST",
-      "Enter a valid email and password",
+      "Enter a valid email or mobile number and password",
     );
-  const user = await findUserByEmail(result.data.email);
+  const user = await findUserByLoginIdentifier(result.data.email);
   if (
     !user ||
-    !accountIsActive(user as any) ||
+    !accountIsActive(user) ||
     user.role.code === "SUPER_ADMIN" ||
     !(await verifyPassword(result.data.password, user.passwordHash))
   )
@@ -103,7 +116,7 @@ export async function login(request: Request, response: Response) {
       "INVALID_CREDENTIALS",
       "Invalid email or password",
     );
-  const context = toAuthContext(user as any);
+  const context = toAuthContext(user);
   const secondFactor = await startLoginMfa(user.id);
   if (secondFactor)
     return response.json({ success: true, data: { mfa: secondFactor } });
@@ -111,13 +124,44 @@ export async function login(request: Request, response: Response) {
   return response.json({ success: true, data: { user: toSafeUser(context) } });
 }
 
-export async function register(_request: Request, response: Response) {
-  return sendError(
-    response,
-    403,
-    "REGISTRATION_DISABLED",
-    "Public registration is disabled for this organization. Team members must be invited by an administrator.",
-  );
+export async function register(request: Request, response: Response) {
+  const parsed = registerSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return sendError(
+      response,
+      400,
+      "INVALID_REQUEST",
+      parsed.error.issues[0]?.message ?? "Enter valid registration details",
+    );
+  }
+  try {
+    const user = await registerUser(parsed.data);
+    const token = await createEmailVerificationToken(user.id);
+    const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(token)}`;
+    try {
+      await sendRegistrationConfirmation({
+        email: user.email,
+        firstName: user.firstName,
+        verificationUrl,
+      });
+    } catch (emailError) {
+      console.error("Registration confirmation email failed", emailError);
+    }
+    const context = toAuthContext(user);
+    setAuthCookie(response, await createSession(context), context.role);
+    return response.status(201).json({
+      success: true,
+      data: { user: toSafeUser(context) },
+    });
+  } catch (error) {
+    const item = error as { statusCode?: number; code?: string };
+    return sendError(
+      response,
+      item.statusCode ?? 400,
+      item.code ?? "REGISTRATION_FAILED",
+      error instanceof Error ? error.message : "Unable to create account",
+    );
+  }
 }
 
 export async function confirmEmail(request: Request, response: Response) {
@@ -368,6 +412,37 @@ export async function resendVerification(request: Request, response: Response) {
     success: true,
     data: { sent: Boolean(pending), alreadyVerified: !pending },
   });
+}
+
+export async function accessibleBranches(request: Request, response: Response) {
+  const branches = await listAccessibleBranches(request.auth!);
+  return response.json({ success: true, data: { branches } });
+}
+
+export async function chooseActiveBranch(request: Request, response: Response) {
+  const parsed = z
+    .object({ branchId: z.string().min(1) })
+    .safeParse(request.body);
+  if (!parsed.success)
+    return sendError(response, 400, "INVALID_REQUEST", "Select a valid branch");
+  try {
+    const context = await selectActiveBranch(
+      request.auth!,
+      parsed.data.branchId,
+    );
+    return response.json({
+      success: true,
+      data: { user: toSafeUser(context) },
+    });
+  } catch (error) {
+    const item = error as { statusCode?: number; code?: string };
+    return sendError(
+      response,
+      item.statusCode ?? 400,
+      item.code ?? "BRANCH_SELECTION_FAILED",
+      error instanceof Error ? error.message : "Unable to select branch",
+    );
+  }
 }
 
 export async function logout(request: Request, response: Response) {

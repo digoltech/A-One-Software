@@ -7,7 +7,7 @@ export type AuthUser = {
   lastName: string;
   role: RoleCode;
   roleName?: string;
-  roleScope?: "PLATFORM" | "AGENCY" | "BRANCH";
+  roleScope?: "GLOBAL" | "PLATFORM" | "AGENCY" | "BRANCH";
   agencyId: string | null;
   agencyName?: string | null;
   branchId: string | null;
