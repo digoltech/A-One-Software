@@ -542,32 +542,11 @@ html[data-motion="reduced"] .app-shell > .sidebar {
   outline: 2px solid #d60a22;
   outline-offset: 3px;
 }
-.app-shell > .sidebar.workspace-sidebar .sidebar-aone-logo {
-  display: inline-grid;
-  gap: 3px;
-}
-.app-shell > .sidebar.workspace-sidebar .sidebar-aone-wordmark {
-  color: #141923;
-  font-family: var(--font-display), var(--font-manrope), sans-serif;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.05em;
-}
-.app-shell > .sidebar.workspace-sidebar .sidebar-aone-wordmark span {
-  color: #d60a22;
-}
-.app-shell > .sidebar.workspace-sidebar .sidebar-aone-tagline {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #d60a22;
-  color: #ffffff;
-  font-size: 7px;
-  font-weight: 800;
-  letter-spacing: 0.11em;
-  line-height: 1.25;
-  white-space: nowrap;
+.app-shell > .sidebar.workspace-sidebar .sidebar-aone-logo-img {
+  display: block;
+  width: 120px;
+  height: auto;
+  object-fit: contain;
 }
 .app-shell > .sidebar.workspace-sidebar .sidebar-collapse-toggle {
   display: inline-flex;
@@ -986,9 +965,9 @@ html[data-motion="reduced"] .app-shell > .sidebar {
 
 @media (min-width: 901px) {
   .app-shell > .sidebar.workspace-sidebar {
-    width: 256px;
-    flex: 0 0 256px;
-    padding: 18px 14px 14px;
+    width: 218px;
+    flex: 0 0 218px;
+    padding: 16px 12px 14px;
     overflow: visible;
     transition:
       width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
@@ -1147,8 +1126,10 @@ html[data-theme="dark"] .app-shell > .sidebar.workspace-sidebar {
 html[data-theme="dark"]
   .app-shell
   > .sidebar.workspace-sidebar
-  .sidebar-aone-wordmark {
-  color: var(--ink);
+  .sidebar-aone-logo-img {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #ffffff;
 }
 html[data-theme="dark"]
   .app-shell

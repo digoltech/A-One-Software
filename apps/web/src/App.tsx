@@ -6,6 +6,7 @@ import { Translate } from "./i18n/Translate";
 import { cn } from "./lib/utils";
 import "./styles/section-header.css";
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { NotificationQuickView } from "./features/management/NotificationQuickView";
 import { BrowserPushLoginPrompt } from "./features/management/BrowserPushPrompt";
@@ -636,14 +637,14 @@ export function Shell({ children }: { children: ReactNode }) {
               aria-label={t("Go to dashboard")}
               onClick={() => setMobileOpen(false)}
             >
-              <span className="sidebar-aone-logo" aria-hidden="true">
-                <span className="sidebar-aone-wordmark">
-                  A<span>ONE</span>
-                </span>
-                <span className="sidebar-aone-tagline">
-                  ALL INDIA TOUR ORGANISERS
-                </span>
-              </span>
+              <Image
+                src="/aone-logo.png"
+                alt="A-One Tourism — All India Tour Organisers"
+                width={124}
+                height={54}
+                className="sidebar-aone-logo-img"
+                priority
+              />
             </Link>
             <h2 id="mobile-more-title" className="mobile-more-title">
               {t("More")}
