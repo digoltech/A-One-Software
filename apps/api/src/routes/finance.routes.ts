@@ -49,16 +49,51 @@ financeRouter.post(
   requirePermission("finance:settlement"),
   controller.settlement,
 );
-financeRouter.get("/finance/commissions", requirePermission("finance:read"), controller.commissionReport);
-financeRouter.get("/finance/commissions/settlements", requirePermission("finance:read"), controller.commissionHistory);
-financeRouter.post("/finance/commissions/preview", requirePermission("finance:settlement"), controller.commissionPreview);
-financeRouter.post("/finance/commissions/settlements", requirePermission("finance:settlement"), controller.commissionSettle);
+financeRouter.get(
+  "/finance/commissions",
+  requirePermission("finance:read"),
+  controller.commissionReport,
+);
+financeRouter.get(
+  "/finance/commissions/settlements",
+  requirePermission("finance:read"),
+  controller.commissionHistory,
+);
+financeRouter.post(
+  "/finance/commissions/preview",
+  requirePermission("finance:settlement"),
+  controller.commissionPreview,
+);
+financeRouter.post(
+  "/finance/commissions/settlements",
+  requirePermission("finance:settlement"),
+  controller.commissionSettle,
+);
+financeRouter.get(
+  "/finance/overview",
+  requirePermission("finance:read"),
+  controller.overview,
+);
+financeRouter.get(
+  "/finance/payments",
+  requirePermission("finance:read"),
+  controller.payments,
+);
+financeRouter.get(
+  "/finance/vouchers/:id",
+  requirePermission("finance:read"),
+  controller.voucher,
+);
 financeRouter.get(
   "/finance/ledger",
   requirePermission("finance:read"),
   controller.ledger,
 );
-financeRouter.get("/finance/ledger/:id", requirePermission("finance:read"), controller.ledgerRecord);
+financeRouter.get(
+  "/finance/ledger/:id",
+  requirePermission("finance:read"),
+  controller.ledgerRecord,
+);
 financeRouter.get(
   "/finance/cancellations",
   requirePermission("finance:read"),
