@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Download,
-  Filter,
-  Info,
   LoaderCircle,
   Plus,
   Search,
   Share2,
+  SlidersHorizontal,
   Ticket,
+  Trash2,
   X,
 } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
@@ -40,34 +43,17 @@ import { SectionHeader } from "../../ui/SectionHeader";
 import { Badge } from "../../ui/Badge";
 import {
   getBookingByPnr,
-  getBookingDrafts,
   getBookings,
-  releaseTourHold,
   type BookingRecord,
 } from "../auth/services/api-client";
 import { cancelBookingFinance } from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { BookingShareModal } from "./BookingShareModal";
-import {
-  deleteLocalBookingDraft,
-  formatDraftRelativeTime,
-  loadLocalBookingDrafts,
-} from "./booking-drafts";
-
-type UnifiedDraftItem = {
-  id: string;
-  tripId: string;
-  tripCode: string;
-  packageName: string;
-  customerLabel: string;
-  stepLabel: string;
-  stepIndex: number;
-  updatedAt: string;
-  holdToken?: string | null;
-  isLocal: boolean;
-};
 
 type PeriodFilter = "" | "today" | "yesterday" | "week" | "month";
+type TicketSortKey =
+  "pnr" | "customer" | "package" | "passengers" | "amount" | "status";
+type SortDir = "asc" | "desc";
 
 function todayInIndia() {
   return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -135,7 +121,6 @@ export function BookingHistory({
   const locale = useFormattingLocale();
   const confirm = useConfirmation();
   const preferredPageSize = useTablePageSize();
-  const [activeTab, setActiveTab] = useState<"all" | "drafts">("all");
   const [pnr, setPnr] = useState(initialSearch);
   const [tripCode, setTripCode] = useState("");
   const [selectedTripId, setSelectedTripId] = useState("");
@@ -146,28 +131,27 @@ export function BookingHistory({
   const [employeeFilter, setEmployeeFilter] = useState("");
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [selectedDownloadOpen, setSelectedDownloadOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
+  const selectedDownloadRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [todayCount, setTodayCount] = useState(0);
   const [totalAllCount, setTotalAllCount] = useState(0);
-  const [draftCount, setDraftCount] = useState(0);
   const [packageOptions, setPackageOptions] = useState<
     { id: string; tripCode: string; name: string }[]
   >([]);
   const [rows, setRows] = useState<BookingRecord[]>([]);
-  const [drafts, setDrafts] = useState<UnifiedDraftItem[]>([]);
-  const [draftsLoading, setDraftsLoading] = useState(false);
-  const [draftSearch, setDraftSearch] = useState("");
-  const [draftPeriod, setDraftPeriod] = useState<"" | "today" | "week">("");
-  const [draftStepFilter, setDraftStepFilter] = useState("");
-  const [draftFilterOpen, setDraftFilterOpen] = useState(false);
-  const [draftDownloadOpen, setDraftDownloadOpen] = useState(false);
-  const draftDownloadRef = useRef<HTMLDivElement>(null);
-  const [removingDraftId, setRemovingDraftId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedMap, setSelectedMap] = useState<Record<string, BookingRecord>>(
+    {},
+  );
+  const [sortKey, setSortKey] = useState<TicketSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
@@ -249,10 +233,6 @@ export function BookingHistory({
       if (typeof result.meta.totalAllCount === "number") {
         setTotalAllCount(result.meta.totalAllCount);
       }
-      if (typeof result.meta.draftCount === "number") {
-        const localCount = loadLocalBookingDrafts().length;
-        setDraftCount(Math.max(result.meta.draftCount, localCount));
-      }
       if (Array.isArray(result.meta.packageOptions)) {
         setPackageOptions(result.meta.packageOptions);
       }
@@ -278,75 +258,6 @@ export function BookingHistory({
     tripCode,
   ]);
 
-  const loadDrafts = useCallback(async () => {
-    setDraftsLoading(true);
-    setError("");
-    try {
-      const localList = loadLocalBookingDrafts();
-      const serverList = await getBookingDrafts().catch(() => []);
-      const localHoldTokens = new Set(
-        localList.map((d) => d.holdToken).filter(Boolean),
-      );
-      const localTripIds = new Set(localList.map((d) => d.tripId));
-      const merged: UnifiedDraftItem[] = [
-        ...localList.map((d) => ({
-          id: d.id,
-          tripId: d.tripId,
-          tripCode: d.tripCode,
-          packageName: d.packageName,
-          customerLabel: d.customerLabel,
-          stepLabel: d.stepLabel,
-          stepIndex: d.stepIndex,
-          updatedAt: d.updatedAt,
-          holdToken: d.holdToken,
-          isLocal: true,
-        })),
-        ...serverList
-          .filter(
-            (s) => !localHoldTokens.has(s.token) && !localTripIds.has(s.tripId),
-          )
-          .map((s) => ({
-            id: s.id,
-            tripId: s.tripId,
-            tripCode: s.tripCode,
-            packageName: s.packageName,
-            customerLabel: `${s.quantity} ${s.quantity === 1 ? "traveller" : "travellers"}`,
-            stepLabel: "Step 2: Places",
-            stepIndex: 0,
-            updatedAt: s.expiresAt,
-            holdToken: s.token,
-            isLocal: false,
-          })),
-      ].sort(
-        (a, b) => Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || ""),
-      );
-      setDrafts(merged);
-      setDraftCount(merged.length);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("Unable to load booking drafts"),
-      );
-    } finally {
-      setDraftsLoading(false);
-    }
-  }, []);
-
-  async function handleRemoveDraft(draft: UnifiedDraftItem) {
-    if (removingDraftId) return;
-    setRemovingDraftId(draft.id);
-    try {
-      if (draft.isLocal) deleteLocalBookingDraft(draft.id);
-      if (draft.holdToken) {
-        await releaseTourHold(draft.holdToken).catch(() => undefined);
-      }
-      await loadDrafts();
-    } finally {
-      setRemovingDraftId(null);
-    }
-  }
-
   async function cancelSelected(
     selectedRows: BookingRecord[],
     clearSelection: () => void,
@@ -354,7 +265,12 @@ export function BookingHistory({
     const confirmedRows = selectedRows.filter(
       (row) => row.status === "CONFIRMED",
     );
-    if (!confirmedRows.length || bulkCancelling) return;
+    if (!confirmedRows.length || bulkCancelling) {
+      if (selectedRows.length && !confirmedRows.length) {
+        setError("Selected bookings are already cancelled.");
+      }
+      return;
+    }
     const accepted = await confirm({
       title: `Cancel ${confirmedRows.length} selected booking${confirmedRows.length === 1 ? "" : "s"}?`,
       description: `This cancels ${confirmedRows.map((row) => row.pnr).join(", ")}. Eligible refunds will be recorded automatically with no cancellation fee. Booking and payment history will be retained.`,
@@ -381,6 +297,54 @@ export function BookingHistory({
     }
   }
 
+  async function exportBookingList(
+    title: string,
+    exportData: BookingRecord[],
+    format: ExportFormat,
+  ) {
+    await downloadTable(
+      title,
+      [
+        { header: "PNR", values: exportData.map((item) => item.pnr) },
+        {
+          header: "Customer",
+          values: exportData.map((item) => primaryPassengerName(item)),
+        },
+        {
+          header: "Tour package",
+          values: exportData.map(
+            (item) =>
+              `${packageLabel(item)} · ${formatShortDate(item.trip.travelDate, locale)}`,
+          ),
+        },
+        {
+          header: "Passengers",
+          values: exportData.map((item) => passengersSummary(item)),
+        },
+        {
+          header: "Amount",
+          values: exportData.map(
+            (item) =>
+              `${item.currency} ${formatDecimal(Number(item.totalAmount))}`,
+          ),
+        },
+        {
+          header: "Status",
+          values: exportData.map((item) => {
+            if (item.cancellationRequest?.status === "PENDING")
+              return "Cancel request";
+            if (isCancelledBooking(item)) return "Cancelled";
+            if ((item.dueAmount ?? 0) > 0.01)
+              return `Due ${item.currency} ${Math.round(item.dueAmount ?? 0)}`;
+            return "Confirmed";
+          }),
+        },
+      ],
+      format,
+      todayInIndia(),
+    );
+  }
+
   async function handleExport(format: ExportFormat) {
     if (exporting) return;
     setExporting(true);
@@ -400,52 +364,32 @@ export function BookingHistory({
           ...(employeeFilter ? { employee: employeeFilter } : {}),
         }),
       );
-      await downloadTable(
-        "Bookings",
-        [
-          { header: "PNR", values: allRows.map((item) => item.pnr) },
-          {
-            header: "Customer",
-            values: allRows.map((item) => primaryPassengerName(item)),
-          },
-          {
-            header: "Tour package",
-            values: allRows.map(
-              (item) =>
-                `${packageLabel(item)} · ${formatShortDate(item.trip.travelDate, locale)}`,
-            ),
-          },
-          {
-            header: "Passengers",
-            values: allRows.map((item) => passengersSummary(item)),
-          },
-          {
-            header: "Amount",
-            values: allRows.map(
-              (item) =>
-                `${item.currency} ${formatDecimal(Number(item.totalAmount))}`,
-            ),
-          },
-          {
-            header: "Status",
-            values: allRows.map((item) => {
-              if (item.cancellationRequest?.status === "PENDING")
-                return "Cancel request";
-              if (isCancelledBooking(item)) return "Cancelled";
-              if ((item.dueAmount ?? 0) > 0.01)
-                return `Due ${item.currency} ${Math.round(item.dueAmount ?? 0)}`;
-              return "Confirmed";
-            }),
-          },
-        ],
-        format,
-        todayInIndia(),
-      );
+      await exportBookingList("Bookings", allRows, format);
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
           : localizeText("Unable to export bookings"),
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleExportSelected(format: ExportFormat) {
+    setSelectedDownloadOpen(false);
+    const chosen = selectedIds
+      .map((id) => selectedMap[id] ?? rows.find((row) => row.id === id))
+      .filter((item): item is BookingRecord => Boolean(item));
+    if (!chosen.length || exporting) return;
+    setExporting(true);
+    try {
+      await exportBookingList("Bookings-Selected", chosen, format);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to export selected bookings"),
       );
     } finally {
       setExporting(false);
@@ -458,15 +402,7 @@ export function BookingHistory({
   }, [load]);
 
   useEffect(() => {
-    if (activeTab === "drafts") {
-      const timer = window.setTimeout(() => void loadDrafts(), 0);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [activeTab, loadDrafts]);
-
-  useEffect(() => {
-    if (!downloadMenuOpen && !draftDownloadOpen) return;
+    if (!downloadMenuOpen && !selectedDownloadOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (
         downloadMenuRef.current &&
@@ -475,78 +411,145 @@ export function BookingHistory({
         setDownloadMenuOpen(false);
       }
       if (
-        draftDownloadRef.current &&
-        !draftDownloadRef.current.contains(event.target as Node)
+        selectedDownloadRef.current &&
+        !selectedDownloadRef.current.contains(event.target as Node)
       ) {
-        setDraftDownloadOpen(false);
+        setSelectedDownloadOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDownloadMenuOpen(false);
+        setSelectedDownloadOpen(false);
       }
     };
     document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [downloadMenuOpen, draftDownloadOpen]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [downloadMenuOpen, selectedDownloadOpen]);
 
-  const filteredDrafts = useMemo(() => {
-    const q = draftSearch.trim().toLowerCase();
-    const tz = "Asia/Kolkata";
-    const dayFmt = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
+  const sortedRows = useMemo(() => {
+    if (!sortKey) return rows;
+    const factor = sortDir === "asc" ? 1 : -1;
+    const statusLabel = (row: BookingRecord) => {
+      if (row.cancellationRequest?.status === "PENDING")
+        return "Cancel request";
+      if (row.status === "CANCELLED" || row.trip.status === "CANCELLED")
+        return "Cancelled";
+      if ((row.dueAmount ?? 0) > 0.01) return "Payment due";
+      return "Confirmed";
+    };
+    return [...rows].sort((left, right) => {
+      let cmp = 0;
+      if (sortKey === "pnr") {
+        cmp = left.pnr.localeCompare(right.pnr, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      } else if (sortKey === "customer") {
+        cmp = primaryPassengerName(left).localeCompare(
+          primaryPassengerName(right),
+          undefined,
+          { sensitivity: "base" },
+        );
+      } else if (sortKey === "package") {
+        cmp = packageLabel(left).localeCompare(packageLabel(right), undefined, {
+          sensitivity: "base",
+        });
+      } else if (sortKey === "passengers") {
+        cmp = left.passengers.length - right.passengers.length;
+      } else if (sortKey === "amount") {
+        cmp = Number(left.totalAmount) - Number(right.totalAmount);
+      } else if (sortKey === "status") {
+        cmp = statusLabel(left).localeCompare(statusLabel(right), undefined, {
+          sensitivity: "base",
+        });
+      }
+      return cmp * factor;
     });
-    const todayKey = today;
-    const weekAgoMs = Date.parse(`${today}T00:00:00+05:30`) - 7 * 86_400_000;
+  }, [rows, sortKey, sortDir]);
 
-    return drafts.filter((item) => {
-      if (q) {
-        const hay =
-          `${item.packageName} ${item.customerLabel} ${item.tripCode} ${item.stepLabel}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (draftStepFilter && String(item.stepIndex) !== draftStepFilter) {
-        return false;
-      }
-      if (draftPeriod === "today") {
-        const d = new Date(item.updatedAt);
-        if (Number.isNaN(d.getTime()) || dayFmt.format(d) !== todayKey) {
-          return false;
-        }
-      } else if (draftPeriod === "week") {
-        const ms = Date.parse(item.updatedAt);
-        if (!Number.isFinite(ms) || ms < weekAgoMs) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [drafts, draftSearch, draftStepFilter, draftPeriod, today]);
+  const allPageSelected =
+    sortedRows.length > 0 &&
+    sortedRows.every((row) => selectedIds.includes(row.id));
+  const somePageSelected =
+    sortedRows.some((row) => selectedIds.includes(row.id)) && !allPageSelected;
 
-  async function handleExportDrafts(format: ExportFormat) {
-    setDraftDownloadOpen(false);
-    await downloadTable(
-      "Booking-Drafts",
-      [
-        {
-          header: "Draft",
-          values: filteredDrafts.map(
-            (d) => `${d.packageName} · ${d.customerLabel}`,
-          ),
-        },
-        {
-          header: "Saved at",
-          values: filteredDrafts.map((d) => d.stepLabel),
-        },
-        {
-          header: "Last saved",
-          values: filteredDrafts.map((d) =>
-            formatDraftRelativeTime(d.updatedAt, locale),
-          ),
-        },
-      ],
-      format,
-      todayInIndia(),
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = somePageSelected;
+    }
+  }, [somePageSelected]);
+
+  function toggleSort(nextKey: TicketSortKey) {
+    if (sortKey === nextKey) {
+      setSortDir((curr) => (curr === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(nextKey);
+      setSortDir("asc");
+    }
+  }
+
+  function renderSortIcon(key: TicketSortKey) {
+    if (sortKey !== key) return <ArrowUpDown size={13} aria-hidden="true" />;
+    return sortDir === "asc" ? (
+      <ArrowUp size={13} aria-hidden="true" />
+    ) : (
+      <ArrowDown size={13} aria-hidden="true" />
     );
   }
+
+  function toggleRowSelection(row: BookingRecord) {
+    setSelectedIds((prev) =>
+      prev.includes(row.id)
+        ? prev.filter((item) => item !== row.id)
+        : [...prev, row.id],
+    );
+    setSelectedMap((prev) => {
+      const next = { ...prev };
+      if (next[row.id]) delete next[row.id];
+      else next[row.id] = row;
+      return next;
+    });
+  }
+
+  function toggleAllPage() {
+    if (allPageSelected) {
+      const pageSet = new Set(sortedRows.map((row) => row.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+      setSelectedMap((prev) => {
+        const next = { ...prev };
+        sortedRows.forEach((row) => delete next[row.id]);
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const merged = new Set(prev);
+        sortedRows.forEach((row) => merged.add(row.id));
+        return [...merged];
+      });
+      setSelectedMap((prev) => {
+        const next = { ...prev };
+        sortedRows.forEach((row) => {
+          next[row.id] = row;
+        });
+        return next;
+      });
+    }
+  }
+
+  function clearSelection() {
+    setSelectedIds([]);
+    setSelectedMap({});
+    setSelectedDownloadOpen(false);
+  }
+
+  const selectedRecords = selectedIds
+    .map((id) => selectedMap[id] ?? rows.find((row) => row.id === id))
+    .filter((item): item is BookingRecord => Boolean(item));
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(todayInIndia()), 60_000);
@@ -782,16 +785,45 @@ export function BookingHistory({
             <Translate text="All bookings" />
           </h1>
           <p className="tickets-subtitle">
-            {activeTab === "drafts" ? (
-              <Translate text="Incomplete bookings, finish later" />
-            ) : (
-              <>
-                Today {todayCount.toLocaleString(locale)} · Total{" "}
-                {totalAllCount.toLocaleString(locale)}
-              </>
-            )}
+            Today {todayCount.toLocaleString(locale)} · Total{" "}
+            {totalAllCount.toLocaleString(locale)}
           </p>
         </div>
+      </header>
+
+      <div className="tickets-toolbar">
+        <div className="tickets-search-wrap">
+          <Search
+            size={16}
+            className="tickets-search-icon"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            className="tickets-search-input"
+            value={pnr}
+            onChange={(event) => {
+              setPnr(event.target.value);
+              setPage(1);
+            }}
+            placeholder={t("Search PNR, name or phone")}
+            aria-label={t("Search PNR, name or phone")}
+          />
+          {pnr && (
+            <button
+              type="button"
+              className="tickets-search-clear"
+              aria-label="Clear search"
+              onClick={() => {
+                setPnr("");
+                setPage(1);
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
         {canCreateBooking && (
           <Link
             prefetch={false}
@@ -800,449 +832,447 @@ export function BookingHistory({
           >
             <Plus size={16} aria-hidden="true" />
             <span>
-              <Translate text="New booking" />
+              <Translate text="Add booking" />
             </span>
           </Link>
         )}
-      </header>
 
-      <div className="tickets-tabs" role="tablist" aria-label="Booking view">
+        <div className="tickets-download-wrap" ref={downloadMenuRef}>
+          <button
+            type="button"
+            className="tickets-download-button"
+            disabled={exporting}
+            aria-expanded={downloadMenuOpen}
+            onClick={() => setDownloadMenuOpen((open) => !open)}
+          >
+            {exporting ? (
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+            ) : (
+              <Download size={15} aria-hidden="true" />
+            )}
+            <span>
+              <Translate text={exporting ? "Exporting…" : "Download"} />
+            </span>
+          </button>
+          {downloadMenuOpen && (
+            <div className="tickets-download-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("csv")}
+              >
+                CSV (.csv)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("xlsx")}
+              >
+                Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExport("pdf")}
+              >
+                PDF (.pdf)
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="tickets-dropdown-row">
+        <select
+          aria-label="Filter by date"
+          className="tickets-dropdown"
+          value={period}
+          onChange={(event) => {
+            setPeriod(event.target.value as PeriodFilter);
+            setPage(1);
+          }}
+        >
+          <option value="">All dates</option>
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="week">This week</option>
+          <option value="month">This month</option>
+        </select>
+
+        <select
+          aria-label="Filter by status"
+          className="tickets-dropdown"
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All statuses</option>
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="PAYMENT_DUE">Payment due</option>
+          <option value="CANCELLATION_REQUEST">Cancel request</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+
+        <select
+          aria-label="Filter by tour package"
+          className="tickets-dropdown"
+          value={selectedTripId}
+          onChange={(event) => {
+            setSelectedTripId(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All packages</option>
+          {packageOptions.map((pkg) => (
+            <option key={pkg.id} value={pkg.id}>
+              {pkg.name}
+            </option>
+          ))}
+        </select>
+
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === "all"}
-          className={`tickets-tab ${activeTab === "all" ? "is-active" : ""}`}
-          onClick={() => setActiveTab("all")}
+          className={`tickets-more-button ${filterDrawerOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          aria-expanded={filterDrawerOpen}
+          onClick={() => setFilterDrawerOpen((open) => !open)}
         >
-          <Translate text="All" />
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "drafts"}
-          className={`tickets-tab ${activeTab === "drafts" ? "is-active" : ""}`}
-          onClick={() => setActiveTab("drafts")}
-        >
-          <Translate text="Drafts" /> ({draftCount})
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>More</span>
+          {hasAdvancedFilter && (
+            <span className="tickets-filter-dot" aria-hidden="true" />
+          )}
         </button>
       </div>
 
-      {activeTab === "all" ? (
-        <>
-          <div className="tickets-toolbar">
-            <div className="tickets-search-wrap">
-              <Search
-                size={16}
-                className="tickets-search-icon"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                className="tickets-search-input"
-                value={pnr}
-                onChange={(event) => {
-                  setPnr(event.target.value);
-                  setPage(1);
-                }}
-                placeholder={t("Search PNR, name or phone")}
-                aria-label={t("Search PNR, name or phone")}
-              />
-              {pnr && (
-                <button
-                  type="button"
-                  className="tickets-search-clear"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setPnr("");
-                    setPage(1);
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
+      {filterDrawerOpen && (
+        <div className="tickets-advanced-filters">
+          <label>
+            <span>Branch</span>
+            <select
+              value={branchFilter}
+              onChange={(event) => {
+                setBranchFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All branches</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Staff</span>
+            <select
+              value={employeeFilter}
+              onChange={(event) => {
+                setEmployeeFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All staff</option>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.name}>
+                  {employee.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Travel date</span>
+            <input
+              type="date"
+              value={date}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <label>
+            <span>Trip code</span>
+            <input
+              type="text"
+              value={tripCode}
+              placeholder="e.g. TRP-102"
+              onChange={(event) => {
+                setTripCode(event.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          {hasAnyFilter && (
             <button
               type="button"
-              className={`tickets-filter-button ${filterDrawerOpen || hasAdvancedFilter ? "is-active" : ""}`}
-              aria-expanded={filterDrawerOpen}
-              onClick={() => setFilterDrawerOpen((open) => !open)}
+              className="tickets-reset-button"
+              onClick={resetAllFilters}
             >
-              <Filter size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Filter" />
-              </span>
-              {hasAdvancedFilter && (
-                <span className="tickets-filter-dot" aria-hidden="true" />
-              )}
+              Clear all
             </button>
+          )}
+        </div>
+      )}
 
-            <div className="tickets-download-wrap" ref={downloadMenuRef}>
-              <button
-                type="button"
-                className="tickets-download-button"
-                disabled={exporting}
-                aria-expanded={downloadMenuOpen}
-                onClick={() => setDownloadMenuOpen((open) => !open)}
-              >
-                {exporting ? (
-                  <LoaderCircle size={15} className="spin" aria-hidden="true" />
-                ) : (
-                  <Download size={15} aria-hidden="true" />
-                )}
-                <span>
-                  <Translate text={exporting ? "Exporting…" : "Download"} />
-                </span>
-              </button>
-              {downloadMenuOpen && (
-                <div className="tickets-download-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("csv")}
-                  >
-                    CSV (.csv)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("xlsx")}
-                  >
-                    Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("pdf")}
-                  >
-                    PDF (.pdf)
-                  </button>
-                </div>
-              )}
-            </div>
+      <div
+        className="tickets-selection-bar"
+        role="region"
+        aria-label="Bulk selection actions"
+      >
+        <span
+          className={`tickets-selection-count ${selectedIds.length > 0 ? "has-selection" : ""}`}
+        >
+          {selectedIds.length} selected
+        </span>
+
+        <div className="tickets-bulk-actions">
+          <div className="tickets-bulk-wrap" ref={selectedDownloadRef}>
+            <button
+              type="button"
+              className="tickets-bulk-btn"
+              disabled={selectedIds.length === 0 || exporting}
+              aria-expanded={selectedDownloadOpen}
+              onClick={() => setSelectedDownloadOpen((open) => !open)}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Download selected</span>
+            </button>
+            {selectedDownloadOpen && selectedIds.length > 0 && (
+              <div className="tickets-download-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("csv")}
+                >
+                  CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("xlsx")}
+                >
+                  Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("pdf")}
+                >
+                  PDF (.pdf)
+                </button>
+              </div>
+            )}
           </div>
 
-          {filterDrawerOpen && (
-            <div className="tickets-advanced-filters">
-              <label>
-                <span>Branch</span>
-                <select
-                  value={branchFilter}
-                  onChange={(event) => {
-                    setBranchFilter(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All branches</option>
-                  {branches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Staff</span>
-                <select
-                  value={employeeFilter}
-                  onChange={(event) => {
-                    setEmployeeFilter(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All staff</option>
-                  {employees.map((employee) => (
-                    <option key={employee.id} value={employee.name}>
-                      {employee.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Travel date</span>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(event) => {
-                    setDate(event.target.value);
-                    setPage(1);
-                  }}
-                />
-              </label>
-              <label>
-                <span>Trip code</span>
-                <input
-                  type="text"
-                  value={tripCode}
-                  placeholder="e.g. TRP-102"
-                  onChange={(event) => {
-                    setTripCode(event.target.value);
-                    setPage(1);
-                  }}
-                />
-              </label>
-              {hasAnyFilter && (
-                <button
-                  type="button"
-                  className="tickets-reset-button"
-                  onClick={resetAllFilters}
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="tickets-chips-stack">
-            <div
-              className="tickets-chip-row"
-              role="group"
-              aria-label="Booking date range"
-            >
-              {(
-                [
-                  { id: "", label: "All dates" },
-                  { id: "today", label: "Today" },
-                  { id: "yesterday", label: "Yesterday" },
-                  { id: "week", label: "This week" },
-                  { id: "month", label: "This month" },
-                ] as { id: PeriodFilter; label: string }[]
-              ).map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className={`tickets-chip ${period === item.id ? "is-active" : ""}`}
-                  onClick={() => {
-                    setPeriod(item.id);
-                    setPage(1);
-                  }}
-                >
-                  <Translate text={item.label} />
-                </button>
-              ))}
-            </div>
-
-            <div
-              className="tickets-chip-row"
-              role="group"
-              aria-label="Booking status"
-            >
-              {[
-                { id: "", label: "All" },
-                { id: "CONFIRMED", label: "Confirmed" },
-                { id: "PAYMENT_DUE", label: "Payment due" },
-                { id: "CANCELLATION_REQUEST", label: "Cancel request" },
-                { id: "CANCELLED", label: "Cancelled" },
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className={`tickets-chip ${status === item.id ? "is-active" : ""}`}
-                  onClick={() => {
-                    setStatus(item.id);
-                    setPage(1);
-                  }}
-                >
-                  <Translate text={item.label} />
-                </button>
-              ))}
-            </div>
-
-            <div
-              className="tickets-chip-row"
-              role="group"
-              aria-label="Tour package filter"
-            >
-              <button
-                type="button"
-                className={`tickets-chip ${selectedTripId === "" ? "is-active" : ""}`}
-                onClick={() => {
-                  setSelectedTripId("");
-                  setPage(1);
-                }}
-              >
-                Package: All
-              </button>
-              {packageOptions.map((pkg) => (
-                <button
-                  key={pkg.id}
-                  type="button"
-                  className={`tickets-chip ${selectedTripId === pkg.id ? "is-active" : ""}`}
-                  onClick={() => {
-                    setSelectedTripId((curr) =>
-                      curr === pkg.id ? "" : pkg.id,
-                    );
-                    setPage(1);
-                  }}
-                >
-                  {pkg.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {error && (
-            <div className="state-message state-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <div className="tickets-table-card">
-            {loading ? (
-              <div className="tickets-loading" role="status">
-                <LoaderCircle size={18} className="spin" aria-hidden="true" />
-                <span>Loading bookings…</span>
-              </div>
-            ) : rows.length === 0 ? (
-              <div className="tickets-empty">
-                <Ticket size={24} aria-hidden="true" />
-                <strong>No bookings found</strong>
-                <p>
-                  {hasAnyFilter
-                    ? "Try clearing one of the active filters or searching a different PNR."
-                    : "Create your first booking to see tickets listed here."}
-                </p>
-                {hasAnyFilter ? (
-                  <button
-                    type="button"
-                    className="tickets-empty-action"
-                    onClick={resetAllFilters}
-                  >
-                    Clear filters
-                  </button>
-                ) : (
-                  canCreateBooking && (
-                    <Link
-                      href="/dashboard/bookings/new"
-                      className="tickets-empty-action"
-                    >
-                      + New booking
-                    </Link>
-                  )
-                )}
-              </div>
+          <button
+            type="button"
+            className="tickets-bulk-btn is-danger"
+            disabled={selectedIds.length === 0 || bulkCancelling}
+            onClick={() => void cancelSelected(selectedRecords, clearSelection)}
+          >
+            {bulkCancelling ? (
+              <LoaderCircle size={14} className="spin" aria-hidden="true" />
             ) : (
-              <>
-                <div className="tickets-table-scroll">
-                  <table className="tickets-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">PNR</th>
-                        <th scope="col">Customer</th>
-                        <th scope="col">Tour package</th>
-                        <th scope="col">Passengers</th>
-                        <th scope="col" className="is-right">
-                          Amount
-                        </th>
-                        <th scope="col" className="is-right">
-                          Status
-                        </th>
-                        <th scope="col" className="is-right">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((row) => {
-                        const customerName = primaryPassengerName(row);
-                        const customerId = row.passengers[0]?.customerId;
-                        const dueAmount = row.dueAmount ?? 0;
-                        const hasCancelRequest =
-                          row.cancellationRequest?.status === "PENDING";
-                        const isCancelled = isCancelledBooking(row);
+              <Trash2 size={14} aria-hidden="true" />
+            )}
+            <span>{bulkCancelling ? "Deleting…" : "Delete"}</span>
+          </button>
 
-                        return (
-                          <tr key={row.id}>
-                            <td>
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                                className="tickets-pnr-link"
-                              >
-                                {row.pnr}
-                              </Link>
-                            </td>
-                            <td className="tickets-cell-customer">
-                              {customerId ? (
-                                <Link
-                                  prefetch={false}
-                                  href={`/dashboard/customers/${encodeURIComponent(customerId)}`}
-                                  className="tickets-customer-link"
-                                >
-                                  {customerName}
-                                </Link>
-                              ) : (
-                                customerName
-                              )}
-                            </td>
-                            <td className="tickets-cell-package">
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}
-                                className="tickets-package-link"
-                              >
-                                {packageLabel(row)} ·{" "}
-                                {formatShortDate(row.trip.travelDate, locale)}
-                              </Link>
-                            </td>
-                            <td className="tickets-cell-passengers">
-                              {passengersSummary(row)}
-                            </td>
-                            <td className="tickets-cell-amount">
-                              ₹{Number(row.totalAmount).toLocaleString(locale)}
-                            </td>
-                            <td className="tickets-cell-status">
-                              {hasCancelRequest ? (
-                                <span className="ticket-status is-cancel-req">
-                                  Cancel request
-                                </span>
-                              ) : isCancelled ? (
-                                <span className="ticket-status is-cancelled">
-                                  Cancelled
-                                </span>
-                              ) : dueAmount > 0.01 ? (
-                                <span className="ticket-status is-due">
-                                  Due ₹
-                                  {Math.round(dueAmount).toLocaleString(locale)}
-                                </span>
-                              ) : (
-                                <span className="ticket-status is-confirmed">
-                                  Confirmed
-                                </span>
-                              )}
-                            </td>
-                            <td className="tickets-cell-action">
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                                className="tickets-view-btn"
-                                aria-label={`View ticket ${row.pnr}`}
-                              >
-                                View
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+          <button
+            type="button"
+            className="tickets-bulk-btn"
+            disabled={selectedIds.length === 0}
+            onClick={clearSelection}
+          >
+            Clear selection
+          </button>
+        </div>
+      </div>
 
-                <div className="tickets-mobile-list">
-                  {rows.map((row) => {
+      {error && (
+        <div className="state-message state-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className="tickets-table-card">
+        {loading ? (
+          <div className="tickets-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>Loading bookings…</span>
+          </div>
+        ) : sortedRows.length === 0 ? (
+          <div className="tickets-empty">
+            <Ticket size={24} aria-hidden="true" />
+            <strong>No bookings found</strong>
+            <p>
+              {hasAnyFilter
+                ? "Try clearing one of the active filters or searching a different PNR."
+                : "Create your first booking to see tickets listed here."}
+            </p>
+            {hasAnyFilter ? (
+              <button
+                type="button"
+                className="tickets-empty-action"
+                onClick={resetAllFilters}
+              >
+                Clear filters
+              </button>
+            ) : (
+              canCreateBooking && (
+                <Link
+                  href="/dashboard/bookings/new"
+                  className="tickets-empty-action"
+                >
+                  + Add booking
+                </Link>
+              )
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="tickets-table-scroll">
+              <table className="tickets-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="tickets-checkbox-col">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        className="tickets-checkbox"
+                        checked={allPageSelected}
+                        onChange={toggleAllPage}
+                        aria-label="Select all bookings on this page"
+                      />
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "pnr" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("pnr")}
+                      >
+                        <span>PNR</span>
+                        {renderSortIcon("pnr")}
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "customer" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("customer")}
+                      >
+                        <span>Customer</span>
+                        {renderSortIcon("customer")}
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "package" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("package")}
+                      >
+                        <span>Tour package</span>
+                        {renderSortIcon("package")}
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "passengers" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("passengers")}
+                      >
+                        <span>Passengers</span>
+                        {renderSortIcon("passengers")}
+                      </button>
+                    </th>
+                    <th scope="col" className="is-right">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "amount" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("amount")}
+                      >
+                        <span>Amount</span>
+                        {renderSortIcon("amount")}
+                      </button>
+                    </th>
+                    <th scope="col" className="is-right">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "status" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("status")}
+                      >
+                        <span>Status</span>
+                        {renderSortIcon("status")}
+                      </button>
+                    </th>
+                    <th scope="col" className="is-right">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedRows.map((row) => {
+                    const customerName = primaryPassengerName(row);
+                    const customerId = row.passengers[0]?.customerId;
                     const dueAmount = row.dueAmount ?? 0;
                     const hasCancelRequest =
                       row.cancellationRequest?.status === "PENDING";
                     const isCancelled = isCancelledBooking(row);
+                    const isChecked = selectedIds.includes(row.id);
+
                     return (
-                      <Link
-                        key={row.id}
-                        prefetch={false}
-                        href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                        className="tickets-mobile-card"
-                      >
-                        <div className="tickets-mobile-top">
-                          <span className="tickets-pnr-link">{row.pnr}</span>
+                      <tr key={row.id}>
+                        <td className="tickets-checkbox-col">
+                          <input
+                            type="checkbox"
+                            className="tickets-checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleRowSelection(row)}
+                            aria-label={`Select booking ${row.pnr}`}
+                          />
+                        </td>
+                        <td>
+                          <Link
+                            prefetch={false}
+                            href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                            className="tickets-pnr-link"
+                          >
+                            {row.pnr}
+                          </Link>
+                        </td>
+                        <td className="tickets-cell-customer">
+                          {customerId ? (
+                            <Link
+                              prefetch={false}
+                              href={`/dashboard/customers/${encodeURIComponent(customerId)}`}
+                              className="tickets-customer-link"
+                            >
+                              {customerName}
+                            </Link>
+                          ) : (
+                            customerName
+                          )}
+                        </td>
+                        <td className="tickets-cell-package">
+                          <Link
+                            prefetch={false}
+                            href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}
+                            className="tickets-package-link"
+                          >
+                            {packageLabel(row)} ·{" "}
+                            {formatShortDate(row.trip.travelDate, locale)}
+                          </Link>
+                        </td>
+                        <td className="tickets-cell-passengers">
+                          {passengersSummary(row)}
+                        </td>
+                        <td className="tickets-cell-amount">
+                          ₹{Number(row.totalAmount).toLocaleString(locale)}
+                        </td>
+                        <td className="tickets-cell-status">
                           {hasCancelRequest ? (
                             <span className="ticket-status is-cancel-req">
                               Cancel request
@@ -1261,344 +1291,134 @@ export function BookingHistory({
                               Confirmed
                             </span>
                           )}
-                        </div>
-                        <div className="tickets-mobile-mid">
-                          <strong>{primaryPassengerName(row)}</strong>
-                          <span>
-                            ₹{Number(row.totalAmount).toLocaleString(locale)}
-                          </span>
-                        </div>
-                        <div className="tickets-mobile-foot">
-                          <span>
-                            {packageLabel(row)} ·{" "}
-                            {formatShortDate(row.trip.travelDate, locale)}
-                          </span>
-                          <span>{passengersSummary(row)}</span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-
-          {!loading && total > 0 && (
-            <div className="tickets-pagination">
-              <span className="tickets-pagination-summary">
-                {rangeStart}–{rangeEnd} / {total}
-              </span>
-              <nav className="tickets-page-buttons" aria-label="Pagination">
-                {pages > 5 && (
-                  <button
-                    type="button"
-                    className="tickets-page-btn"
-                    disabled={page <= 1}
-                    aria-label="Previous page"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                )}
-                {paginationItems.map((item, idx) =>
-                  item === "dots" ? (
-                    <span key={`dots-${idx}`} className="tickets-page-dots">
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={item}
-                      type="button"
-                      className={`tickets-page-btn ${page === item ? "is-active" : ""}`}
-                      aria-current={page === item ? "page" : undefined}
-                      onClick={() => setPage(item)}
-                    >
-                      {item}
-                    </button>
-                  ),
-                )}
-                {pages > 5 && (
-                  <button
-                    type="button"
-                    className="tickets-page-btn"
-                    disabled={page >= pages}
-                    aria-label="Next page"
-                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                )}
-              </nav>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="tickets-toolbar">
-            <div className="tickets-search-wrap">
-              <Search
-                size={16}
-                className="tickets-search-icon"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                className="tickets-search-input"
-                value={draftSearch}
-                onChange={(event) => setDraftSearch(event.target.value)}
-                placeholder={t("Search drafts")}
-                aria-label={t("Search drafts")}
-              />
-              {draftSearch && (
-                <button
-                  type="button"
-                  className="tickets-search-clear"
-                  aria-label="Clear draft search"
-                  onClick={() => setDraftSearch("")}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className={`tickets-filter-button ${draftFilterOpen || draftStepFilter ? "is-active" : ""}`}
-              aria-expanded={draftFilterOpen}
-              onClick={() => setDraftFilterOpen((open) => !open)}
-            >
-              <Filter size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Filter" />
-              </span>
-              {draftStepFilter && (
-                <span className="tickets-filter-dot" aria-hidden="true" />
-              )}
-            </button>
-
-            <div className="tickets-download-wrap" ref={draftDownloadRef}>
-              <button
-                type="button"
-                className="tickets-download-button"
-                aria-expanded={draftDownloadOpen}
-                onClick={() => setDraftDownloadOpen((open) => !open)}
-              >
-                <Download size={15} aria-hidden="true" />
-                <span>
-                  <Translate text="Download" />
-                </span>
-              </button>
-              {draftDownloadOpen && (
-                <div className="tickets-download-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportDrafts("csv")}
-                  >
-                    CSV (.csv)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportDrafts("xlsx")}
-                  >
-                    Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportDrafts("pdf")}
-                  >
-                    PDF (.pdf)
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {draftFilterOpen && (
-            <div className="tickets-filter-drawer">
-              <label>
-                <span>Saved step</span>
-                <select
-                  value={draftStepFilter}
-                  onChange={(e) => setDraftStepFilter(e.target.value)}
-                >
-                  <option value="">All steps</option>
-                  <option value="0">Step 2: Places</option>
-                  <option value="1">Step 3: Travellers</option>
-                  <option value="2">Step 4: Fare</option>
-                  <option value="3">Step 5: Payment</option>
-                </select>
-              </label>
-              {draftStepFilter && (
-                <button
-                  type="button"
-                  className="tickets-clear-filters"
-                  onClick={() => setDraftStepFilter("")}
-                >
-                  Clear filter
-                </button>
-              )}
-            </div>
-          )}
-
-          <div
-            className="tickets-chip-row"
-            role="group"
-            aria-label="Draft date filter"
-          >
-            {(
-              [
-                ["", "All"],
-                ["today", "Today"],
-                ["week", "This week"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={label}
-                type="button"
-                className={`tickets-chip ${draftPeriod === value ? "is-active" : ""}`}
-                onClick={() => setDraftPeriod(value)}
-              >
-                <Translate text={label} />
-              </button>
-            ))}
-          </div>
-
-          <div className="tickets-table-card">
-            {draftsLoading ? (
-              <div className="tickets-loading" role="status">
-                <LoaderCircle size={18} className="spin" aria-hidden="true" />
-                <span>Loading booking drafts…</span>
-              </div>
-            ) : filteredDrafts.length === 0 ? (
-              <div className="tickets-empty">
-                <Ticket size={24} aria-hidden="true" />
-                <strong>No booking drafts found</strong>
-                <p>
-                  {drafts.length === 0
-                    ? "Incomplete tour bookings saved in progress will appear here so you can finish them later."
-                    : "Try clearing the search or date filter."}
-                </p>
-                {drafts.length === 0 && canCreateBooking && (
-                  <Link
-                    href="/dashboard/bookings/new"
-                    className="tickets-empty-action"
-                  >
-                    + New booking
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="tickets-table-scroll">
-                  <table className="tickets-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Draft</th>
-                        <th scope="col">Saved at</th>
-                        <th scope="col">Last saved</th>
-                        <th scope="col" className="is-right">
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredDrafts.map((draft) => {
-                        const resumeHref = draft.isLocal
-                          ? `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}&draft=${encodeURIComponent(draft.id)}`
-                          : `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}`;
-                        return (
-                          <tr key={draft.id}>
-                            <td className="tickets-cell-customer">
-                              {draft.packageName} · {draft.customerLabel}
-                            </td>
-                            <td>{draft.stepLabel}</td>
-                            <td className="tickets-cell-passengers">
-                              {formatDraftRelativeTime(draft.updatedAt, locale)}
-                            </td>
-                            <td className="tickets-cell-action">
-                              <div className="tickets-draft-actions">
-                                <Link
-                                  prefetch={false}
-                                  href={resumeHref}
-                                  className="tickets-draft-btn"
-                                >
-                                  Continue
-                                </Link>
-                                <button
-                                  type="button"
-                                  className="tickets-draft-btn"
-                                  disabled={removingDraftId === draft.id}
-                                  onClick={() => void handleRemoveDraft(draft)}
-                                >
-                                  {removingDraftId === draft.id
-                                    ? "Removing…"
-                                    : "Remove"}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="tickets-mobile-list">
-                  {filteredDrafts.map((draft) => {
-                    const resumeHref = draft.isLocal
-                      ? `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}&draft=${encodeURIComponent(draft.id)}`
-                      : `/dashboard/bookings/new?tourId=${encodeURIComponent(draft.tripId)}`;
-                    return (
-                      <div key={draft.id} className="tickets-mobile-card">
-                        <div className="tickets-mobile-top">
-                          <strong>
-                            {draft.packageName} · {draft.customerLabel}
-                          </strong>
-                        </div>
-                        <div className="tickets-mobile-mid">
-                          <span>{draft.stepLabel}</span>
-                          <span>
-                            {formatDraftRelativeTime(draft.updatedAt, locale)}
-                          </span>
-                        </div>
-                        <div className="tickets-draft-actions">
+                        </td>
+                        <td className="tickets-cell-action">
                           <Link
                             prefetch={false}
-                            href={resumeHref}
-                            className="tickets-draft-btn"
+                            href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                            className="tickets-view-btn"
+                            aria-label={`View ticket ${row.pnr}`}
                           >
-                            Continue
+                            View
                           </Link>
-                          <button
-                            type="button"
-                            className="tickets-draft-btn"
-                            disabled={removingDraftId === draft.id}
-                            onClick={() => void handleRemoveDraft(draft)}
-                          >
-                            {removingDraftId === draft.id
-                              ? "Removing…"
-                              : "Remove"}
-                          </button>
-                        </div>
-                      </div>
+                        </td>
+                      </tr>
                     );
                   })}
-                </div>
-              </>
-            )}
-          </div>
+                </tbody>
+              </table>
+            </div>
 
-          <div className="tickets-draft-info" role="note">
-            <Info size={16} aria-hidden="true" />
-            <span>
-              Draft details stay saved. The 10-minute seat hold expires when its
-              timer runs out.
-            </span>
-          </div>
-        </>
+            <div className="tickets-mobile-list">
+              {sortedRows.map((row) => {
+                const dueAmount = row.dueAmount ?? 0;
+                const hasCancelRequest =
+                  row.cancellationRequest?.status === "PENDING";
+                const isCancelled = isCancelledBooking(row);
+                const isChecked = selectedIds.includes(row.id);
+                return (
+                  <div key={row.id} className="tickets-mobile-card-row">
+                    <input
+                      type="checkbox"
+                      className="tickets-checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleRowSelection(row)}
+                      aria-label={`Select booking ${row.pnr}`}
+                    />
+                    <Link
+                      prefetch={false}
+                      href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                      className="tickets-mobile-card-body"
+                    >
+                      <div className="tickets-mobile-top">
+                        <span className="tickets-pnr-link">{row.pnr}</span>
+                        {hasCancelRequest ? (
+                          <span className="ticket-status is-cancel-req">
+                            Cancel request
+                          </span>
+                        ) : isCancelled ? (
+                          <span className="ticket-status is-cancelled">
+                            Cancelled
+                          </span>
+                        ) : dueAmount > 0.01 ? (
+                          <span className="ticket-status is-due">
+                            Due ₹{Math.round(dueAmount).toLocaleString(locale)}
+                          </span>
+                        ) : (
+                          <span className="ticket-status is-confirmed">
+                            Confirmed
+                          </span>
+                        )}
+                      </div>
+                      <div className="tickets-mobile-mid">
+                        <strong>{primaryPassengerName(row)}</strong>
+                        <span>
+                          ₹{Number(row.totalAmount).toLocaleString(locale)}
+                        </span>
+                      </div>
+                      <div className="tickets-mobile-foot">
+                        <span>
+                          {packageLabel(row)} ·{" "}
+                          {formatShortDate(row.trip.travelDate, locale)}
+                        </span>
+                        <span>{passengersSummary(row)}</span>
+                      </div>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {!loading && total > 0 && (
+        <div className="tickets-pagination">
+          <span className="tickets-pagination-summary">
+            {rangeStart}–{rangeEnd} / {total}
+          </span>
+          <nav className="tickets-page-buttons" aria-label="Pagination">
+            {pages > 5 && (
+              <button
+                type="button"
+                className="tickets-page-btn"
+                disabled={page <= 1}
+                aria-label="Previous page"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={14} />
+              </button>
+            )}
+            {paginationItems.map((item, idx) =>
+              item === "dots" ? (
+                <span key={`dots-${idx}`} className="tickets-page-dots">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`tickets-page-btn ${page === item ? "is-active" : ""}`}
+                  aria-current={page === item ? "page" : undefined}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+            {pages > 5 && (
+              <button
+                type="button"
+                className="tickets-page-btn"
+                disabled={page >= pages}
+                aria-label="Next page"
+                onClick={() => setPage((p) => Math.min(pages, p + 1))}
+              >
+                <ChevronRight size={14} />
+              </button>
+            )}
+          </nav>
+        </div>
       )}
 
       {shareBooking && (

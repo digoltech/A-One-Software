@@ -9,7 +9,6 @@ import {
   Copy,
   Download,
   MapPin,
-  MessageCircle,
   Printer,
   Receipt,
   Share2,
@@ -18,6 +17,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "../../../src/ui/WhatsAppIcon";
 import {
   getPublicTicket,
   type BookingRecord,
@@ -515,7 +515,7 @@ export default function PublicTicketSharePage({
               rel="noopener noreferrer"
               className="public-btn public-btn-whatsapp"
             >
-              <MessageCircle size={16} /> WhatsApp
+              <WhatsAppIcon size={17} /> WhatsApp
             </a>
 
             <button
@@ -607,7 +607,7 @@ export default function PublicTicketSharePage({
                     className="public-btn public-btn-whatsapp"
                     style={{ flex: "1 1 180px", justifyContent: "center" }}
                   >
-                    <MessageCircle size={16} /> WhatsApp
+                    <WhatsAppIcon size={17} /> WhatsApp
                   </a>
 
                   {typeof navigator !== "undefined" &&

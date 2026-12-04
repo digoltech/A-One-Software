@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ExternalLink, MessageCircle, QrCode as QrIcon, Send, Share2, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Share2, X } from "lucide-react";
+import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import type { BookingRecord } from "../auth/services/api-client";
 import {
   formatBookingWhatsAppMessage,
@@ -19,7 +20,10 @@ type BookingShareModalProps = {
   onClose: () => void;
 };
 
-export function BookingShareModal({ booking, onClose }: BookingShareModalProps) {
+export function BookingShareModal({
+  booking,
+  onClose,
+}: BookingShareModalProps) {
   const locale = useFormattingLocale();
   const [recipientPhone, setRecipientPhone] = useState("");
   const [message, setMessage] = useState("");
@@ -34,12 +38,16 @@ export function BookingShareModal({ booking, onClose }: BookingShareModalProps) 
       booking.passengers?.[0]?.phone ||
       (booking as unknown as { customerPhone?: string }).customerPhone ||
       "";
-    setRecipientPhone(sanitizePhoneForWhatsApp(defaultPhone));
-    setMessage(formatBookingWhatsAppMessage(booking));
-
-    if (typeof window !== "undefined") {
-      setPublicUrl(`${window.location.origin}/pub-ticket/pub-${booking.pnr}?share=true`);
-    }
+    const timer = window.setTimeout(() => {
+      setRecipientPhone(sanitizePhoneForWhatsApp(defaultPhone));
+      setMessage(formatBookingWhatsAppMessage(booking));
+      if (typeof window !== "undefined") {
+        setPublicUrl(
+          `${window.location.origin}/pub-ticket/pub-${booking.pnr}?share=true`,
+        );
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [booking]);
 
   useEffect(() => {
@@ -141,8 +149,14 @@ export function BookingShareModal({ booking, onClose }: BookingShareModalProps) 
                 {copiedLink ? "Link Copied!" : "Copy Link"}
               </button>
             </div>
-            <small style={{ color: "var(--muted-foreground, #64748b)", fontSize: "0.78rem" }}>
-              Anyone with this link can view and download this e-ticket without logging in.
+            <small
+              style={{
+                color: "var(--muted-foreground, #64748b)",
+                fontSize: "0.78rem",
+              }}
+            >
+              Anyone with this link can view and download this e-ticket without
+              logging in.
             </small>
           </div>
 
@@ -152,12 +166,24 @@ export function BookingShareModal({ booking, onClose }: BookingShareModalProps) 
               <QrCode value={publicUrl} size={84} />
               <div className="share-qr-info">
                 <strong>Instant Mobile QR Scan</strong>
-                <span>Customers can scan this QR code directly from their mobile camera to view and save their e-ticket.</span>
+                <span>
+                  Customers can scan this QR code directly from their mobile
+                  camera to view and save their e-ticket.
+                </span>
                 <a
                   href={publicUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, color: "#2563eb", fontSize: "0.8rem", textDecoration: "none", fontWeight: 600 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    marginTop: 4,
+                    color: "#2563eb",
+                    fontSize: "0.8rem",
+                    textDecoration: "none",
+                    fontWeight: 600,
+                  }}
                 >
                   Open public ticket <ExternalLink size={12} />
                 </a>
@@ -167,7 +193,9 @@ export function BookingShareModal({ booking, onClose }: BookingShareModalProps) 
 
           {/* WhatsApp Direct Phone */}
           <div className="share-field-group">
-            <label htmlFor="share-recipient-phone">Customer WhatsApp Mobile Number</label>
+            <label htmlFor="share-recipient-phone">
+              Customer WhatsApp Mobile Number
+            </label>
             <div className="share-phone-input-wrap">
               <span className="share-phone-prefix">+</span>
               <input
@@ -204,8 +232,10 @@ export function BookingShareModal({ booking, onClose }: BookingShareModalProps) 
               setTimeout(onClose, 400);
             }}
           >
-            <MessageCircle size={19} />
-            {recipientPhone ? "Send to Customer on WhatsApp" : "Share on WhatsApp"}
+            <WhatsAppIcon size={19} />
+            {recipientPhone
+              ? "Send to Customer on WhatsApp"
+              : "Share on WhatsApp"}
           </a>
 
           <div className="share-secondary-actions">

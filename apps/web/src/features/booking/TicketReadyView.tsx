@@ -3,14 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Download,
-  Eye,
-  FileText,
-  MessageCircle,
-  Printer,
-} from "lucide-react";
+import { ArrowLeft, Download, Eye, FileText, Printer } from "lucide-react";
+import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import { createTicketDocument } from "@traos/shared/ticket";
 import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
@@ -402,7 +396,7 @@ export function TicketReadyView({
               rel="noopener noreferrer"
               className="payment-confirm-cta ticket-whatsapp-cta"
             >
-              <MessageCircle size={16} aria-hidden="true" />
+              <WhatsAppIcon size={17} />
               <span>Send on WhatsApp</span>
             </a>
 
