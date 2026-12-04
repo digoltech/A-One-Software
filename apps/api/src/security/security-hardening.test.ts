@@ -3,14 +3,22 @@ import type { NextFunction, Request, Response } from "express";
 import { register } from "../controllers/auth.controller.js";
 import { AUTH_COOKIE, authCookieValue } from "../utils/cookies.js";
 import { requireSameOrigin } from "../middleware/csrf.js";
-import { requirePermission, requireRole, requireTenantAccess } from "../middleware/auth.js";
+import {
+  requirePermission,
+  requireRole,
+  requireTenantAccess,
+} from "../middleware/auth.js";
 import { canAccessTenant } from "../middleware/tenant-policy.js";
 import { environment } from "../config/env.js";
 import type { AuthContext } from "../types/auth.js";
 
 function mockResponse() {
   const headers: Record<string, string> = {};
-  const state = { code: 200, body: null as any, headers };
+  const state = {
+    code: 200,
+    body: null as { error?: { code?: string } } | null,
+    headers,
+  };
   const res = {
     setHeader: (key: string, value: string) => {
       headers[key] = value;
@@ -19,7 +27,7 @@ function mockResponse() {
       state.code = code;
       return res;
     },
-    json: (body: unknown) => {
+    json: (body: { error?: { code?: string } } | null) => {
       state.body = body;
       return res;
     },
@@ -28,20 +36,20 @@ function mockResponse() {
 }
 
 describe("A-One Security Hardening Controls", () => {
-  test("Public self-registration is locked down (403 REGISTRATION_DISABLED)", async () => {
+  test("Public registration rejects incomplete payloads with 400 INVALID_REQUEST", async () => {
     const { state, res } = mockResponse();
     const req = {
       body: {
         firstName: "Test",
-        lastName: "Attacker",
-        email: "attacker@example.com",
+        lastName: "User",
+        email: "not-an-email",
         password: "Password123!",
       },
     } as Request;
 
     await register(req, res);
-    expect(state.code).toBe(403);
-    expect(state.body?.error?.code).toBe("REGISTRATION_DISABLED");
+    expect(state.code).toBe(400);
+    expect(state.body?.error?.code).toBe("INVALID_REQUEST");
   });
 
   test("Session cookies use aone_session with strict HttpOnly and SameSite=Lax flags", () => {
@@ -58,13 +66,18 @@ describe("A-One Security Hardening Controls", () => {
   });
 
   test("CSRF protection rejects missing or mismatched origins for aone_session cookie writes", () => {
-    for (const origin of [undefined, "https://evil.example.com", "http://localhost:9999"]) {
+    for (const origin of [
+      undefined,
+      "https://evil.example.com",
+      "http://localhost:9999",
+    ]) {
       const { state, res } = mockResponse();
       let calledNext = false;
       const req = {
         method: "POST",
         headers: { cookie: "aone_session=valid-token" },
-        get: (header: string) => (header.toLowerCase() === "origin" ? origin : undefined),
+        get: (header: string) =>
+          header.toLowerCase() === "origin" ? origin : undefined,
       } as unknown as Request;
 
       requireSameOrigin(req, res, (() => {
@@ -161,12 +174,20 @@ describe("A-One Security Hardening Controls", () => {
     expect(s1.code).toBe(401);
 
     const { state: s2, res: r2 } = mockResponse();
-    roleGate({ auth: agentAuth } as unknown as Request, r2, (() => {}) as NextFunction);
+    roleGate(
+      { auth: agentAuth } as unknown as Request,
+      r2,
+      (() => {}) as NextFunction,
+    );
     expect(s2.code).toBe(403);
 
     const permGate = requirePermission("finance:settlement");
     const { state: s3, res: r3 } = mockResponse();
-    permGate({ auth: agentAuth } as unknown as Request, r3, (() => {}) as NextFunction);
+    permGate(
+      { auth: agentAuth } as unknown as Request,
+      r3,
+      (() => {}) as NextFunction,
+    );
     expect(s3.code).toBe(403);
   });
 });

@@ -21,6 +21,7 @@ async function startServer() {
       SELECT required.table_name AS "tableName",
              to_regclass(format('public.%I', required.table_name)) IS NOT NULL AS "exists"
       FROM (VALUES
+        ('CompanyProfile'),
         ('Booking'),
         ('BookingPassenger'),
         ('Notification'),
@@ -28,13 +29,6 @@ async function startServer() {
         ('BrowserPushSubscription'),
         ('CancellationRequest'),
         ('AuditLog'),
-        ('Subscription'),
-        ('SubscriptionInvoice'),
-        ('BillingPlan'),
-        ('BillingPrice'),
-        ('BillingAttempt'),
-        ('BillingJob'),
-        ('BillingWebhookEvent'),
         ('Session'),
         ('PrivacyRequest'),
         ('SecurityEvent'),

@@ -67,6 +67,7 @@ const nextConfig: NextConfig = {
         "profile",
         "routes",
         "seat-layout",
+        "select-branch",
         "settings",
         "superadmin",
         "trips",

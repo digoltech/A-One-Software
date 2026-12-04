@@ -1133,7 +1133,7 @@ export async function createStop(
       },
     });
     await audit(context, "default", "STOP_CREATED", "Stop", created.id, {
-      routeId: route.id,
+      routeId,
       sequence: created.sequence,
     });
     return created;

@@ -15,11 +15,15 @@ type Props = Omit<
 > & {
   value: string;
   onValueChange: (value: string) => void;
+  onLocationSelect?: (location: LocationSuggestion) => void;
+  wrapperClassName?: string;
   kind?: "city" | "state";
 };
 export function LocationInput({
   value,
   onValueChange,
+  onLocationSelect,
+  wrapperClassName,
   kind = "city",
   onFocus,
   onBlur,
@@ -89,13 +93,24 @@ export function LocationInput({
     };
   }, [query, kind, open]);
   function choose(option: LocationSuggestion) {
-    onValueChange(kind === "state" || option.kind === "state" ? option.state : option.city || option.state);
+    onValueChange(
+      kind === "state" || option.kind === "state"
+        ? option.state
+        : option.city || option.state,
+    );
+    onLocationSelect?.(option);
     setDismissed(true);
     setActive(-1);
     inputRef.current?.focus();
   }
   return (
-    <span className="location-input">
+    <span
+      className={
+        wrapperClassName
+          ? `location-input ${wrapperClassName}`
+          : "location-input"
+      }
+    >
       <input
         {...props}
         ref={inputRef}
@@ -182,8 +197,14 @@ export function LocationInput({
                   choose(option);
                 }}
               >
-                <strong>{kind === "state" || option.kind === "state" ? option.state : option.city}</strong>
-                {option.kind === "state" && <small className="location-kind">State</small>}
+                <strong>
+                  {kind === "state" || option.kind === "state"
+                    ? option.state
+                    : option.city}
+                </strong>
+                {option.kind === "state" && (
+                  <small className="location-kind">State</small>
+                )}
                 <span>{option.label}</span>
               </span>
             ))
@@ -194,7 +215,9 @@ export function LocationInput({
                 : "Searching locations…"}
             </span>
           )}
-          {result?.query === query && result.attribution && <small className="location-attribution">{result.attribution}</small>}
+          {result?.query === query && result.attribution && (
+            <small className="location-attribution">{result.attribution}</small>
+          )}
         </span>
       )}
     </span>
