@@ -1,0 +1,806 @@
+html:not([data-theme="dark"]) .app-shell:has(.twiz-page),
+html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .main-area,
+html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .content,
+html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .dashboard-footer {
+  background: #fff8f7;
+}
+
+.twiz-page {
+  display: grid;
+  gap: 18px;
+  max-width: 940px;
+}
+
+.twiz-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.twiz-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.twiz-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ebe4e2;
+  border-radius: 999px;
+  background: #f5efee;
+  color: #141923;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.twiz-back-btn:hover {
+  background: #ece3e1;
+}
+
+.twiz-header h1 {
+  margin: 0;
+  color: #141923;
+  font-family: var(--font-display), var(--font-manrope), sans-serif;
+  font-size: clamp(21px, 2vw, 25px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.twiz-step-sub {
+  margin: 3px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.twiz-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #ebe4e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.twiz-cancel-btn:hover {
+  border-color: #d6ccc9;
+  background: #faf6f5;
+}
+
+/* Clickable 5-step progress track */
+.twiz-stepper {
+  display: grid;
+  gap: 8px;
+}
+
+.twiz-steps-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.twiz-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.twiz-step-btn:hover:not(:disabled) {
+  color: #141923;
+}
+
+.twiz-step-btn.is-active,
+.twiz-step-btn.is-done {
+  color: #141923;
+  font-weight: 700;
+}
+
+.twiz-step-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #eae4e2;
+  color: #525866;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.twiz-step-btn.is-active .twiz-step-circle {
+  background: #d60a22;
+  color: #ffffff;
+}
+
+.twiz-step-btn.is-done .twiz-step-circle {
+  background: #14181f;
+  color: #ffffff;
+}
+
+.twiz-step-connector {
+  width: 26px;
+  height: 1px;
+  background: #e2dad8;
+}
+
+.twiz-progress-bars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.twiz-progress-segment {
+  height: 4px;
+  border-radius: 999px;
+  background: #e7e0de;
+  transition: background-color 0.18s ease;
+}
+
+.twiz-progress-segment.is-filled {
+  background: #d60a22;
+}
+
+/* Main white form card */
+.twiz-card {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px;
+  border: 1px solid #ebe4e2;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 25, 35, 0.03);
+}
+
+.twiz-section-title {
+  margin: 0;
+  color: #141923;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.twiz-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.twiz-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.twiz-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.twiz-field-label {
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.twiz-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.twiz-input-icon {
+  position: absolute;
+  left: 13px;
+  z-index: 2;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.twiz-valid-icon {
+  position: absolute;
+  right: 13px;
+  z-index: 2;
+  color: #15803d;
+  pointer-events: none;
+}
+
+.twiz-control {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1.5px solid #e5dfdd;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.twiz-control.has-left-icon {
+  padding-left: 38px;
+}
+
+.twiz-control.has-right-icon {
+  padding-right: 36px;
+}
+
+.twiz-control:focus {
+  outline: none;
+  border-color: #d60a22;
+  box-shadow: 0 0 0 3px rgba(214, 10, 34, 0.08);
+}
+
+.twiz-control.is-valid {
+  border-color: #2f7d4c;
+}
+
+.twiz-control.is-invalid {
+  border-color: #d60a22;
+}
+
+.twiz-field-error {
+  color: #c8102e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.twiz-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #d5e6fc;
+  border-radius: 12px;
+  background: #eaf2fe;
+  color: #1e40af;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.twiz-info-banner svg {
+  flex: none;
+  color: #2563eb;
+}
+
+/* Missing/error banner on review */
+.twiz-alert-error {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #f5c6cb;
+  border-radius: 14px;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 13px;
+}
+
+.twiz-alert-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.twiz-alert-jump {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid #f5c6cb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #be123c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.twiz-alert-jump:hover {
+  background: #ffe4e6;
+}
+
+/* Day-wise plan list (Step 2) */
+.twiz-plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.twiz-plan-header h2 {
+  margin: 0;
+  color: #141923;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.twiz-add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: #fbe9eb;
+  color: #c8102e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.twiz-add-pill:hover {
+  background: #f6d8dc;
+}
+
+.twiz-plan-list {
+  display: grid;
+  gap: 0;
+}
+
+.twiz-plan-item {
+  border-bottom: 1px solid #f2ecea;
+  padding: 12px 0;
+}
+
+.twiz-plan-item:last-child {
+  border-bottom: 0;
+}
+
+.twiz-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.twiz-plan-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.twiz-plan-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+.twiz-plan-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.twiz-plan-text strong {
+  color: #141923;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.twiz-plan-text span {
+  color: #6b7280;
+  font-size: 12.5px;
+}
+
+.twiz-edit-pill {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3efed;
+  color: #141923;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.twiz-edit-pill:hover {
+  background: #e9e2df;
+}
+
+.twiz-plan-editor {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #ebe4e2;
+  border-radius: 14px;
+  background: #fcfaf9;
+  display: grid;
+  gap: 12px;
+}
+
+.twiz-plan-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.twiz-plan-empty {
+  padding: 24px 16px;
+  border: 1px dashed #e2dad8;
+  border-radius: 14px;
+  text-align: center;
+  color: #6b7280;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+/* Schedule step (Step 4) */
+.twiz-repeat-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.twiz-repeat-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid #e5dfdd;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.twiz-repeat-option.is-active {
+  border-color: #d60a22;
+  background: #fff5f6;
+  color: #c8102e;
+}
+
+.twiz-weekday-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.twiz-weekday-pill {
+  min-height: 36px;
+  padding: 0 15px;
+  border: 1px solid #ebe4e2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.twiz-weekday-pill.is-active {
+  border-color: #14181f;
+  background: #14181f;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Preview step (Step 5) */
+.twiz-review-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.twiz-review-item {
+  display: grid;
+  gap: 4px;
+}
+
+.twiz-review-item span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.twiz-review-item strong {
+  color: #141923;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+/* Card footer buttons */
+.twiz-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.twiz-btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid #e5dfdd;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.twiz-btn-back:hover:not(:disabled) {
+  background: #faf6f5;
+}
+
+.twiz-btn-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #fbe9eb;
+  color: #c8102e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.twiz-btn-skip:hover:not(:disabled) {
+  background: #f6d8dc;
+}
+
+.twiz-btn-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #d60a22;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(214, 10, 34, 0.24);
+}
+
+.twiz-btn-next:hover:not(:disabled) {
+  background: #b9091e;
+}
+
+.twiz-btn-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #15803d;
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(21, 128, 61, 0.24);
+}
+
+.twiz-btn-create:hover:not(:disabled) {
+  background: #166534;
+}
+
+.twiz-btn-next:disabled,
+.twiz-btn-create:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Created success view (Image 6) */
+.twiz-created-wrap {
+  display: grid;
+  gap: 18px;
+  max-width: 920px;
+  padding: 12px 0;
+}
+
+.twiz-created-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: #e1f4ea;
+  color: #15803d;
+}
+
+.twiz-created-wrap h1 {
+  margin: 0;
+  color: #141923;
+  font-family: var(--font-display), var(--font-manrope), sans-serif;
+  font-size: clamp(24px, 2.5vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.twiz-created-meta {
+  margin: -10px 0 6px;
+  color: #6b7280;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.twiz-created-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.twiz-created-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.twiz-created-cta.is-red {
+  border: 0;
+  background: #d60a22;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(214, 10, 34, 0.22);
+}
+
+.twiz-created-cta.is-red:hover {
+  background: #b9091e;
+}
+
+.twiz-created-cta.is-blush {
+  border: 1px solid #f5d0d4;
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+.twiz-created-cta.is-blush:hover:not(:disabled) {
+  background: #f6d8dc;
+}
+
+.twiz-created-cta.is-white {
+  border: 1px solid #ebe4e2;
+  background: #ffffff;
+  color: #141923;
+}
+
+.twiz-created-cta.is-white:hover {
+  background: #faf6f5;
+}
+
+.twiz-advanced-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c8102e;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.twiz-advanced-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .twiz-grid-2,
+  .twiz-grid-3,
+  .twiz-review-grid {
+    grid-template-columns: 1fr;
+  }
+  .twiz-card {
+    padding: 18px 16px;
+  }
+}
+
+html[data-theme="dark"] .twiz-header h1,
+html[data-theme="dark"] .twiz-section-title,
+html[data-theme="dark"] .twiz-plan-header h2,
+html[data-theme="dark"] .twiz-plan-text strong,
+html[data-theme="dark"] .twiz-review-item strong,
+html[data-theme="dark"] .twiz-created-wrap h1,
+html[data-theme="dark"] .twiz-step-btn.is-active,
+html[data-theme="dark"] .twiz-step-btn.is-done {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .twiz-card,
+html[data-theme="dark"] .twiz-control,
+html[data-theme="dark"] .twiz-cancel-btn,
+html[data-theme="dark"] .twiz-btn-back,
+html[data-theme="dark"] .twiz-repeat-option,
+html[data-theme="dark"] .twiz-weekday-pill,
+html[data-theme="dark"] .twiz-created-cta.is-white,
+html[data-theme="dark"] .twiz-plan-editor {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .twiz-step-sub,
+html[data-theme="dark"] .twiz-field-label,
+html[data-theme="dark"] .twiz-plan-text span,
+html[data-theme="dark"] .twiz-review-item span,
+html[data-theme="dark"] .twiz-created-meta {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .twiz-back-btn,
+html[data-theme="dark"] .twiz-edit-pill {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
+}

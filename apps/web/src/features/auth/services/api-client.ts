@@ -1216,6 +1216,8 @@ export type Trip = {
   purgeAt?: string | null;
   id: string;
   capacity?: number | null;
+  totalSeats?: number | null;
+  availableSeats?: number | null;
   returnDate?: string | null;
   durationDays?: number | null;
   prices?: TripPrice[];
