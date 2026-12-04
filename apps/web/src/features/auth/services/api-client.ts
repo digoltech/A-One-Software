@@ -7,6 +7,7 @@ import type {
   FinanceSettingsContract,
   SettlementParty,
 } from "@traos/shared";
+export type { FinanceMethod };
 import type {
   AgencyBranding,
   NotificationPreferences,
@@ -598,16 +599,24 @@ export type CancellationRequestSummary = {
   createdAt: string;
   reviewedAt: string | null;
 };
-export function getCancellationRequests() {
+export function getCancellationRequests(
+  status: "PENDING" | "APPROVED" | "REJECTED" | "ALL" = "PENDING",
+) {
+  const query =
+    status === "PENDING" ? "" : `?status=${encodeURIComponent(status)}`;
   return request<
     {
       id: string;
       reason: string | null;
+      reviewNote?: string | null;
       createdAt: string;
+      reviewedAt?: string | null;
       status: string;
       branchName: string;
       requestedByName: string | null;
       bookedByName: string | null;
+      paidAmount?: number;
+      refundedAmount?: number;
       booking: {
         id: string;
         pnr: string;
@@ -618,9 +627,15 @@ export function getCancellationRequests() {
         createdAt: string;
         passengers: CancellationPassenger[];
         trip: CancellationTrip;
+        cancellation?: {
+          reason: string | null;
+          feeAmount: number | string;
+          eligibleRefund: number | string;
+          cancelledAt: string;
+        } | null;
       };
     }[]
-  >("/api/cancellation-requests");
+  >(`/api/cancellation-requests${query}`);
 }
 export function reviewCancellationRequest(
   id: string,
@@ -1460,6 +1475,95 @@ export function getFinanceReports(
 }
 export function getFinanceLedger() {
   return request<Record<string, unknown>[]>("/api/finance/ledger");
+}
+export type FinanceOverviewSummary = {
+  todayPaymentsAmount: number;
+  todayPaymentsCount: number;
+  pendingCollectionsAmount: number;
+  pendingCollectionsCount: number;
+  pendingRefundsAmount: number;
+  pendingRefundsCount: number;
+};
+export function getFinanceOverview(
+  params: { branchId?: string; timezone?: string } = {},
+) {
+  const query = financeQuery(params);
+  return request<FinanceOverviewSummary>(`/api/finance/overview?${query}`);
+}
+export type FinancePaymentItem = {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  receivedAt: string;
+};
+export type FinancePaymentRow = {
+  bookingId: string;
+  pnr: string;
+  status: string;
+  customerName: string;
+  customerPhone: string;
+  packageName: string;
+  tripCode: string;
+  branchId: string;
+  branchName: string;
+  createdAt: string;
+  totalAmount: number;
+  paidAmount: number;
+  balance: number;
+  latestPayment: FinancePaymentItem | null;
+  payments: FinancePaymentItem[];
+};
+export function getFinancePayments(
+  params: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    period?: "today" | "week" | "month";
+    dueStatus?: "due" | "paid";
+    method?: string;
+    branchId?: string;
+    from?: string;
+    to?: string;
+    timezone?: string;
+  } = {},
+) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return request<PageResult<FinancePaymentRow>>(
+    `/api/finance/payments?${query}`,
+  );
+}
+export type FinanceVoucher = {
+  id: string;
+  ledgerId: string | null;
+  voucherCode: string;
+  kind: string;
+  bookingId: string | null;
+  pnr: string | null;
+  customerName: string;
+  customerPhone: string;
+  packageName: string;
+  branchName: string;
+  agency: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    logoUrl: string | null;
+  };
+  date: string;
+  method: string;
+  reference: string | null;
+  amount: number;
+  description: string;
+};
+export function getFinanceVoucher(id: string) {
+  return request<FinanceVoucher>(
+    `/api/finance/vouchers/${encodeURIComponent(id)}`,
+  );
 }
 export function getFinanceLedgerRecord(id: string) {
   return request<Record<string, unknown>>(

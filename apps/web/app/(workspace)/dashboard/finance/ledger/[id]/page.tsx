@@ -1,9 +1,12 @@
-import { FinanceRecordPage } from "../../../../../../src/features/finance/FinanceRecordPage";
+import { FinanceVoucherView } from "../../../../../../src/features/finance/FinanceVoucherView";
+
 export default async function Page({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <FinanceRecordPage id={id} kind="ledger" mode="detail" />;
+  return (
+    <FinanceVoucherView id={id} backHref="/dashboard/finance?tab=ledger" />
+  );
 }

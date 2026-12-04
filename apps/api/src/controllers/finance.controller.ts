@@ -35,14 +35,91 @@ async function run(res: Response, action: () => Promise<unknown>) {
 }
 const method = z.enum(["CASH", "BANK_TRANSFER", "CARD", "UPI", "OTHER"]);
 const money = z.number().positive().multipleOf(0.01);
-const commissionDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const date = new Date(`${value}T00:00:00.000Z`); return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value; });
-const commissionTimezone = z.string().default("Asia/Kolkata").refine((value) => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } });
-const commissionFilters = z.object({ agencyId: z.string().optional(), branchId: z.string().optional(), agentId: z.string().optional(), from: commissionDate.optional(), to: commissionDate.optional(), status: z.enum(["CONFIRMED", "CANCELLED"]).optional(), search: z.string().max(100).optional(), sort: z.enum(["date", "booking", "branch", "employee", "status", "total", "tax", "refunds", "eligibleBase", "earned", "paid", "remaining"]).optional(), direction: z.enum(["asc", "desc"]).optional(), page: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().positive().optional(), timezone: commissionTimezone });
-const commissionInput = z.object({ agencyId: z.string().optional(), branchId: z.string().optional(), agentId: z.string().min(1), from: commissionDate, to: commissionDate, timezone: commissionTimezone, mode: z.enum(["PERCENTAGE", "AMOUNT"]), value: z.number().min(0).multipleOf(0.01) });
-export const commissionReport = (req: Request, res: Response) => run(res, () => commission.report(req.auth!, commissionFilters.parse(req.query)));
-export const commissionHistory = (req: Request, res: Response) => run(res, () => commission.history(req.auth!, commissionFilters.parse(req.query)));
-export const commissionPreview = (req: Request, res: Response) => run(res, () => commission.preview(req.auth!, commissionInput.parse(req.body)));
-export const commissionSettle = (req: Request, res: Response) => run(res, () => commission.settle(req.auth!, commissionInput.extend({ payoutAmount: z.number().min(0).multipleOf(0.01), method, reference: z.string().max(200).optional(), idempotencyKey: z.string().uuid() }).parse(req.body)));
+const commissionDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return (
+      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+    );
+  });
+const commissionTimezone = z
+  .string()
+  .default("Asia/Kolkata")
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+const commissionFilters = z.object({
+  agencyId: z.string().optional(),
+  branchId: z.string().optional(),
+  agentId: z.string().optional(),
+  from: commissionDate.optional(),
+  to: commissionDate.optional(),
+  status: z.enum(["CONFIRMED", "CANCELLED"]).optional(),
+  search: z.string().max(100).optional(),
+  sort: z
+    .enum([
+      "date",
+      "booking",
+      "branch",
+      "employee",
+      "status",
+      "total",
+      "tax",
+      "refunds",
+      "eligibleBase",
+      "earned",
+      "paid",
+      "remaining",
+    ])
+    .optional(),
+  direction: z.enum(["asc", "desc"]).optional(),
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().optional(),
+  timezone: commissionTimezone,
+});
+const commissionInput = z.object({
+  agencyId: z.string().optional(),
+  branchId: z.string().optional(),
+  agentId: z.string().min(1),
+  from: commissionDate,
+  to: commissionDate,
+  timezone: commissionTimezone,
+  mode: z.enum(["PERCENTAGE", "AMOUNT"]),
+  value: z.number().min(0).multipleOf(0.01),
+});
+export const commissionReport = (req: Request, res: Response) =>
+  run(res, () =>
+    commission.report(req.auth!, commissionFilters.parse(req.query)),
+  );
+export const commissionHistory = (req: Request, res: Response) =>
+  run(res, () =>
+    commission.history(req.auth!, commissionFilters.parse(req.query)),
+  );
+export const commissionPreview = (req: Request, res: Response) =>
+  run(res, () =>
+    commission.preview(req.auth!, commissionInput.parse(req.body)),
+  );
+export const commissionSettle = (req: Request, res: Response) =>
+  run(res, () =>
+    commission.settle(
+      req.auth!,
+      commissionInput
+        .extend({
+          payoutAmount: z.number().min(0).multipleOf(0.01),
+          method,
+          reference: z.string().max(200).optional(),
+          idempotencyKey: z.string().uuid(),
+        })
+        .parse(req.body),
+    ),
+  );
 export const settings = (req: Request, res: Response) =>
   run(res, () =>
     req.method === "GET"
@@ -178,7 +255,43 @@ export const ledger = (req: Request, res: Response) =>
       reportFilters(req),
     ),
   );
-export const ledgerRecord = (req: Request, res: Response) => run(res, () => service.getLedgerEntry(req.auth!, z.string().min(1).parse(req.params.id)));
+export const ledgerRecord = (req: Request, res: Response) =>
+  run(res, () =>
+    service.getLedgerEntry(req.auth!, z.string().min(1).parse(req.params.id)),
+  );
+export const overview = (req: Request, res: Response) =>
+  run(res, () =>
+    service.getOverview(req.auth!, {
+      branchId:
+        typeof req.query.branchId === "string" ? req.query.branchId : undefined,
+      timezone:
+        typeof req.query.timezone === "string" ? req.query.timezone : undefined,
+    }),
+  );
+export const payments = (req: Request, res: Response) =>
+  run(res, () =>
+    service.listBookingPayments(
+      req.auth!,
+      z
+        .object({
+          page: z.coerce.number().int().min(1).max(100000).optional(),
+          limit: z.coerce.number().int().min(1).max(100).optional(),
+          search: z.string().trim().max(100).optional(),
+          period: z.enum(["today", "week", "month"]).optional(),
+          dueStatus: z.enum(["due", "paid"]).optional(),
+          method: method.optional(),
+          branchId: z.string().optional(),
+          from: z.iso.date().optional(),
+          to: z.iso.date().optional(),
+          timezone: commissionTimezone.optional(),
+        })
+        .parse(req.query),
+    ),
+  );
+export const voucher = (req: Request, res: Response) =>
+  run(res, () =>
+    service.getVoucher(req.auth!, z.string().min(1).parse(req.params.id)),
+  );
 export const cancellationActivity = (req: Request, res: Response) =>
   run(res, () =>
     service.getCancellationActivity(

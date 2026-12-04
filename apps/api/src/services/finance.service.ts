@@ -643,8 +643,30 @@ export async function listLedger(
   const entries = await prisma.financeLedger.findMany({
     where: financeLedgerWhere(context, from, to, filters),
     include: {
-      booking: { select: { pnr: true, branchId: true, bookedById: true } },
+      booking: {
+        select: {
+          pnr: true,
+          branchId: true,
+          bookedById: true,
+          passengers: {
+            select: { firstName: true, lastName: true },
+            orderBy: { id: "asc" },
+            take: 1,
+          },
+        },
+      },
       branch: { select: { id: true, name: true } },
+      settlement: {
+        select: {
+          id: true,
+          party: true,
+          partyId: true,
+          method: true,
+          reference: true,
+          periodFrom: true,
+          periodTo: true,
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
     take: 500,
@@ -654,6 +676,7 @@ export async function listLedger(
     .flatMap((entry) => [
       entry.booking?.bookedById,
       entry.party === "AGENT" ? entry.partyId : null,
+      entry.settlement?.party === "AGENT" ? entry.settlement.partyId : null,
     ])
     .filter((id): id is string => Boolean(id));
 
@@ -675,6 +698,16 @@ export async function listLedger(
     const resolvedEmployeeName = resolvedEmployeeId
       ? (names.actors.get(resolvedEmployeeId) ?? "Assigned Staff")
       : "System / Direct";
+    const firstPax = entry.booking?.passengers[0];
+    const customerName = firstPax
+      ? `${firstPax.firstName} ${firstPax.lastName}`.trim()
+      : null;
+    const partyName =
+      entry.party === "AGENT" && entry.partyId
+        ? (names.actors.get(entry.partyId) ?? resolvedEmployeeName)
+        : entry.party === "OPERATOR"
+          ? "Operator"
+          : null;
 
     return {
       ...entry,
@@ -682,6 +715,8 @@ export async function listLedger(
       branchName: resolvedBranchName,
       employeeId: resolvedEmployeeId,
       employeeName: resolvedEmployeeName,
+      customerName,
+      partyName,
     };
   });
 }
@@ -1167,4 +1202,649 @@ export async function getReports(
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
   };
+}
+
+function zonedDayRange(timezone = "Asia/Kolkata", daysOffset = 0) {
+  const safeTz = timezone || "Asia/Kolkata";
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: safeTz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(new Date())
+      .map((part) => [part.type, part.value]),
+  );
+  const baseDate = new Date(
+    Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)),
+  );
+  baseDate.setUTCDate(baseDate.getUTCDate() + daysOffset);
+  const isoDate = baseDate.toISOString().slice(0, 10);
+  // Calculate timezone offset in ms relative to UTC for this zone
+  const test = new Date(`${isoDate}T00:00:00.000Z`);
+  const utcParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC",
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+      .formatToParts(test)
+      .map((part) => [part.type, part.value]),
+  );
+  const tzParts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: safeTz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+      .formatToParts(test)
+      .map((part) => [part.type, part.value]),
+  );
+  const utcMs = Date.UTC(
+    Number(utcParts.year),
+    Number(utcParts.month) - 1,
+    Number(utcParts.day),
+    Number(utcParts.hour === "24" ? 0 : utcParts.hour),
+    Number(utcParts.minute),
+  );
+  const tzMs = Date.UTC(
+    Number(tzParts.year),
+    Number(tzParts.month) - 1,
+    Number(tzParts.day),
+    Number(tzParts.hour === "24" ? 0 : tzParts.hour),
+    Number(tzParts.minute),
+  );
+  const offsetMs = tzMs - utcMs;
+  const start = new Date(test.getTime() - offsetMs);
+  const end = new Date(start.getTime() + 86_400_000 - 1);
+  return { start, end };
+}
+
+function visibleScopeFilter(context: AuthContext, requestedBranchId?: string) {
+  if (
+    isBranchScoped(context) &&
+    requestedBranchId &&
+    requestedBranchId !== context.branchId
+  ) {
+    fail(403, "FORBIDDEN", "You can only report on your assigned branch");
+  }
+  const branchId = isBranchScoped(context)
+    ? (context.branchId ?? "__missing__")
+    : requestedBranchId;
+  const selfOnly =
+    context.role === "AGENT" ||
+    (context.roleScope === "BRANCH" &&
+      context.role !== "BRANCH_ADMIN" &&
+      !context.permissions.includes("agent:read"));
+  return {
+    branchId,
+    selfOnly,
+    bookingScope: {
+      ...(branchId ? { branchId } : {}),
+      ...(selfOnly ? { bookedById: context.userId } : {}),
+    },
+  };
+}
+
+export async function getOverview(
+  context: AuthContext,
+  options: { branchId?: string; timezone?: string } = {},
+) {
+  const { bookingScope } = visibleScopeFilter(context, options.branchId);
+  const { start: todayStart, end: todayEnd } = zonedDayRange(
+    options.timezone || "Asia/Kolkata",
+  );
+  const [
+    todayPaymentsAgg,
+    todayBookingIds,
+    confirmedBookings,
+    pendingRequests,
+    cancelledBookings,
+  ] = await Promise.all([
+    prisma.paymentRecord.aggregate({
+      where: {
+        receivedAt: { gte: todayStart, lte: todayEnd },
+        booking: bookingScope,
+      },
+      _sum: { amount: true },
+    }),
+    prisma.paymentRecord.findMany({
+      where: {
+        receivedAt: { gte: todayStart, lte: todayEnd },
+        booking: bookingScope,
+      },
+      select: { bookingId: true },
+      distinct: ["bookingId"],
+    }),
+    prisma.booking.findMany({
+      where: { ...bookingScope, status: "CONFIRMED" },
+      select: {
+        totalAmount: true,
+        payments: { select: { amount: true } },
+      },
+    }),
+    prisma.cancellationRequest.findMany({
+      where: { status: "PENDING", booking: bookingScope },
+      select: {
+        booking: {
+          select: {
+            payments: { select: { amount: true } },
+          },
+        },
+      },
+    }),
+    prisma.bookingCancellation.findMany({
+      where: { booking: { ...bookingScope, status: "CANCELLED" } },
+      select: {
+        eligibleRefund: true,
+        booking: {
+          select: {
+            refunds: { select: { amount: true } },
+          },
+        },
+      },
+    }),
+  ]);
+
+  let pendingCollectionsAmount = 0;
+  let pendingCollectionsCount = 0;
+  for (const row of confirmedBookings) {
+    const paid = row.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const due = Number(row.totalAmount) - paid;
+    if (due > 0.01) {
+      pendingCollectionsAmount += due;
+      pendingCollectionsCount += 1;
+    }
+  }
+
+  let pendingRefundsAmount = 0;
+  let pendingRefundsCount = 0;
+  for (const reqRow of pendingRequests) {
+    const paid = reqRow.booking.payments.reduce(
+      (sum, p) => sum + Number(p.amount),
+      0,
+    );
+    pendingRefundsAmount += Math.max(0, paid);
+    pendingRefundsCount += 1;
+  }
+  for (const cancelRow of cancelledBookings) {
+    const refunded = cancelRow.booking.refunds.reduce(
+      (sum, r) => sum + Number(r.amount),
+      0,
+    );
+    const remaining = Number(cancelRow.eligibleRefund) - refunded;
+    if (remaining > 0.01) {
+      pendingRefundsAmount += remaining;
+      pendingRefundsCount += 1;
+    }
+  }
+
+  return {
+    todayPaymentsAmount:
+      Math.round(Number(todayPaymentsAgg._sum.amount ?? 0) * 100) / 100,
+    todayPaymentsCount: todayBookingIds.length,
+    pendingCollectionsAmount: Math.round(pendingCollectionsAmount * 100) / 100,
+    pendingCollectionsCount,
+    pendingRefundsAmount: Math.round(pendingRefundsAmount * 100) / 100,
+    pendingRefundsCount,
+  };
+}
+
+export async function listBookingPayments(
+  context: AuthContext,
+  query: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    period?: "today" | "week" | "month";
+    dueStatus?: "due" | "paid";
+    method?: FinanceMethod;
+    branchId?: string;
+    from?: string;
+    to?: string;
+    timezone?: string;
+  } = {},
+) {
+  const { bookingScope } = visibleScopeFilter(context, query.branchId);
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const tz = query.timezone || "Asia/Kolkata";
+  let dateRange: { gte?: Date; lte?: Date } | undefined;
+  if (query.from || query.to) {
+    dateRange = {
+      ...(query.from ? { gte: new Date(`${query.from}T00:00:00.000Z`) } : {}),
+      ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}),
+    };
+  } else if (query.period === "today") {
+    const { start, end } = zonedDayRange(tz, 0);
+    dateRange = { gte: start, lte: end };
+  } else if (query.period === "week") {
+    const { start } = zonedDayRange(tz, -6);
+    const { end } = zonedDayRange(tz, 0);
+    dateRange = { gte: start, lte: end };
+  } else if (query.period === "month") {
+    const { start } = zonedDayRange(tz, -29);
+    const { end } = zonedDayRange(tz, 0);
+    dateRange = { gte: start, lte: end };
+  }
+
+  const trimmedSearch = query.search?.trim();
+  const where: Prisma.BookingWhereInput = {
+    ...bookingScope,
+    status: "CONFIRMED",
+    ...(dateRange ? { createdAt: dateRange } : {}),
+    ...(query.method ? { payments: { some: { method: query.method } } } : {}),
+    ...(trimmedSearch
+      ? {
+          OR: [
+            { pnr: { contains: trimmedSearch, mode: "insensitive" } },
+            {
+              passengers: {
+                some: {
+                  OR: [
+                    {
+                      firstName: {
+                        contains: trimmedSearch,
+                        mode: "insensitive",
+                      },
+                    },
+                    {
+                      lastName: {
+                        contains: trimmedSearch,
+                        mode: "insensitive",
+                      },
+                    },
+                    {
+                      phone: {
+                        contains:
+                          trimmedSearch.replace(/\D/g, "").slice(-10) ||
+                          trimmedSearch,
+                        mode: "insensitive",
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  const bookings = await prisma.booking.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: {
+      passengers: {
+        select: { firstName: true, lastName: true, phone: true },
+        orderBy: { id: "asc" },
+      },
+      trip: {
+        select: {
+          tripCode: true,
+          route: { select: { name: true, source: true, destination: true } },
+        },
+      },
+      payments: {
+        orderBy: { receivedAt: "desc" },
+        select: {
+          id: true,
+          amount: true,
+          method: true,
+          reference: true,
+          receivedAt: true,
+        },
+      },
+    },
+  });
+
+  const branchNames = await actorAndBranchNames(
+    [],
+    [...new Set(bookings.map((b) => b.branchId))],
+  );
+
+  const normalized = bookings
+    .map((b) => {
+      const totalAmount = Math.round(Number(b.totalAmount) * 100) / 100;
+      const paidAmount =
+        Math.round(
+          b.payments.reduce((sum, p) => sum + Number(p.amount), 0) * 100,
+        ) / 100;
+      const balance = Math.max(
+        0,
+        Math.round((totalAmount - paidAmount) * 100) / 100,
+      );
+      const firstPassenger = b.passengers[0];
+      const customerName = firstPassenger
+        ? `${firstPassenger.firstName} ${firstPassenger.lastName}`.trim()
+        : b.pnr;
+      const packageName =
+        b.trip.route.name?.trim() ||
+        `${b.trip.route.source} → ${b.trip.route.destination || "Multiple"}`;
+      return {
+        bookingId: b.id,
+        pnr: b.pnr,
+        status: b.status,
+        customerName,
+        customerPhone: firstPassenger?.phone ?? "",
+        packageName,
+        tripCode: b.trip.tripCode,
+        branchId: b.branchId,
+        branchName: branchNames.branches.get(b.branchId) ?? b.branchId,
+        createdAt: b.createdAt.toISOString(),
+        totalAmount,
+        paidAmount,
+        balance,
+        latestPayment: b.payments[0]
+          ? {
+              id: b.payments[0].id,
+              amount: Number(b.payments[0].amount),
+              method: b.payments[0].method,
+              reference: b.payments[0].reference,
+              receivedAt: b.payments[0].receivedAt.toISOString(),
+            }
+          : null,
+        payments: b.payments.map((p) => ({
+          id: p.id,
+          amount: Number(p.amount),
+          method: p.method,
+          reference: p.reference,
+          receivedAt: p.receivedAt.toISOString(),
+        })),
+      };
+    })
+    .filter((row) => {
+      if (query.dueStatus === "due") return row.balance > 0.01;
+      if (query.dueStatus === "paid") return row.balance <= 0.01;
+      return true;
+    });
+
+  const total = normalized.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const data = normalized.slice((safePage - 1) * limit, safePage * limit);
+
+  return {
+    data,
+    meta: { page: safePage, limit, total, totalPages },
+  };
+}
+
+export async function getVoucher(context: AuthContext, id: string) {
+  const selfOnlyCommission =
+    context.role === "AGENT" ||
+    (context.roleScope === "BRANCH" &&
+      context.role !== "BRANCH_ADMIN" &&
+      !context.permissions.includes("agent:read"));
+
+  const formatAgency = (
+    agency?: {
+      name: string;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      logoUrl?: string | null;
+    } | null,
+  ) => ({
+    name: agency?.name ?? "A-One Tourism",
+    phone: agency?.phone ?? null,
+    email: agency?.email ?? null,
+    address: agency?.address ?? null,
+    logoUrl: agency?.logoUrl ?? null,
+  });
+
+  const companyProfile = await prisma.companyProfile
+    .findUnique({
+      where: { id: "default" },
+      select: {
+        name: true,
+        phone: true,
+        email: true,
+        address: true,
+        logoUrl: true,
+      },
+    })
+    .catch(() => null);
+
+  const agencySummary = formatAgency(companyProfile);
+
+  const ledgerEntry = await prisma.financeLedger.findUnique({
+    where: { id },
+    include: {
+      booking: {
+        include: {
+          passengers: {
+            select: { firstName: true, lastName: true, phone: true },
+            orderBy: { id: "asc" },
+          },
+          trip: {
+            select: {
+              tripCode: true,
+              route: {
+                select: { name: true, source: true, destination: true },
+              },
+            },
+          },
+          payments: { orderBy: { receivedAt: "desc" } },
+          refunds: { orderBy: { refundedAt: "desc" } },
+        },
+      },
+      branch: { select: { id: true, name: true } },
+      settlement: true,
+    },
+  });
+
+  if (ledgerEntry) {
+    const branchId =
+      ledgerEntry.branchId ?? ledgerEntry.booking?.branchId ?? null;
+    const ownCommission =
+      ledgerEntry.party === "AGENT" && ledgerEntry.partyId === context.userId;
+    if (
+      isBranchScoped(context) &&
+      !ownCommission &&
+      (!branchId ||
+        !(
+          context.branchIds?.length
+            ? context.branchIds
+            : [context.branchId ?? "__missing__"]
+        ).includes(branchId))
+    ) {
+      fail(404, "NOT_FOUND", "Voucher not found");
+    }
+    if (
+      selfOnlyCommission &&
+      [
+        "COMMISSION",
+        "COMMISSION_REVERSAL",
+        "COMMISSION_ADJUSTMENT",
+        "OPERATOR_PAYABLE",
+        "SETTLEMENT",
+      ].includes(ledgerEntry.type) &&
+      !ownCommission
+    ) {
+      fail(404, "NOT_FOUND", "Voucher not found");
+    }
+
+    const partyActorId =
+      ledgerEntry.party === "AGENT"
+        ? ledgerEntry.partyId
+        : (ledgerEntry.booking?.bookedById ?? null);
+    const resolved = await actorAndBranchNames(
+      partyActorId ? [partyActorId] : [],
+      branchId ? [branchId] : [],
+    );
+
+    const amountAbs = Math.abs(Number(ledgerEntry.amount));
+    const matchingPayment =
+      ledgerEntry.type === "PAYMENT"
+        ? (ledgerEntry.booking?.payments.find(
+            (p) => Math.abs(Number(p.amount) - amountAbs) < 0.01,
+          ) ?? ledgerEntry.booking?.payments[0])
+        : null;
+    const matchingRefund =
+      ledgerEntry.type === "REFUND"
+        ? (ledgerEntry.booking?.refunds.find(
+            (r) => Math.abs(Number(r.amount) - amountAbs) < 0.01,
+          ) ?? ledgerEntry.booking?.refunds[0])
+        : null;
+    const firstPax = ledgerEntry.booking?.passengers[0];
+    const customerName = firstPax
+      ? `${firstPax.firstName} ${firstPax.lastName}`.trim()
+      : partyActorId
+        ? (resolved.actors.get(partyActorId) ?? "Partner / Agent")
+        : "System";
+    const packageName = ledgerEntry.booking?.trip.route
+      ? ledgerEntry.booking.trip.route.name?.trim() ||
+        `${ledgerEntry.booking.trip.route.source} → ${ledgerEntry.booking.trip.route.destination}`
+      : ledgerEntry.description;
+
+    const prefix =
+      ledgerEntry.type === "PAYMENT"
+        ? "RV"
+        : ledgerEntry.type === "REFUND"
+          ? "RF"
+          : "SV";
+
+    return {
+      id: ledgerEntry.id,
+      ledgerId: ledgerEntry.id,
+      voucherCode: `${prefix}-${ledgerEntry.id.slice(-4).toUpperCase()}`,
+      kind: ledgerEntry.type,
+      bookingId: ledgerEntry.bookingId,
+      pnr: ledgerEntry.booking?.pnr ?? null,
+      customerName,
+      customerPhone: firstPax?.phone ?? "",
+      packageName,
+      branchName:
+        ledgerEntry.branch?.name ??
+        (branchId ? resolved.branches.get(branchId) : null) ??
+        "Main Agency",
+      agency: agencySummary,
+      date: ledgerEntry.createdAt.toISOString(),
+      method:
+        matchingPayment?.method ??
+        matchingRefund?.method ??
+        ledgerEntry.settlement?.method ??
+        "—",
+      reference:
+        matchingPayment?.reference ??
+        matchingRefund?.reference ??
+        ledgerEntry.settlement?.reference ??
+        ledgerEntry.booking?.pnr ??
+        null,
+      amount: amountAbs,
+      description: ledgerEntry.description,
+    };
+  }
+
+  const payment = await prisma.paymentRecord.findUnique({
+    where: { id },
+    include: {
+      booking: {
+        include: {
+          passengers: {
+            select: { firstName: true, lastName: true, phone: true },
+            orderBy: { id: "asc" },
+          },
+          trip: {
+            select: {
+              tripCode: true,
+              route: {
+                select: { name: true, source: true, destination: true },
+              },
+            },
+          },
+          branch: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+
+  if (payment) {
+    assertAgency(context, undefined, payment.booking.branchId);
+    const firstPax = payment.booking.passengers[0];
+    return {
+      id: payment.id,
+      ledgerId: null,
+      voucherCode: `RV-${payment.id.slice(-4).toUpperCase()}`,
+      kind: "PAYMENT" as const,
+      bookingId: payment.bookingId,
+      pnr: payment.booking.pnr,
+      customerName: firstPax
+        ? `${firstPax.firstName} ${firstPax.lastName}`.trim()
+        : payment.booking.pnr,
+      customerPhone: firstPax?.phone ?? "",
+      packageName:
+        payment.booking.trip.route.name?.trim() ||
+        `${payment.booking.trip.route.source} → ${payment.booking.trip.route.destination}`,
+      branchName: payment.booking.branch.name,
+      agency: agencySummary,
+      date: payment.receivedAt.toISOString(),
+      method: payment.method,
+      reference: payment.reference ?? payment.booking.pnr,
+      amount: Number(payment.amount),
+      description: `Payment received for booking ${payment.booking.pnr}`,
+    };
+  }
+
+  const refund = await prisma.refundRecord.findUnique({
+    where: { id },
+    include: {
+      booking: {
+        include: {
+          passengers: {
+            select: { firstName: true, lastName: true, phone: true },
+            orderBy: { id: "asc" },
+          },
+          trip: {
+            select: {
+              tripCode: true,
+              route: {
+                select: { name: true, source: true, destination: true },
+              },
+            },
+          },
+          branch: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+
+  if (refund) {
+    assertAgency(context, undefined, refund.booking.branchId);
+    const firstPax = refund.booking.passengers[0];
+    return {
+      id: refund.id,
+      ledgerId: null,
+      voucherCode: `RF-${refund.id.slice(-4).toUpperCase()}`,
+      kind: "REFUND" as const,
+      bookingId: refund.bookingId,
+      pnr: refund.booking.pnr,
+      customerName: firstPax
+        ? `${firstPax.firstName} ${firstPax.lastName}`.trim()
+        : refund.booking.pnr,
+      customerPhone: firstPax?.phone ?? "",
+      packageName:
+        refund.booking.trip.route.name?.trim() ||
+        `${refund.booking.trip.route.source} → ${refund.booking.trip.route.destination}`,
+      branchName: refund.booking.branch.name,
+      agency: agencySummary,
+      date: refund.refundedAt.toISOString(),
+      method: refund.method,
+      reference: refund.reference ?? refund.booking.pnr,
+      amount: Number(refund.amount),
+      description: `Refund recorded for booking ${refund.booking.pnr}`,
+    };
+  }
+
+  fail(404, "NOT_FOUND", "Voucher not found");
 }

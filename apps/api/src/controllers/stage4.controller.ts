@@ -33,13 +33,17 @@ export const notifications = (req: Request, res: Response) =>
     req.method === "GET"
       ? service.listNotifications(
           req.auth!,
-          z.object({
-            cursor: z.string().min(1).optional(),
-            search: z.string().trim().max(120).optional(),
-            read: z.enum(["all", "read", "unread"]).optional(),
-            category: z.string().max(50).optional(),
-            visibility: z.enum(["active", "deleted", "all"]).default("active"),
-          }).parse(req.query),
+          z
+            .object({
+              cursor: z.string().min(1).optional(),
+              search: z.string().trim().max(120).optional(),
+              read: z.enum(["all", "read", "unread"]).optional(),
+              category: z.string().max(50).optional(),
+              visibility: z
+                .enum(["active", "deleted", "all"])
+                .default("active"),
+            })
+            .parse(req.query),
         )
       : service.updatePreferences(
           req.auth!,
@@ -92,7 +96,9 @@ export const deleteNotification = (req: Request, res: Response) =>
     ),
   );
 export const restoreNotification = (req: Request, res: Response) =>
-  run(res, () => service.restoreNotification(req.auth!, id.parse(req.params.id)));
+  run(res, () =>
+    service.restoreNotification(req.auth!, id.parse(req.params.id)),
+  );
 export const requestCancellation = (req: Request, res: Response) =>
   run(
     res,
@@ -108,7 +114,13 @@ export const requestCancellation = (req: Request, res: Response) =>
 export const cancellationRequests = (req: Request, res: Response) =>
   run(res, () =>
     req.method === "GET"
-      ? service.listCancellationRequests(req.auth!)
+      ? service.listCancellationRequests(
+          req.auth!,
+          z
+            .enum(["PENDING", "APPROVED", "REJECTED", "ALL"])
+            .default("PENDING")
+            .parse(req.query.status),
+        )
       : service.reviewCancellation(
           req.auth!,
           id.parse(req.params.id),

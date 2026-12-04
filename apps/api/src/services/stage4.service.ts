@@ -549,21 +549,30 @@ export async function requestCancellation(
     return request;
   });
 }
-export async function listCancellationRequests(context: AuthContext) {
+export async function listCancellationRequests(
+  context: AuthContext,
+  status: "PENDING" | "APPROVED" | "REJECTED" | "ALL" = "PENDING",
+) {
   const requests = await prisma.cancellationRequest.findMany({
     where: {
       ...agencyScope(context),
       ...(isBranchScoped(context)
         ? { booking: { branchId: context.branchId ?? "__missing__" } }
         : {}),
-      status: "PENDING",
+      ...(status === "ALL" ? {} : { status }),
     },
     include: {
       booking: {
-        include: { passengers: true, trip: { include: { route: true } } },
+        include: {
+          passengers: true,
+          trip: { include: { route: true } },
+          payments: { select: { amount: true } },
+          refunds: { select: { amount: true } },
+          cancellation: true,
+        },
       },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
   });
   const names = await actorAndBranchNames(
     requests.flatMap((request) => [
@@ -572,13 +581,26 @@ export async function listCancellationRequests(context: AuthContext) {
     ]),
     requests.map((request) => request.booking.branchId),
   );
-  return requests.map((request) => ({
-    ...request,
-    branchName:
-      names.branches.get(request.booking.branchId) ?? request.booking.branchId,
-    requestedByName: names.actors.get(request.requestedBy) ?? null,
-    bookedByName: names.actors.get(request.booking.bookedById) ?? null,
-  }));
+  return requests.map((request) => {
+    const paidAmount = request.booking.payments.reduce(
+      (sum, item) => sum + Number(item.amount),
+      0,
+    );
+    const refundedAmount = request.booking.refunds.reduce(
+      (sum, item) => sum + Number(item.amount),
+      0,
+    );
+    return {
+      ...request,
+      paidAmount: Math.round(paidAmount * 100) / 100,
+      refundedAmount: Math.round(refundedAmount * 100) / 100,
+      branchName:
+        names.branches.get(request.booking.branchId) ??
+        request.booking.branchId,
+      requestedByName: names.actors.get(request.requestedBy) ?? null,
+      bookedByName: names.actors.get(request.booking.bookedById) ?? null,
+    };
+  });
 }
 export async function reviewCancellation(
   context: AuthContext,
