@@ -16,10 +16,16 @@ export function DeleteRecordButton({
   resource,
   id,
   returnHref,
+  onDeleted,
+  triggerClassName,
+  triggerAriaLabel,
 }: {
   resource: DeletionResource;
   id: string;
-  returnHref: string;
+  returnHref?: string;
+  onDeleted?: () => void | Promise<void>;
+  triggerClassName?: string;
+  triggerAriaLabel?: string;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<DeletionPreview | null>(null);
@@ -80,8 +86,14 @@ export function DeleteRecordButton({
     try {
       await deleteTransportRecord(resource, id, plan.version);
       setPlan(null);
-      router.replace(returnHref);
-      router.refresh();
+      if (onDeleted) {
+        await onDeleted();
+      } else if (returnHref) {
+        router.replace(returnHref);
+        router.refresh();
+      } else {
+        router.refresh();
+      }
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete this record",
@@ -93,14 +105,26 @@ export function DeleteRecordButton({
   const action = plan?.mode === "archive" ? "Archive" : "Delete";
   return (
     <div className="delete-record-control">
-      <Button
-        variant="destructive"
-        loading={busy === "preview" && !plan}
-        loadingLabel="Checking links…"
-        onClick={() => void preview()}
-      >
-        <Trash2 size={16} aria-hidden="true" /> Delete
-      </Button>
+      {triggerClassName ? (
+        <button
+          type="button"
+          className={triggerClassName}
+          aria-label={triggerAriaLabel}
+          disabled={busy === "preview" && !plan}
+          onClick={() => void preview()}
+        >
+          {busy === "preview" && !plan ? "Checking…" : "Delete"}
+        </button>
+      ) : (
+        <Button
+          variant="destructive"
+          loading={busy === "preview" && !plan}
+          loadingLabel="Checking links…"
+          onClick={() => void preview()}
+        >
+          <Trash2 size={16} aria-hidden="true" /> Delete
+        </Button>
+      )}
       {!plan && error && (
         <p role="alert" className="delete-record-error">
           {error}

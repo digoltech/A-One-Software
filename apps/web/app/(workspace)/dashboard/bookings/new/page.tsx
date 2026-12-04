@@ -3,7 +3,12 @@ import { BookingWorkspace } from "../../../../../src/features/booking/BookingWor
 export default async function Page({
   searchParams,
 }: {
-  searchParams?: Promise<{ tourId?: string; pnr?: string; tripId?: string }>;
+  searchParams?: Promise<{
+    tourId?: string;
+    pnr?: string;
+    tripId?: string;
+    draft?: string;
+  }>;
 }) {
   const params = await searchParams;
 
@@ -12,6 +17,7 @@ export default async function Page({
       hideHistory
       tourId={params?.tourId ?? params?.tripId}
       pnr={params?.pnr}
+      draftId={params?.draft}
     />
   );
 }

@@ -154,6 +154,7 @@ const list = z.object({
   busId: z.string().optional(),
   driverId: z.string().optional(),
   travelDate: z.string().optional(),
+  period: z.enum(["week", "month", "upcoming"]).optional(),
   departureAfter: z.string().datetime().optional(),
   employee: z.string().optional(),
 });

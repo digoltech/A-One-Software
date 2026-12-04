@@ -80,8 +80,9 @@ export default async function RootLayout({
     <html
       lang={locale}
       className={`${inter.variable} ${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
+      suppressHydrationWarning
     >
-      <body>
+      <body suppressHydrationWarning>
         <LaunchAnalytics />
         <LocaleProvider locale={locale}>
           <AppearanceSettings />

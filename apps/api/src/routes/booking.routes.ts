@@ -33,6 +33,7 @@ bookingRouter.post(
   controller.addCustomer,
 );
 bookingRouter.get("/bookings", controller.list);
+bookingRouter.get("/bookings/drafts", controller.drafts);
 bookingRouter.get("/bookings/summary", controller.summary);
 bookingRouter.get(
   "/bookings/tours/:tripId/availability",

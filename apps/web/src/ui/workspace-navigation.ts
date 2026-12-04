@@ -1,24 +1,52 @@
+import { createElement, type ComponentType } from "react";
 import {
-  Activity,
-  Bus,
-  CalendarDays,
-  CircleDollarSign,
-  ClipboardList,
-  GitBranch,
-  LayoutDashboard,
-  PanelsTopLeft,
-  Map,
+  Bell,
+  Briefcase,
   Building2,
-  UserRound,
+  Bus,
+  CreditCard,
+  Home,
+  Route,
+  Shield,
+  Ticket,
   Users,
-  type LucideIcon,
+  type LucideProps,
 } from "lucide-react";
 import type { AuthUser } from "../features/auth/types";
+
+export type WorkspaceNavIcon = ComponentType<LucideProps>;
+
+function SteeringWheelIcon({
+  size = 18,
+  className,
+  "aria-hidden": ariaHidden = true,
+}: LucideProps) {
+  return createElement(
+    "svg",
+    {
+      width: size,
+      height: size,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.85,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      className,
+      "aria-hidden": ariaHidden,
+    },
+    createElement("circle", { cx: 12, cy: 12, r: 9 }),
+    createElement("circle", { cx: 12, cy: 12, r: 2 }),
+    createElement("path", { d: "M12 14v7" }),
+    createElement("path", { d: "M10.1 11.4 3.5 9.6" }),
+    createElement("path", { d: "M13.9 11.4 20.5 9.6" }),
+  );
+}
 
 export type WorkspaceNavItem = {
   label: string;
   path: string;
-  icon: LucideIcon;
+  icon: WorkspaceNavIcon;
   permission?: string;
 };
 export const mobilePrimaryPaths = [
@@ -32,107 +60,100 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
   {
     label: "",
     items: [
-      { label: "Dashboard", path: "/dashboard/home", icon: LayoutDashboard },
+      { label: "Home", path: "/dashboard/home", icon: Home },
       {
-        label: "Bookings",
+        label: "Tickets",
         path: "/dashboard/bookings",
-        icon: ClipboardList,
+        icon: Ticket,
         permission: "booking:read",
       },
       {
         label: "Tour packages",
         path: "/dashboard/trips",
-        icon: CalendarDays,
+        icon: Bus,
         permission: "trip:read",
-      },
-      {
-        label: "Customers",
-        path: "/dashboard/customers",
-        icon: UserRound,
-        permission: "booking:read",
       },
       {
         label: "Finance",
         path: "/dashboard/finance",
-        icon: CircleDollarSign,
+        icon: CreditCard,
         permission: "finance:read",
+      },
+    ],
+  },
+  {
+    label: "More",
+    items: [
+      {
+        label: "Customers",
+        path: "/dashboard/customers",
+        icon: Users,
+        permission: "booking:read",
       },
       {
         label: "Buses & Drivers",
         path: "/dashboard/buses",
-        icon: Bus,
+        icon: SteeringWheelIcon,
         permission: "bus:read",
       },
       {
-        label: "Routes & Stops",
+        label: "Routes",
         path: "/dashboard/routes",
-        icon: Map,
+        icon: Route,
         permission: "route:read",
       },
       {
         label: "Operators",
         path: "/dashboard/operators",
-        icon: Building2,
+        icon: Briefcase,
         permission: "bus:read",
       },
       {
         label: "Branches",
         path: "/dashboard/branches",
-        icon: GitBranch,
+        icon: Building2,
         permission: "branch:read",
       },
       {
-        label: "Team",
+        label: "Team & Roles",
         path: "/dashboard/team",
-        icon: Users,
+        icon: Shield,
         permission: "agent:read",
       },
       {
-        label: "Agency activity",
-        path: "/dashboard/activity",
-        icon: Activity,
-        permission: "agency:read",
+        label: "Notifications",
+        path: "/dashboard/notifications",
+        icon: Bell,
       },
-      { label: "Extra", path: "/dashboard/extra", icon: PanelsTopLeft },
     ],
   },
 ];
 
 export function getWorkspaceNavigation(user: AuthUser | null) {
-  return navGroups.map((group) => ({
-    ...group,
-    items: group.items
-      .filter(
-        (item) =>
-          (item.label !== "Agency activity" ||
-            user?.role === "BRANCH_ADMIN" ||
-            user?.role === "ADMIN" ||
-            user?.role === "SUPER_ADMIN" ||
-            (user?.role !== "AGENT" &&
-              user?.permissions.includes("agency:read"))) &&
-          (item.label !== "Branches" ||
-            user?.role === "ADMIN" ||
-            user?.role === "AGENCY_ADMIN" ||
-            user?.role === "SUPER_ADMIN") &&
-          ((item.label === "Agency activity" &&
-            user?.role === "BRANCH_ADMIN") ||
-            !item.permission ||
-            user?.role === "ADMIN" ||
-            user?.role === "SUPER_ADMIN" ||
-            user?.permissions.includes(item.permission)),
-      )
-      .map((item) => ({
-        ...item,
-        path:
-          item.label === "Dashboard" && user?.role === "SUPER_ADMIN"
-            ? "/dashboard/superadmin"
-            : item.path,
-        label:
-          item.label === "Agency activity" && user?.role === "BRANCH_ADMIN"
-            ? "Branch activity"
-            : item.label,
-      })),
-  }));
+  return navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items
+        .filter(
+          (item) =>
+            (item.path !== "/dashboard/branches" ||
+              user?.role === "ADMIN" ||
+              user?.role === "AGENCY_ADMIN" ||
+              user?.role === "SUPER_ADMIN") &&
+            (!item.permission ||
+              user?.role === "ADMIN" ||
+              user?.role === "SUPER_ADMIN" ||
+              user?.permissions.includes(item.permission)),
+        )
+        .map((item) => ({
+          ...item,
+          path:
+            item.path === "/dashboard/home" && user?.role === "SUPER_ADMIN"
+              ? "/dashboard/superadmin"
+              : item.path,
+        })),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 const within = (pathname: string, base: string) =>

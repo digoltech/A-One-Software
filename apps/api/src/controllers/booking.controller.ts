@@ -168,6 +168,8 @@ export const confirmTour = (r: Request, s: Response) =>
   run(s, () => tours.confirm(r.auth!, tourBookingPayload.parse(r.body)), 201);
 export const byPnr = (r: Request, s: Response) =>
   run(s, () => service.getBookingByPnr(r.auth!, id.parse(r.params.pnr)));
+export const drafts = (r: Request, s: Response) =>
+  run(s, () => service.listBookingDrafts(r.auth!));
 export const list = (r: Request, s: Response) =>
   run(s, () =>
     service.listBookings(
@@ -181,8 +183,16 @@ export const list = (r: Request, s: Response) =>
           tripCode: z.string().optional(),
           tripId: z.string().min(1).optional(),
           date: z.string().optional(),
+          period: z.enum(["today", "yesterday", "week", "month"]).optional(),
           status: z
-            .enum(["CONFIRMED", "CANCELLED", "PAST", "DELAYED"])
+            .enum([
+              "CONFIRMED",
+              "CANCELLED",
+              "PAST",
+              "DELAYED",
+              "PAYMENT_DUE",
+              "CANCELLATION_REQUEST",
+            ])
             .optional(),
           sortBy: z
             .enum(["createdAt", "pnr", "totalAmount", "status", "travelDate"])

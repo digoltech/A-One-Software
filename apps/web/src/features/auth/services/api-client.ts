@@ -1216,6 +1216,8 @@ export type Trip = {
   purgeAt?: string | null;
   id: string;
   capacity?: number | null;
+  totalSeats?: number | null;
+  availableSeats?: number | null;
   returnDate?: string | null;
   durationDays?: number | null;
   prices?: TripPrice[];
@@ -1375,10 +1377,33 @@ export function saveBookingDiscountCap(data: BookingDiscountCap) {
     body: JSON.stringify(data),
   });
 }
+export type BookingDraftRecord = {
+  id: string;
+  tripId: string;
+  token: string;
+  quantity: number;
+  expiresAt: string;
+  tripCode: string;
+  packageName: string;
+  travelDate: string | null;
+};
+export type BookingListMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  todayCount?: number;
+  totalAllCount?: number;
+  draftCount?: number;
+  packageOptions?: { id: string; tripCode: string; name: string }[];
+};
 export function getBookings(params: Record<string, string | undefined> = {}) {
-  return request<PageResult<BookingRecord>>(
+  return request<{ data: BookingRecord[]; meta: BookingListMeta }>(
     `/api/bookings?${transportQuery({ limit: "20", ...params })}`,
   );
+}
+export function getBookingDrafts() {
+  return request<BookingDraftRecord[]>("/api/bookings/drafts");
 }
 export type FinanceSettingsData = Omit<FinanceSettingsContract, "agencyId">;
 export function getFinanceSettings(agencyId?: string) {
@@ -1795,6 +1820,8 @@ export type BookingRecord = {
     recordedByName?: string | null;
   }[];
   baseFare: number | string;
+  paidAmount?: number;
+  dueAmount?: number;
   discountAmount: number | string;
   tourDiscountAmount?: number | string;
   tourCategoryLabel?: string | null;

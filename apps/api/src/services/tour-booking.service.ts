@@ -68,7 +68,7 @@ async function remaining(
   if (capacity == null) return null;
   const [booked, held] = await Promise.all([
     tx.bookingPassenger.count({
-      where: { booking: { tripId, status: "CONFIRMED" } },
+      where: { age: { gte: 5 }, booking: { tripId, status: "CONFIRMED" } },
     }),
     tx.tourHold.aggregate({
       where: {
@@ -233,6 +233,13 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       : trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
+  const seatPassengers = input.passengers.filter((p) => p.age >= 5);
+  if (!seatPassengers.length)
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Add at least one traveller aged 5 years or older",
+    );
   const categories = (trip.prices ?? []).filter(
     (price) => price.kind === "PRICE" && price.busType && price.seatType,
   );
@@ -249,8 +256,8 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       "INVALID_TOUR_CATEGORY",
       "Choose an available tour package category",
     );
-  const passengerFares = passengerCategories.map((category) =>
-    Number(category?.amount ?? trip.fare),
+  const passengerFares = passengerCategories.map((category, index) =>
+    input.passengers[index].age < 5 ? 0 : Number(category?.amount ?? trip.fare),
   );
   const baseFare = money(passengerFares.reduce((sum, fare) => sum + fare, 0));
   const configuredDiscount = (trip.prices ?? [])
@@ -258,15 +265,17 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     .reduce((sum, price) => {
       const eligibleFares =
         price.audience === "COUPLE"
-          ? input.passengers.length === 2
-            ? [Math.min(...passengerFares)]
+          ? seatPassengers.length === 2
+            ? [Math.min(...passengerFares.filter((fare) => fare > 0))]
             : []
           : price.audience === "CHILD"
             ? passengerFares.filter(
-                (_, index) => input.passengers[index].age <= 12,
+                (_, index) =>
+                  input.passengers[index].age >= 5 &&
+                  input.passengers[index].age <= 12,
               )
             : price.audience === "CUSTOM"
-              ? passengerFares
+              ? passengerFares.filter((fare) => fare > 0)
               : [];
       return (
         sum +
@@ -328,7 +337,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const commissionAmount = calculateCommission(
     baseFare,
     discountAmount,
-    input.passengers.length,
+    seatPassengers.length,
     commissionType,
     commissionRate,
   );
@@ -377,7 +386,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           held.tripId !== trip.id ||
           held.heldById !== context.userId ||
           held.expiresAt <= new Date() ||
-          held.quantity !== input.passengers.length
+          held.quantity !== seatPassengers.length
         )
           fail(
             409,
@@ -413,7 +422,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
               passengerCategories.every(
                 (category) => category?.id === passengerCategories[0]?.id,
               )
-                ? passengerFares[0]
+                ? Number(passengerCategories[0].amount)
                 : null,
             tourDiscountAmount,
             discountType: input.discountType,
@@ -435,10 +444,16 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
                 email: p.email || null,
                 documentType: p.documentType || null,
                 documentReference: p.documentReference || null,
-                tourCategoryLabel: passengerCategories[index]?.label ?? null,
-                tourCategoryFare: passengerCategories[index]
-                  ? passengerFares[index]
-                  : null,
+                tourCategoryLabel:
+                  p.age < 5
+                    ? "Below 5 yrs (Free)"
+                    : (passengerCategories[index]?.label ?? null),
+                tourCategoryFare:
+                  p.age < 5
+                    ? 0
+                    : passengerCategories[index]
+                      ? passengerFares[index]
+                      : null,
               })),
             },
           },

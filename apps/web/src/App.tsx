@@ -6,8 +6,8 @@ import { Translate } from "./i18n/Translate";
 import { cn } from "./lib/utils";
 import "./styles/section-header.css";
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
-import { Brand } from "./ui/Brand";
 import { NotificationQuickView } from "./features/management/NotificationQuickView";
 import { BrowserPushLoginPrompt } from "./features/management/BrowserPushPrompt";
 import { LanguageSelector } from "./i18n/LanguageSelector";
@@ -25,13 +25,16 @@ import {
 } from "react";
 import {
   ArrowRight,
+  Building2,
+  Check,
+  ChevronsUpDown,
+  Loader2,
   Search,
-  ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   LogOut,
   Ellipsis,
+  PanelLeft,
   Settings,
+  Sun,
   UserRound,
   X,
 } from "lucide-react";
@@ -42,10 +45,11 @@ import {
 import { useAuth } from "./features/auth/components/AuthProvider";
 import { WalkthroughController } from "./features/walkthrough/WalkthroughController";
 import {
-  getAgencySettings,
+  getAccessibleBranches,
   searchWorkspace,
+  selectActiveBranch,
+  type AccessibleBranch,
 } from "./features/auth/services/api-client";
-import type { AgencyBranding } from "@traos/shared";
 import type { AuthUser } from "./features/auth/types";
 
 import {
@@ -317,14 +321,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [workspaceHeading, setWorkspaceHeading] =
-    useState<WorkspaceHeading | null>(null);
-  const [agencyBranding, setAgencyBranding] = useState<AgencyBranding | null>(
+  const [branches, setBranches] = useState<AccessibleBranch[]>([]);
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
+  const [switchingBranchId, setSwitchingBranchId] = useState<string | null>(
     null,
   );
+  const [branchSwitchError, setBranchSwitchError] = useState("");
+  const branchSwitcherRef = useRef<HTMLDivElement>(null);
+  const [workspaceHeading, setWorkspaceHeading] =
+    useState<WorkspaceHeading | null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const navigation = getWorkspaceNavigation(user);
   const primaryItems = mobilePrimaryPaths.flatMap((path) =>
     navigation
@@ -445,20 +453,44 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!user?.agencyId) {
-      const timer = window.setTimeout(() => setAgencyBranding(null), 0);
+    if (!user?.id || !user?.agencyId) {
+      const timer = window.setTimeout(() => setBranches([]), 0);
       return () => window.clearTimeout(timer);
     }
     let active = true;
-    getAgencySettings()
-      .then((agency) => {
-        if (active) setAgencyBranding(agency);
+    getAccessibleBranches()
+      .then((response) => {
+        if (active) setBranches(response.branches);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setBranches([]);
+      });
     return () => {
       active = false;
     };
-  }, [user?.agencyId]);
+  }, [user?.id, user?.agencyId]);
+  useEffect(() => {
+    if (!branchMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        branchSwitcherRef.current &&
+        !branchSwitcherRef.current.contains(event.target as Node)
+      ) {
+        setBranchMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setBranchMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [branchMenuOpen]);
   const pageLabels: Record<string, string> = {
     dashboard: "Dashboard",
     billing: "Billing",
@@ -503,6 +535,84 @@ export function Shell({ children }: { children: ReactNode }) {
   }));
   const dashboardPath =
     user?.role === "SUPER_ADMIN" ? "/dashboard/superadmin" : "/dashboard/home";
+  const firstInitial = user?.firstName?.trim()?.[0] ?? "";
+  const lastInitial = user?.lastName?.trim()?.[0] ?? "";
+  const userInitials = (
+    firstInitial + lastInitial ||
+    user?.email?.[0] ||
+    "AO"
+  ).toUpperCase();
+  const userFullName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
+    user?.email?.split("@")[0] ||
+    "Staff member";
+  const rawRole = user?.roleName ?? user?.role ?? "";
+  const userRoleLabel =
+    rawRole === "ADMIN" || rawRole === "AGENCY_ADMIN"
+      ? "Owner"
+      : rawRole === "BRANCH_ADMIN"
+        ? "Branch Manager"
+        : rawRole === "AGENT"
+          ? "Agent"
+          : rawRole === "SUPER_ADMIN"
+            ? "Super Admin"
+            : rawRole
+              ? rawRole.replaceAll("_", " ")
+              : "Staff";
+
+  const activeBranch =
+    branches.find((branch) => branch.id === user?.branchId) ??
+    branches[0] ??
+    null;
+  const canSwitchBranch = branches.length > 1;
+  const activeBranchShort = activeBranch
+    ? (activeBranch.code || activeBranch.name)
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 2)
+        .toUpperCase() || "BR"
+    : "";
+
+  async function handleSwitchBranch(branch: AccessibleBranch) {
+    if (switchingBranchId) return;
+    if (branch.id === activeBranch?.id) {
+      setBranchMenuOpen(false);
+      return;
+    }
+    setSwitchingBranchId(branch.id);
+    setBranchSwitchError("");
+    try {
+      await selectActiveBranch(branch.id);
+      try {
+        localStorage.setItem("aone_last_branch_id", branch.id);
+      } catch {
+        /* Ignore storage errors in restricted browser contexts. */
+      }
+      await refreshUser();
+      setBranchMenuOpen(false);
+      setMobileOpen(false);
+    } catch (error) {
+      setBranchSwitchError(
+        error instanceof Error
+          ? error.message
+          : localizeText("Unable to switch branch. Please try again."),
+      );
+    } finally {
+      setSwitchingBranchId(null);
+    }
+  }
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    setBranchMenuOpen(false);
+    try {
+      localStorage.setItem("digol-sidebar", next ? "collapsed" : "expanded");
+      window.dispatchEvent(new Event("digol-appearance"));
+    } catch {
+      /* Keep the current sidebar choice for this session. */
+    }
+  }
+
   return (
     <WorkspaceHeadingContext.Provider value={setWorkspaceHeading}>
       <div
@@ -516,13 +626,43 @@ export function Shell({ children }: { children: ReactNode }) {
           aria-labelledby={mobileOpen ? "mobile-more-title" : undefined}
           role={mobileOpen ? "dialog" : undefined}
           aria-modal={mobileOpen ? true : undefined}
-          className={cn(`sidebar ${mobileOpen ? "sidebar-open" : ""}`)}
+          className={cn(
+            `sidebar workspace-sidebar ${mobileOpen ? "sidebar-open" : ""}`,
+          )}
         >
-          <div className={cn("brand")}>
-            <Brand className="sidebar-digol-brand" href={dashboardPath} />
+          <div className={cn("brand workspace-sidebar-header")}>
+            <Link
+              href={dashboardPath}
+              className={cn("sidebar-digol-brand sidebar-aone-brand")}
+              aria-label={t("Go to dashboard")}
+              onClick={() => setMobileOpen(false)}
+            >
+              <Image
+                src="/aone-logo.png"
+                alt="A-One Tourism — All India Tour Organisers"
+                width={124}
+                height={54}
+                className="sidebar-aone-logo-img"
+                priority
+              />
+            </Link>
             <h2 id="mobile-more-title" className="mobile-more-title">
               {t("More")}
             </h2>
+            <button
+              className={cn("sidebar-collapse-toggle")}
+              type="button"
+              aria-label={
+                sidebarCollapsed ? t("Expand sidebar") : t("Collapse sidebar")
+              }
+              aria-expanded={!sidebarCollapsed}
+              title={
+                sidebarCollapsed ? t("Expand sidebar") : t("Collapse sidebar")
+              }
+              onClick={toggleSidebar}
+            >
+              <PanelLeft size={18} aria-hidden="true" />
+            </button>
             <button
               className={cn("icon-button mobile-close")}
               aria-label="Close navigation"
@@ -532,95 +672,173 @@ export function Shell({ children }: { children: ReactNode }) {
               <X size={20} />
             </button>
           </div>
-          <div className={cn("tenant-switcher")}>
-            <div>
-              <strong>
-                {agencyBranding?.name ?? user?.agencyName ?? "DigolTech"}
-              </strong>
-              <span>{t("Organization")}</span>
-            </div>
-            <ChevronDown size={24} />
-            <button
-              className={cn("sidebar-collapse-toggle")}
-              type="button"
-              aria-label={
-                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-              }
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => {
-                const next = !sidebarCollapsed;
-                setSidebarCollapsed(next);
-                try {
-                  localStorage.setItem(
-                    "digol-sidebar",
-                    next ? "collapsed" : "expanded",
-                  );
-                  window.dispatchEvent(new Event("digol-appearance"));
-                } catch {
-                  /* Keep the current sidebar choice for this session. */
-                }
-              }}
-            >
-              {sidebarCollapsed ? (
-                <ChevronsRight size={18} />
-              ) : (
-                <ChevronsLeft size={18} />
+          {activeBranch && (
+            <div
+              className={cn(
+                `sidebar-branch-switcher ${branchMenuOpen ? "is-open" : ""}`,
               )}
-            </button>
-          </div>
+              ref={branchSwitcherRef}
+            >
+              {canSwitchBranch ? (
+                <button
+                  type="button"
+                  className="sidebar-branch-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded={branchMenuOpen}
+                  aria-label={`${t("Active branch")}: ${activeBranch.name}`}
+                  title={
+                    sidebarCollapsed
+                      ? `${activeBranch.name} · ${t("Switch branch")}`
+                      : activeBranch.name
+                  }
+                  onClick={() => {
+                    setBranchSwitchError("");
+                    setBranchMenuOpen((open) => !open);
+                  }}
+                >
+                  <span className="sidebar-branch-badge" aria-hidden="true">
+                    <Building2 size={15} className="sidebar-branch-icon" />
+                    <span className="sidebar-branch-short">
+                      {activeBranchShort}
+                    </span>
+                  </span>
+                  <span className="sidebar-branch-copy">
+                    <strong className="sidebar-branch-name">
+                      {activeBranch.name}
+                    </strong>
+                    <span className="sidebar-branch-meta">
+                      {activeBranch.code}
+                      {activeBranch.city ? ` · ${activeBranch.city}` : ""}
+                    </span>
+                  </span>
+                  <ChevronsUpDown
+                    size={15}
+                    className="sidebar-branch-chevron"
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                <div
+                  className="sidebar-branch-trigger is-static"
+                  title={activeBranch.name}
+                >
+                  <span className="sidebar-branch-badge" aria-hidden="true">
+                    <Building2 size={15} className="sidebar-branch-icon" />
+                    <span className="sidebar-branch-short">
+                      {activeBranchShort}
+                    </span>
+                  </span>
+                  <span className="sidebar-branch-copy">
+                    <strong className="sidebar-branch-name">
+                      {activeBranch.name}
+                    </strong>
+                    <span className="sidebar-branch-meta">
+                      {activeBranch.code}
+                      {activeBranch.city ? ` · ${activeBranch.city}` : ""}
+                    </span>
+                  </span>
+                </div>
+              )}
+              {canSwitchBranch && branchMenuOpen && (
+                <div
+                  className="sidebar-branch-menu"
+                  role="listbox"
+                  aria-label={t("Switch branch")}
+                >
+                  <div className="sidebar-branch-menu-title">
+                    {t("Switch branch")}
+                  </div>
+                  {branchSwitchError && (
+                    <p className="sidebar-branch-error" role="alert">
+                      {branchSwitchError}
+                    </p>
+                  )}
+                  <div className="sidebar-branch-menu-list">
+                    {branches.map((branch) => {
+                      const selected = branch.id === activeBranch.id;
+                      const busy = switchingBranchId === branch.id;
+                      const shortCode = (branch.code || branch.name)
+                        .replace(/[^A-Za-z0-9]/g, "")
+                        .slice(0, 2)
+                        .toUpperCase();
+                      return (
+                        <button
+                          key={branch.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          disabled={Boolean(switchingBranchId)}
+                          className={cn(
+                            `sidebar-branch-option ${selected ? "is-selected" : ""}`,
+                          )}
+                          onClick={() => handleSwitchBranch(branch)}
+                        >
+                          <span
+                            className="sidebar-branch-option-code"
+                            aria-hidden="true"
+                          >
+                            {shortCode}
+                          </span>
+                          <span className="sidebar-branch-option-copy">
+                            <strong>{branch.name}</strong>
+                            <span>
+                              {branch.code}
+                              {branch.city ? ` · ${branch.city}` : ""}
+                            </span>
+                          </span>
+                          <span
+                            className="sidebar-branch-option-state"
+                            aria-hidden="true"
+                          >
+                            {busy ? (
+                              <Loader2 size={14} className="sidebar-spin" />
+                            ) : selected ? (
+                              <Check size={14} />
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <nav className={cn("navigation")} aria-label="Primary navigation">
             {navigation.map((group) => (
-              <div className={cn("nav-group")} key={group.label}>
+              <div className={cn("nav-group")} key={group.label || "primary"}>
                 {group.label && (
                   <p className={cn("nav-label")}>{t(group.label)}</p>
                 )}
-                {group.items.map((item) =>
-                  (() => {
-                    const destination =
-                      item.label === "Dashboard" ? dashboardPath : item.path;
-                    const active = isWorkspaceNavActive(pathname, destination);
-                    return (
-                      <Link
-                        prefetch={false}
-                        onMouseEnter={() => router.prefetch(destination)}
-                        onFocus={() => router.prefetch(destination)}
-                        key={item.path}
-                        data-walkthrough-link={item.path.split("/").at(-1)}
-                        data-mobile-primary={
-                          primaryItems.some(
-                            (primary) => primary.path === item.path,
-                          ) || undefined
-                        }
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => setMobileOpen(false)}
-                        href={destination}
-                        className={cn(
-                          `nav-item ${active ? "nav-item-active" : ""}`,
-                        )}
-                        title={
-                          sidebarCollapsed
-                            ? t(
-                                item.label === "Agency activity" &&
-                                  user?.role === "BRANCH_ADMIN"
-                                  ? "Branch activity"
-                                  : item.label,
-                              )
-                            : undefined
-                        }
-                      >
-                        <item.icon size={18} />
-                        <span>
-                          {t(
-                            item.label === "Agency activity" &&
-                              user?.role === "BRANCH_ADMIN"
-                              ? "Branch activity"
-                              : item.label,
-                          )}
-                        </span>
-                      </Link>
-                    );
-                  })(),
-                )}
+                {group.items.map((item) => {
+                  const destination =
+                    item.path === "/dashboard/home" ? dashboardPath : item.path;
+                  const active = isWorkspaceNavActive(pathname, destination);
+                  return (
+                    <Link
+                      prefetch={false}
+                      onMouseEnter={() => router.prefetch(destination)}
+                      onFocus={() => router.prefetch(destination)}
+                      key={item.path}
+                      data-walkthrough-link={item.path.split("/").at(-1)}
+                      data-mobile-primary={
+                        primaryItems.some(
+                          (primary) => primary.path === item.path,
+                        ) || undefined
+                      }
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      href={destination}
+                      className={cn(
+                        `nav-item ${active ? "nav-item-active" : ""}`,
+                      )}
+                      title={sidebarCollapsed ? t(item.label) : undefined}
+                    >
+                      <item.icon size={18} aria-hidden="true" />
+                      <span>{t(item.label)}</span>
+                    </Link>
+                  );
+                })}
               </div>
             ))}
           </nav>
@@ -632,14 +850,14 @@ export function Shell({ children }: { children: ReactNode }) {
                 "nav-item",
                 pathname.startsWith("/dashboard/settings") && "nav-item-active",
               )}
-              title={t("Settings")}
+              title={sidebarCollapsed ? t("Settings") : t("Settings")}
               aria-label={t("Settings")}
               aria-current={
                 pathname.startsWith("/dashboard/settings") ? "page" : undefined
               }
               onClick={() => setMobileOpen(false)}
             >
-              <Settings size={18} />
+              <Sun size={18} aria-hidden="true" />
               <span>{t("Settings")}</span>
             </Link>
             <Link
@@ -656,16 +874,52 @@ export function Shell({ children }: { children: ReactNode }) {
               <UserRound size={18} />
               <span>{t("My profile")}</span>
             </Link>
-            <button
-              type="button"
-              className="nav-item"
-              title={t("Log out")}
-              aria-label={t("Log out")}
-              onClick={openLogout}
-            >
-              <LogOut size={18} />
-              <span>{t("Log out")}</span>
-            </button>
+            <div className="sidebar-user-card">
+              <Link
+                href="/dashboard/profile"
+                className="sidebar-user-avatar-link"
+                aria-label={t("My profile")}
+                title={
+                  sidebarCollapsed
+                    ? `${userFullName} · ${t(userRoleLabel)}`
+                    : t("My profile")
+                }
+                onClick={() => setMobileOpen(false)}
+              >
+                <span className="sidebar-user-avatar" aria-hidden="true">
+                  {userInitials}
+                </span>
+              </Link>
+              <div className="sidebar-user-info">
+                <Link
+                  href="/dashboard/profile"
+                  className="sidebar-user-name"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {userFullName}
+                </Link>
+                <div className="sidebar-user-subline">
+                  <span className="sidebar-user-role">{t(userRoleLabel)}</span>
+                  <span className="sidebar-user-dot" aria-hidden="true">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    className="sidebar-logout-button"
+                    title={t("Log out")}
+                    aria-label={t("Log out")}
+                    onClick={openLogout}
+                  >
+                    <LogOut
+                      size={16}
+                      className="sidebar-logout-icon"
+                      aria-hidden="true"
+                    />
+                    <span>{t("Logout")}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </nav>
         </aside>
         {mobileOpen && (
@@ -914,7 +1168,9 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             </div>
           )}
-          <div className={cn("content")}>{children}</div>
+          <div className={cn("content")} key={user?.branchId ?? "workspace"}>
+            {children}
+          </div>
           <WalkthroughController />
           <footer className="dashboard-footer">
             <span>

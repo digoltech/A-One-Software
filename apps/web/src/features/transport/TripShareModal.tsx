@@ -7,10 +7,10 @@ import {
   Download,
   ExternalLink,
   Eye,
-  MessageCircle,
   Share2,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import type { Trip } from "../auth/services/api-client";
 import {
   formatTripWhatsAppMessage,
@@ -304,7 +304,7 @@ export function TripShareModal({
               setTimeout(onClose, 400);
             }}
           >
-            <MessageCircle size={19} />
+            <WhatsAppIcon size={19} />
             {recipientPhone
               ? "Send Brochure on WhatsApp"
               : "Share Brochure on WhatsApp"}

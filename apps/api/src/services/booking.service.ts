@@ -267,57 +267,60 @@ export async function updateDiscountCap(
 }
 
 export async function getBookingByPnr(context: AuthContext, pnr: string) {
-  const booking = await prisma.booking.findUnique({
-    where: { pnr: pnr.toUpperCase() },
-    include: {
-      agency: {
-        select: {
-          name: true,
-          email: true,
-          phone: true,
-          address: true,
-          city: true,
-          state: true,
-          logoUrl: true,
-          brandColor: true,
+  const [booking, companyProfile] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { pnr: pnr.toUpperCase() },
+      include: {
+        payments: {
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            reference: true,
+            receivedAt: true,
+            recordedById: true,
+          },
+          orderBy: { receivedAt: "asc" },
         },
-      },
-      payments: {
-        select: {
-          id: true,
-          amount: true,
-          method: true,
-          reference: true,
-          receivedAt: true,
-          recordedById: true,
+        refunds: {
+          select: {
+            id: true,
+            amount: true,
+            method: true,
+            reference: true,
+            refundedAt: true,
+            recordedById: true,
+          },
+          orderBy: { refundedAt: "asc" },
         },
-        orderBy: { receivedAt: "asc" },
-      },
-      refunds: {
-        select: {
-          id: true,
-          amount: true,
-          method: true,
-          reference: true,
-          refundedAt: true,
-          recordedById: true,
+        passengers: true,
+        trip: {
+          include: {
+            route: true,
+            prices: { orderBy: { sequence: "asc" } },
+            bus: true,
+            branch: true,
+            itinerary: { orderBy: { sequence: "asc" } },
+          },
         },
-        orderBy: { refundedAt: "asc" },
+        cancellationRequest: true,
+        cancellation: true,
       },
-      passengers: true,
-      trip: {
-        include: {
-          route: true,
-          prices: { orderBy: { sequence: "asc" } },
-          bus: true,
-          branch: true,
-          itinerary: { orderBy: { sequence: "asc" } },
-        },
+    }),
+    prisma.companyProfile?.findUnique({
+      where: { id: "default" },
+      select: {
+        name: true,
+        email: true,
+        phone: true,
+        address: true,
+        city: true,
+        state: true,
+        logoUrl: true,
+        brandColor: true,
       },
-      cancellationRequest: true,
-      cancellation: true,
-    },
-  });
+    }) ?? Promise.resolve(null),
+  ]);
   if (!booking) fail(404, "NOT_FOUND", "Booking not found");
   assertAccess(context, undefined, booking.branchId);
   const actorIds = [
@@ -331,6 +334,7 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
   const names = await actorAndBranchNames(actorIds, [booking.branchId]);
   return {
     ...booking,
+    agency: companyProfile ?? undefined,
     branchName: names.branches.get(booking.branchId) ?? booking.branchId,
     bookedByName: names.actors.get(booking.bookedById) ?? null,
     cancelledByName: booking.cancellation
@@ -353,6 +357,83 @@ export async function getBookingByPnr(context: AuthContext, pnr: string) {
   };
 }
 
+export async function listBookingDrafts(context: AuthContext) {
+  const scopeBranch = isBranchScoped(context)
+    ? { branchId: context.branchId ?? "__missing__" }
+    : {};
+  const holds = prisma.tourHold?.findMany
+    ? await prisma.tourHold.findMany({
+        where: {
+          expiresAt: { gt: new Date() },
+          trip: { deletedAt: null, ...scopeBranch },
+          ...(isBranchScoped(context) ? { heldById: context.userId } : {}),
+        },
+        include: {
+          trip: {
+            include: {
+              route: {
+                select: { name: true, source: true, destination: true },
+              },
+            },
+          },
+        },
+        orderBy: [{ expiresAt: "desc" }],
+        take: 25,
+      })
+    : [];
+
+  return holds.map((hold) => {
+    const routeName = hold.trip?.route?.name?.trim();
+    const fallbackName =
+      hold.trip?.route?.source && hold.trip?.route?.destination
+        ? `${hold.trip.route.source} → ${hold.trip.route.destination}`
+        : (hold.trip?.tripCode ?? "Tour package");
+    return {
+      id: hold.id,
+      tripId: hold.tripId,
+      token: hold.token,
+      quantity: hold.quantity,
+      expiresAt: new Date(hold.expiresAt).toISOString(),
+      tripCode: hold.trip?.tripCode ?? "",
+      packageName: routeName || fallbackName,
+      travelDate: hold.trip?.travelDate
+        ? new Date(hold.trip.travelDate).toISOString()
+        : null,
+    };
+  });
+}
+
+function bookingPeriodRange(period: "today" | "yesterday" | "week" | "month"): {
+  gte: Date;
+  lt: Date;
+} {
+  const istOffsetMs = 330 * 60_000;
+  const nowIst = new Date(Date.now() + istOffsetMs);
+  const year = nowIst.getUTCFullYear();
+  const month = nowIst.getUTCMonth();
+  const day = nowIst.getUTCDate();
+  const todayStart = new Date(Date.UTC(year, month, day) - istOffsetMs);
+  const tomorrowStart = new Date(todayStart.getTime() + 86_400_000);
+
+  if (period === "today") return { gte: todayStart, lt: tomorrowStart };
+  if (period === "yesterday") {
+    return {
+      gte: new Date(todayStart.getTime() - 86_400_000),
+      lt: todayStart,
+    };
+  }
+  if (period === "week") {
+    const weekday = nowIst.getUTCDay();
+    const daysSinceMonday = (weekday + 6) % 7;
+    return {
+      gte: new Date(todayStart.getTime() - daysSinceMonday * 86_400_000),
+      lt: tomorrowStart,
+    };
+  }
+  const monthStart = new Date(Date.UTC(year, month, 1) - istOffsetMs);
+  return { gte: monthStart, lt: tomorrowStart };
+}
+
 export async function listBookings(
   context: AuthContext,
   query: {
@@ -363,7 +444,14 @@ export async function listBookings(
     tripCode?: string;
     tripId?: string;
     date?: string;
-    status?: "CONFIRMED" | "CANCELLED" | "PAST" | "DELAYED";
+    period?: "today" | "yesterday" | "week" | "month";
+    status?:
+      | "CONFIRMED"
+      | "CANCELLED"
+      | "PAST"
+      | "DELAYED"
+      | "PAYMENT_DUE"
+      | "CANCELLATION_REQUEST";
     sortBy?: "createdAt" | "pnr" | "totalAmount" | "status" | "travelDate";
     sortOrder?: "asc" | "desc";
     branchId?: string;
@@ -400,16 +488,28 @@ export async function listBookings(
       : {}),
   };
 
+  const baseScope: Prisma.BookingWhereInput = isBranchScoped(context)
+    ? { branchId: context.branchId ?? "__missing__" }
+    : {};
+  const createdRange = query.period
+    ? bookingPeriodRange(query.period)
+    : undefined;
   const where: Prisma.BookingWhereInput = {
+    ...baseScope,
     ...(query.tripId ? { tripId: query.tripId } : {}),
-    ...(query.status === "CONFIRMED" || query.status === "DELAYED"
+    ...(createdRange ? { createdAt: createdRange } : {}),
+    ...(query.status === "CONFIRMED" ||
+    query.status === "DELAYED" ||
+    query.status === "PAYMENT_DUE"
       ? { status: "CONFIRMED" }
-      : query.status === "CANCELLED"
-        ? { status: "CANCELLED" }
-        : {}),
-    ...(isBranchScoped(context)
-      ? { branchId: context.branchId ?? "__missing__" }
-      : {}),
+      : query.status === "CANCELLATION_REQUEST"
+        ? {
+            status: "CONFIRMED",
+            cancellationRequest: { is: { status: "PENDING" } },
+          }
+        : query.status === "CANCELLED"
+          ? { status: "CANCELLED" }
+          : {}),
     ...(query.search
       ? {
           OR: [
@@ -506,26 +606,103 @@ export async function listBookings(
     query.sortBy === "travelDate"
       ? { trip: { travelDate: order } }
       : { [query.sortBy ?? "createdAt"]: order };
-  const [total, data] = await Promise.all([
-    prisma.booking.count({ where }),
+  const includeConfig = {
+    passengers: true,
+    trip: {
+      include: {
+        route: true,
+        bus: true,
+        branch: true,
+      },
+    },
+    cancellationRequest: true,
+    payments: { select: { amount: true } },
+  } satisfies Prisma.BookingInclude;
+
+  const isDueFilter = query.status === "PAYMENT_DUE";
+  const todayRange = bookingPeriodRange("today");
+
+  const [
+    rawTotal,
+    rawData,
+    todayCount,
+    totalAllCount,
+    draftCount,
+    packageTrips,
+  ] = await Promise.all([
+    isDueFilter ? Promise.resolve(0) : prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
-      include: {
-        passengers: true,
-        trip: {
-          include: {
-            route: true,
-            bus: true,
-            branch: true,
-          },
-        },
-        cancellationRequest: true,
-      },
+      include: includeConfig,
       orderBy,
-      skip: (page - 1) * limit,
-      take: limit,
+      ...(isDueFilter ? {} : { skip: (page - 1) * limit, take: limit }),
     }),
+    prisma.booking.count({
+      where: { ...baseScope, status: "CONFIRMED", createdAt: todayRange },
+    }),
+    prisma.booking.count({ where: baseScope }),
+    prisma.tourHold?.count
+      ? prisma.tourHold.count({
+          where: {
+            expiresAt: { gt: new Date() },
+            trip: {
+              deletedAt: null,
+              ...(isBranchScoped(context)
+                ? { branchId: context.branchId ?? "__missing__" }
+                : {}),
+            },
+            ...(isBranchScoped(context) ? { heldById: context.userId } : {}),
+          },
+        })
+      : Promise.resolve(0),
+    prisma.trip?.findMany
+      ? prisma.trip.findMany({
+          where: {
+            deletedAt: null,
+            status: "SCHEDULED",
+            ...(isBranchScoped(context)
+              ? { branchId: context.branchId ?? "__missing__" }
+              : {}),
+            bookings: { some: baseScope },
+          },
+          orderBy: [{ travelDate: "asc" }],
+          take: 6,
+          select: {
+            id: true,
+            tripCode: true,
+            route: { select: { name: true, source: true, destination: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
+
+  const computeWithDue = (booking: (typeof rawData)[number]) => {
+    const payments = (booking as { payments?: { amount: unknown }[] }).payments;
+    const paidAmount = Array.isArray(payments)
+      ? payments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0)
+      : Number(booking.totalAmount ?? 0);
+    const dueAmount = Math.max(
+      0,
+      Math.round((Number(booking.totalAmount ?? 0) - paidAmount) * 100) / 100,
+    );
+    return { booking, paidAmount, dueAmount };
+  };
+
+  const mappedAll = rawData.map(computeWithDue);
+  const filteredByDue = isDueFilter
+    ? mappedAll.filter((entry) => entry.dueAmount > 0.01)
+    : mappedAll;
+  const total = isDueFilter ? filteredByDue.length : rawTotal;
+  const pagedEntries = isDueFilter
+    ? filteredByDue.slice((page - 1) * limit, page * limit)
+    : filteredByDue;
+  const data = pagedEntries.map((entry) => entry.booking);
+  const dueByBookingId = new Map(
+    pagedEntries.map((entry) => [
+      entry.booking.id,
+      { paidAmount: entry.paidAmount, dueAmount: entry.dueAmount },
+    ]),
+  );
   const passengerPhones = [
     ...new Set(
       data.flatMap((booking) =>
@@ -590,6 +767,8 @@ export async function listBookings(
   );
   const dataWithCustomerIds = data.map((booking) => ({
     ...booking,
+    paidAmount: dueByBookingId.get(booking.id)?.paidAmount ?? 0,
+    dueAmount: dueByBookingId.get(booking.id)?.dueAmount ?? 0,
     addedBy: agentNames.get(booking.bookedById) ?? null,
     branchNames: [bookingBranchNames.get(booking.branchId) ?? booking.branchId],
     passengers: booking.passengers.map((passenger) => {
@@ -606,6 +785,18 @@ export async function listBookings(
       };
     }),
   }));
+  const packageOptions = (Array.isArray(packageTrips) ? packageTrips : []).map(
+    (trip) => ({
+      id: trip.id,
+      tripCode: trip.tripCode,
+      name:
+        trip.route?.name?.trim() ||
+        (trip.route?.source && trip.route?.destination
+          ? `${trip.route.source} → ${trip.route.destination}`
+          : trip.tripCode),
+    }),
+  );
+
   return {
     data: dataWithCustomerIds,
     meta: {
@@ -613,6 +804,10 @@ export async function listBookings(
       limit,
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+      todayCount,
+      totalAllCount,
+      draftCount,
+      packageOptions,
     },
   };
 }
@@ -635,29 +830,38 @@ export async function getBookingDashboardSummary(context: AuthContext) {
   const tripScope: Prisma.TripWhereInput = isBranchScoped(context)
     ? { branchId: context.branchId ?? "__missing__" }
     : {};
-  const [todayBookings, sales, upcomingTrips, activeBuses] = await Promise.all([
+  const upcomingTripWhere: Prisma.TripWhereInput = {
+    ...tripScope,
+    status: "SCHEDULED",
+    OR: [
+      { departureTime: { gt: now } },
+      {
+        departureTime: null,
+        travelDate: {
+          gte: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`),
+        },
+      },
+    ],
+    branch: { status: "ACTIVE" },
+    bus: { status: "ACTIVE" },
+  };
+
+  const [
+    todayBookings,
+    sales,
+    upcomingTrips,
+    activeBuses,
+    pendingCancellations,
+    confirmedBookings,
+    upcomingTripRows,
+    activeBranch,
+  ] = await Promise.all([
     prisma.booking.count({ where: todayWhere }),
     prisma.booking.aggregate({
       where: todayWhere,
       _sum: { totalAmount: true },
     }),
-    prisma.trip.count({
-      where: {
-        ...tripScope,
-        status: "SCHEDULED",
-        OR: [
-          { departureTime: { gt: now } },
-          {
-            departureTime: null,
-            travelDate: {
-              gte: new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`),
-            },
-          },
-        ],
-        branch: { status: "ACTIVE" },
-        bus: { status: "ACTIVE" },
-      },
-    }),
+    prisma.trip.count({ where: upcomingTripWhere }),
     prisma.bus.count({
       where: {
         ...(isBranchScoped(context)
@@ -667,11 +871,140 @@ export async function getBookingDashboardSummary(context: AuthContext) {
         branch: { status: "ACTIVE" },
       },
     }),
+    prisma.cancellationRequest?.count
+      ? prisma.cancellationRequest.count({
+          where: { status: "PENDING", booking: scope },
+        })
+      : Promise.resolve(0),
+    prisma.booking.findMany({
+      where: { ...scope, status: "CONFIRMED" },
+      orderBy: [{ createdAt: "desc" }],
+      select: {
+        id: true,
+        pnr: true,
+        tripId: true,
+        totalAmount: true,
+        currency: true,
+        createdAt: true,
+        payments: { select: { amount: true } },
+        passengers: {
+          orderBy: { id: "asc" },
+          select: { firstName: true, lastName: true, phone: true },
+        },
+      },
+    }),
+    prisma.trip.findMany({
+      where: { ...upcomingTripWhere, deletedAt: null },
+      orderBy: [{ travelDate: "asc" }, { departureTime: "asc" }],
+      take: 5,
+      select: {
+        id: true,
+        tripCode: true,
+        capacity: true,
+        travelDate: true,
+        route: { select: { name: true, source: true, destination: true } },
+        bus: { select: { totalSeats: true } },
+      },
+    }),
+    context.branchId && prisma.branch?.findFirst
+      ? prisma.branch.findFirst({
+          where: { id: context.branchId, deletedAt: null },
+          select: { name: true },
+        })
+      : Promise.resolve(null),
   ]);
+
+  let pendingCollection = 0;
+  const pendingCustomers = new Set<string>();
+  const bookedByTrip = new Map<string, number>();
+  const recentTodayBookings: {
+    id: string;
+    pnr: string;
+    customerName: string;
+    totalAmount: number;
+    currency: string;
+    createdAt: string;
+  }[] = [];
+
+  for (const row of confirmedBookings) {
+    const passengerCount = Array.isArray(row.passengers)
+      ? row.passengers.length
+      : 0;
+    if (row.tripId) {
+      bookedByTrip.set(
+        row.tripId,
+        (bookedByTrip.get(row.tripId) ?? 0) + Math.max(passengerCount, 1),
+      );
+    }
+
+    if (Array.isArray(row.payments)) {
+      const paid = row.payments.reduce(
+        (sum, payment) => sum + Number(payment.amount ?? 0),
+        0,
+      );
+      const due = Math.max(0, Number(row.totalAmount ?? 0) - paid);
+      if (due > 0.01) {
+        pendingCollection += due;
+        const phone = row.passengers?.[0]?.phone?.trim();
+        pendingCustomers.add(phone || row.id);
+      }
+    }
+
+    if (row.createdAt) {
+      const createdTime = new Date(row.createdAt).getTime();
+      if (
+        createdTime >= startOfDay.getTime() &&
+        createdTime < endOfDay.getTime() &&
+        recentTodayBookings.length < 5
+      ) {
+        const firstPassenger = row.passengers?.[0];
+        const customerName = firstPassenger
+          ? `${firstPassenger.firstName ?? ""} ${firstPassenger.lastName ?? ""}`.trim()
+          : "";
+        recentTodayBookings.push({
+          id: row.id,
+          pnr: row.pnr,
+          customerName: customerName || "Customer",
+          totalAmount: Number(row.totalAmount ?? 0),
+          currency: row.currency ?? "INR",
+          createdAt: new Date(row.createdAt).toISOString(),
+        });
+      }
+    }
+  }
+
+  const upcomingPackages = upcomingTripRows.map((trip) => {
+    const totalSeats = trip.capacity ?? trip.bus?.totalSeats ?? null;
+    const usedSeats = bookedByTrip.get(trip.id) ?? 0;
+    const availableSeats =
+      totalSeats != null ? Math.max(0, totalSeats - usedSeats) : null;
+    const routeName = trip.route?.name?.trim();
+    const fallbackName =
+      trip.route?.source && trip.route?.destination
+        ? `${trip.route.source} → ${trip.route.destination}`
+        : trip.tripCode;
+    return {
+      id: trip.id,
+      tripCode: trip.tripCode,
+      name: routeName || fallbackName,
+      source: trip.route?.source ?? "",
+      destination: trip.route?.destination ?? "",
+      travelDate: new Date(trip.travelDate).toISOString(),
+      totalSeats,
+      availableSeats,
+    };
+  });
+
   return {
     activeBuses,
     todayBookings,
     todaySales: Number(sales._sum.totalAmount ?? 0),
     upcomingTrips,
+    activeBranchName: activeBranch?.name ?? null,
+    pendingCollection: Math.round(pendingCollection),
+    pendingCollectionCustomers: pendingCustomers.size,
+    pendingCancellations,
+    recentTodayBookings,
+    upcomingPackages,
   };
 }

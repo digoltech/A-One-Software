@@ -35,6 +35,7 @@ export type ListQuery = {
   agencyId?: string;
   driverId?: string;
   travelDate?: string;
+  period?: "week" | "month" | "upcoming";
   departureAfter?: string;
   type?: string;
   employee?: string;
@@ -1404,27 +1405,122 @@ export function tripPageSlices(
     pastSkip: Math.max(0, offset - upcomingCount),
   };
 }
+function addUtcDays(dateIso: string, days: number) {
+  const value = new Date(`${dateIso}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value;
+}
+
+function periodTravelDateWhere(
+  period: ListQuery["period"],
+  todayIST: string,
+): Prisma.TripWhereInput | undefined {
+  if (!period) return undefined;
+  const startToday = new Date(`${todayIST}T00:00:00.000Z`);
+  if (period === "upcoming") {
+    return { travelDate: { gte: startToday } };
+  }
+  if (period === "week") {
+    return { travelDate: { gte: startToday, lte: addUtcDays(todayIST, 7) } };
+  }
+  if (period === "month") {
+    const [year, month] = todayIST.split("-").map(Number);
+    const monthStart = new Date(Date.UTC(year, month - 1, 1));
+    const nextMonthStart = new Date(Date.UTC(year, month, 1));
+    return { travelDate: { gte: monthStart, lt: nextMonthStart } };
+  }
+  return undefined;
+}
+
+async function attachTripSeats<
+  T extends {
+    id: string;
+    capacity?: number | null;
+    bus?: { totalSeats?: number | null } | null;
+  },
+>(
+  rows: T[],
+): Promise<
+  (T & { totalSeats: number | null; availableSeats: number | null })[]
+> {
+  if (!rows.length) return [];
+  const bookedByTrip = new Map<string, number>();
+  const heldByTrip = new Map<string, number>();
+  const tripIds = rows.map((row) => row.id);
+  if (prisma.booking?.findMany) {
+    const bookings = await prisma.booking.findMany({
+      where: { tripId: { in: tripIds }, status: "CONFIRMED" },
+      select: {
+        tripId: true,
+        _count: {
+          select: { passengers: { where: { age: { gte: 5 } } } },
+        },
+      },
+    });
+    for (const booking of bookings) {
+      if (!booking.tripId) continue;
+      bookedByTrip.set(
+        booking.tripId,
+        (bookedByTrip.get(booking.tripId) ?? 0) + booking._count.passengers,
+      );
+    }
+  }
+  if (prisma.tourHold?.groupBy) {
+    const holds = await prisma.tourHold.groupBy({
+      by: ["tripId"],
+      where: { tripId: { in: tripIds }, expiresAt: { gt: new Date() } },
+      _sum: { quantity: true },
+    });
+    for (const hold of holds) {
+      heldByTrip.set(hold.tripId, hold._sum.quantity ?? 0);
+    }
+  }
+  return rows.map((row) => {
+    const totalSeats = row.capacity ?? row.bus?.totalSeats ?? null;
+    const usedSeats =
+      (bookedByTrip.get(row.id) ?? 0) + (heldByTrip.get(row.id) ?? 0);
+    const availableSeats =
+      totalSeats != null ? Math.max(0, totalSeats - usedSeats) : null;
+    return { ...row, totalSeats, availableSeats };
+  });
+}
+
 export async function listTrips(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const branchIds = scopedListBranchIds(context, query.branchId);
+  const now = new Date();
+  const todayIST = new Date(now.getTime() + 330 * 60000)
+    .toISOString()
+    .slice(0, 10);
+  const availabilityMode =
+    query.status === "ACTIVE" || query.status === "FULL"
+      ? query.status
+      : undefined;
+  const dbStatus = tripStatus(query.status);
+  const periodFilter = periodTravelDateWhere(query.period, todayIST);
+  const andClauses: Prisma.TripWhereInput[] = [];
+  if (branchIds.length) {
+    andClauses.push({
+      OR: [
+        { branchId: { in: branchIds } },
+        { branchIds: { hasSome: branchIds } },
+      ],
+    });
+  }
+  if (periodFilter) {
+    andClauses.push(periodFilter);
+  }
   const where: Prisma.TripWhereInput = {
     ...visibilityWhere(query.visibility),
-    ...(tripStatus(query.status) ? { status: tripStatus(query.status) } : {}),
+    ...(availabilityMode
+      ? { status: { in: ["SCHEDULED", "IN_PROGRESS"] } }
+      : dbStatus
+        ? { status: dbStatus }
+        : {}),
     ...(query.routeId ? { routeId: query.routeId } : {}),
     ...(query.busId ? { busId: query.busId } : {}),
     ...(query.driverId ? { driverId: query.driverId } : {}),
-    ...(branchIds.length
-      ? {
-          AND: [
-            {
-              OR: [
-                { branchId: { in: branchIds } },
-                { branchIds: { hasSome: branchIds } },
-              ],
-            },
-          ],
-        }
-      : {}),
+    ...(andClauses.length ? { AND: andClauses } : {}),
     ...(query.travelDate ? { travelDate: new Date(query.travelDate) } : {}),
     ...(query.departureAfter
       ? { departureTime: { gte: new Date(query.departureAfter) } }
@@ -1436,6 +1532,16 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
             {
               route: { name: { contains: query.search, mode: "insensitive" } },
             },
+            {
+              route: {
+                source: { contains: query.search, mode: "insensitive" },
+              },
+            },
+            {
+              route: {
+                destination: { contains: query.search, mode: "insensitive" },
+              },
+            },
           ],
         }
       : {}),
@@ -1443,10 +1549,6 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
   const empIds = await employeeEntityIds("Trip", query.employee);
   if (empIds) where.id = { in: empIds };
   // Split before pagination so past records cannot fill the first pages.
-  const now = new Date();
-  const todayIST = new Date(now.getTime() + 330 * 60000)
-    .toISOString()
-    .slice(0, 10);
   const active: Prisma.TripWhereInput = {
     status: { notIn: ["COMPLETED", "CANCELLED"] },
     OR: [
@@ -1473,6 +1575,43 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
       },
     ],
   };
+  const include = {
+    route: true,
+    bus: true,
+    driver: true,
+    branch: true,
+  } satisfies Prisma.TripInclude;
+  if (availabilityMode) {
+    const [upcomingAll, pastAll] = await Promise.all([
+      prisma.trip.findMany({
+        where: upcomingWhere,
+        include,
+        orderBy: [
+          { travelDate: "asc" },
+          { departureTime: "asc" },
+          { id: "asc" },
+        ],
+      }),
+      prisma.trip.findMany({
+        where: pastWhere,
+        include,
+        orderBy: [{ departureTime: "desc" }, { id: "asc" }],
+      }),
+    ]);
+    const enriched = await attachTripSeats([...upcomingAll, ...pastAll]);
+    const filtered = enriched.filter((row) =>
+      availabilityMode === "FULL"
+        ? row.totalSeats != null && row.availableSeats === 0
+        : row.totalSeats == null || (row.availableSeats ?? 0) > 0,
+    );
+    const slice = filtered.slice((page - 1) * limit, page * limit);
+    return pageResult(
+      await recordAttribution("Trip", slice),
+      page,
+      limit,
+      filtered.length,
+    );
+  }
   const [total, upcomingCount] = await Promise.all([
     prisma.trip.count({ where }),
     prisma.trip.count({ where: upcomingWhere }),
@@ -1482,12 +1621,6 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
     limit,
     upcomingCount,
   );
-  const include = {
-    route: true,
-    bus: true,
-    driver: true,
-    branch: true,
-  } satisfies Prisma.TripInclude;
   const [upcoming, past] = await Promise.all([
     upcomingTake
       ? prisma.trip.findMany({
@@ -1512,11 +1645,13 @@ export async function listTrips(context: AuthContext, query: ListQuery) {
         })
       : [],
   ]);
-  const data = [...upcoming, ...past];
+  const data = await attachTripSeats([...upcoming, ...past]);
   return pageResult(await recordAttribution("Trip", data), page, limit, total);
 }
 export async function getTrip(context: AuthContext, id: string) {
-  return ownedTrip(context, id);
+  const trip = await ownedTrip(context, id);
+  const [withSeats] = await attachTripSeats([trip]);
+  return withSeats;
 }
 export async function tripSeries(context: AuthContext, id: string) {
   const current = await ownedTrip(context, id);

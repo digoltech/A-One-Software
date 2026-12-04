@@ -9,7 +9,6 @@ import {
   Compass,
   Copy,
   Download,
-  MessageCircle,
   Share2,
   ShieldCheck,
   Tag,
@@ -17,6 +16,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "../../../src/ui/WhatsAppIcon";
 import {
   getPublicTrip,
   type Trip,
@@ -493,7 +493,7 @@ export default function PublicTripSharePage({
               rel="noopener noreferrer"
               className="public-btn public-btn-whatsapp"
             >
-              <MessageCircle size={16} /> Share on WhatsApp
+              <WhatsAppIcon size={17} /> Share on WhatsApp
             </a>
 
             <button
@@ -585,7 +585,7 @@ export default function PublicTripSharePage({
                     className="public-btn public-btn-whatsapp"
                     style={{ flex: "1 1 180px", justifyContent: "center" }}
                   >
-                    <MessageCircle size={16} /> WhatsApp
+                    <WhatsAppIcon size={17} /> WhatsApp
                   </a>
 
                   {typeof navigator !== "undefined" &&

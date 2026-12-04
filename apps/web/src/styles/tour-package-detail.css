@@ -1,0 +1,583 @@
+html:not([data-theme="dark"]) .app-shell:has(.tview-page),
+html:not([data-theme="dark"]) .app-shell:has(.tview-page) .main-area,
+html:not([data-theme="dark"]) .app-shell:has(.tview-page) .content,
+html:not([data-theme="dark"]) .app-shell:has(.tview-page) .dashboard-footer {
+  background: #fff8f7;
+}
+
+.tview-page {
+  display: grid;
+  gap: 18px;
+  max-width: 1120px;
+}
+
+.tview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tview-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tview-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ebe4e2;
+  border-radius: 999px;
+  background: #f5efee;
+  color: #141923;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tview-back-btn:hover {
+  background: #ece3e1;
+}
+
+.tview-header h1 {
+  margin: 0;
+  color: #141923;
+  font-family: var(--font-display), var(--font-manrope), sans-serif;
+  font-size: clamp(21px, 2vw, 26px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.tview-sub {
+  margin: 3px 0 0;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tview-header-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tview-status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tview-status-pill.is-active {
+  background: #e6f6ec;
+  color: #15803d;
+}
+
+.tview-status-pill.is-full {
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+.tview-status-pill.is-cancelled {
+  background: #ffe3e5;
+  color: #a71924;
+}
+
+.tview-status-pill.is-completed {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.tview-places-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fbf0da;
+  color: #854d0e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.tview-main-stack {
+  display: grid;
+  gap: 16px;
+}
+
+.tview-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px solid #ebe4e2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(20, 25, 35, 0.03);
+}
+
+.tview-card-title {
+  margin: 0;
+  color: #141923;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.tview-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.tview-info-item {
+  display: grid;
+  gap: 3px;
+}
+
+.tview-info-item span {
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.tview-info-item strong {
+  color: #141923;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+/* Place availability card */
+.tview-availability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tview-stat-box {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid #ebe4e2;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.tview-stat-box span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tview-stat-box strong {
+  color: #141923;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tview-remaining-box {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #14181f;
+  color: #ffffff;
+}
+
+.tview-remaining-box span {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tview-remaining-box strong {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bookings mini-table card */
+.tview-bookings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tview-bookings-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tview-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3efed;
+  color: #141923;
+  cursor: pointer;
+}
+
+.tview-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3efed;
+  color: #141923;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tview-inline-search {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #ebe4e2;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.tview-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tview-table th {
+  padding: 8px 6px 10px;
+  border-bottom: 1px solid #f1ecea;
+  color: #71717a;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tview-table th.is-right,
+.tview-table td.is-right {
+  text-align: right;
+}
+
+.tview-table td {
+  padding: 12px 6px;
+  border-bottom: 1px solid #f4f0ee;
+  color: #1f2937;
+  font-size: 13.5px;
+}
+
+.tview-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tview-pnr-link {
+  color: #b91c1c;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tview-pnr-link:hover {
+  text-decoration: underline;
+}
+
+/* Right actions card */
+.tview-actions-card {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid #ebe4e2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 25, 35, 0.03);
+}
+
+.tview-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.tview-action-btn.is-red {
+  border: 0;
+  background: #d60a22;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(214, 10, 34, 0.2);
+}
+
+.tview-action-btn.is-red:hover {
+  background: #b9091e;
+}
+
+.tview-action-btn.is-white {
+  border: 1px solid #ebe4e2;
+  background: #ffffff;
+  color: #141923;
+}
+
+.tview-action-btn.is-white:hover {
+  background: #faf6f5;
+}
+
+.tview-action-btn.is-blush {
+  border: 0;
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+.tview-action-btn.is-blush:hover {
+  background: #f6d8dc;
+}
+
+.tview-action-btn.is-green {
+  border: 0;
+  background: #15803d;
+  color: #ffffff;
+}
+
+.tview-action-btn.is-green:hover {
+  background: #166534;
+}
+
+.tview-action-btn.is-danger-outline {
+  border: 1px solid #f2bcc2;
+  background: #ffffff;
+  color: #b91c1c;
+}
+
+.tview-action-btn.is-danger-outline:hover {
+  background: #fff1f2;
+}
+
+/* Assign Bus & Driver + Cancel Package sub-views (Images 8 & 9) */
+.tview-sub-card {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid #ebe4e2;
+  border-radius: 18px;
+  background: #ffffff;
+  max-width: 940px;
+}
+
+.tview-toggle-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tview-toggle-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tview-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid #e5dfdd;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tview-toggle-btn.is-active {
+  border-color: #d60a22;
+  background: #fff5f6;
+  color: #c8102e;
+}
+
+.tview-toggle-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tview-alert-green {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1px solid #c9ebd5;
+  border-radius: 12px;
+  background: #e7f6ec;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tview-alert-amber {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1px solid #f7dc9b;
+  border-radius: 12px;
+  background: #fef5df;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tview-sub-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Cancel confirmation modal overlay (Image 9) */
+.tview-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 25, 35, 0.38);
+  backdrop-filter: blur(2px);
+}
+
+.tview-modal {
+  display: grid;
+  gap: 14px;
+  width: min(440px, 100%);
+  padding: 26px 26px 24px;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(20, 25, 35, 0.2);
+}
+
+.tview-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: #fdebec;
+  color: #c8102e;
+}
+
+.tview-modal h2 {
+  margin: 0;
+  color: #141923;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.tview-modal p {
+  margin: -6px 0 4px;
+  color: #6b7280;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.tview-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 860px) {
+  .tview-grid {
+    grid-template-columns: 1fr;
+  }
+  .tview-actions-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .tview-info-grid,
+  .tview-availability-grid,
+  .tview-toggle-grid-2,
+  .tview-toggle-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+html[data-theme="dark"] .tview-header h1,
+html[data-theme="dark"] .tview-card-title,
+html[data-theme="dark"] .tview-info-item strong,
+html[data-theme="dark"] .tview-stat-box strong,
+html[data-theme="dark"] .tview-modal h2 {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .tview-card,
+html[data-theme="dark"] .tview-stat-box,
+html[data-theme="dark"] .tview-actions-card,
+html[data-theme="dark"] .tview-sub-card,
+html[data-theme="dark"] .tview-toggle-btn,
+html[data-theme="dark"] .tview-action-btn.is-white,
+html[data-theme="dark"] .tview-modal,
+html[data-theme="dark"] .tview-inline-search {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .tview-sub,
+html[data-theme="dark"] .tview-info-item span,
+html[data-theme="dark"] .tview-stat-box span,
+html[data-theme="dark"] .tview-table th,
+html[data-theme="dark"] .tview-modal p {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .tview-back-btn,
+html[data-theme="dark"] .tview-icon-pill,
+html[data-theme="dark"] .tview-tool-pill {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
+}

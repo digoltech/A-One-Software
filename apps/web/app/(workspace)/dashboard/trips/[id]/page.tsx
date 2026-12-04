@@ -1,58 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
-  BarChart3,
+  AlertTriangle,
+  ArrowLeft,
   BusFront,
-  CalendarDays,
-  Clock3,
-  Copy,
+  Check,
   Download,
-  Eye,
   Pencil,
-  Plus,
-  Info,
-  MapPin,
-  Route as RouteIcon,
-  Ticket,
-  Ban,
-  Trash2,
-  UserRound,
-  X,
+  Search,
   Share2,
+  Ticket,
+  X,
 } from "lucide-react";
-import { localizeText } from "../../../../../src/i18n/errors";
+import { RecordSkeleton } from "../../../../../src/ui/Skeleton";
+import { fetchAllPages } from "../../../../../src/ui/fetch-all-pages";
+import { downloadTable } from "../../../../../src/ui/table-export";
 import { useFormattingLocale } from "../../../../../src/i18n/format-client";
-import { Translate } from "../../../../../src/i18n/Translate";
-import { Badge } from "../../../../../src/ui/Badge";
-import { Button } from "../../../../../src/ui/Button";
-import { Card } from "../../../../../src/ui/Card";
-import { RecordPage, EditRecordLink } from "../../../../../src/ui/RecordPage";
-import { SectionHeader } from "../../../../../src/ui/SectionHeader";
+import { localizeText } from "../../../../../src/i18n/errors";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
 import {
-  getTrip,
   cancelTrip,
   cancelTripSeries,
-  deleteTrip,
-  deleteTripSeries,
-  getTripSeries,
-  type TripOccurrence,
+  getBookings,
+  getBuses,
+  getDrivers,
   getProfile,
+  getTrip,
+  getTrips,
+  getTripSeries,
+  updateTrip,
+  type BookingRecord,
+  type Bus,
+  type Driver,
   type Trip,
+  type TripOccurrence,
 } from "../../../../../src/features/auth/services/api-client";
 import { createTripBrochurePdf } from "../../../../../src/features/transport/TripBrochure";
 import { TripShareModal } from "../../../../../src/features/transport/TripShareModal";
-import { DuplicateTripDialog } from "../../../../../src/features/transport/DuplicateTripDialog";
-import { TripResourceDetailsModal } from "../../../../../src/features/transport/TripResourceDetailsModal";
-import { TripAssignmentModal } from "../../../../../src/features/transport/TripAssignmentModal";
-import { TripBookingsTab } from "../../../../../src/features/transport/TripBookingsTab";
-import { TripStatsTab } from "../../../../../src/features/transport/TripStatsTab";
-import { TripCancellationsTab } from "../../../../../src/features/transport/TripCancellationsTab";
-import "../../../../../src/styles/experience.css";
-import "../../../../../src/styles/trip-cancellation.css";
+import "../../../../../src/styles/tour-package-wizard.css";
+import "../../../../../src/styles/tour-package-detail.css";
 
 type TripDetail = Trip & {
   route: Trip["route"] & {
@@ -66,165 +55,258 @@ type TripDetail = Trip & {
   };
 };
 
+type ViewMode = "overview" | "assign" | "cancel";
+
+function formatShortRange(start: string, end?: string | null) {
+  if (!start) return "—";
+  const s = new Date(start);
+  if (Number.isNaN(s.getTime())) return "—";
+  if (!end) {
+    return s.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  }
+  const e = new Date(end);
+  if (Number.isNaN(e.getTime())) {
+    return s.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  }
+  if (
+    s.getUTCMonth() === e.getUTCMonth() &&
+    s.getUTCFullYear() === e.getUTCFullYear()
+  ) {
+    const month = s.toLocaleDateString("en-IN", {
+      month: "short",
+      timeZone: "UTC",
+    });
+    return `${s.getUTCDate()}–${e.getUTCDate()} ${month}`;
+  }
+  const sFmt = s.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const eFmt = e.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  return `${sFmt} – ${eFmt}`;
+}
+
+function adultAndChildRates(trip: TripDetail) {
+  const defaultPrice =
+    trip.prices?.find((p) => p.kind === "PRICE" && p.isDefault) ??
+    trip.prices?.find((p) => p.kind === "PRICE");
+  const adult = Number(defaultPrice?.amount ?? trip.fare ?? 0);
+  const childDisc = trip.prices?.find(
+    (p) => p.kind === "DISCOUNT" && p.audience === "CHILD",
+  );
+  let child = adult;
+  if (childDisc && adult > 0) {
+    const disc =
+      childDisc.amountType === "PERCENTAGE"
+        ? (adult * Number(childDisc.amount)) / 100
+        : Number(childDisc.amount);
+    child = Math.max(0, Math.round(adult - disc));
+  }
+  return { adult, child };
+}
+
+function primaryCustomer(row: BookingRecord) {
+  const first = row.passengers?.[0];
+  if (!first) return "Customer";
+  return (
+    `${first.firstName ?? ""} ${first.lastName ?? ""}`.trim() || "Customer"
+  );
+}
+
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab");
+  const locale = useFormattingLocale();
   const { user } = useAuth();
-  const canReadFinance =
-    user?.role === "SUPER_ADMIN" || user?.permissions.includes("finance:read");
+
   const canUpdateTrip =
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes("trip:update"));
-  const canDeleteTrip =
+  const canCreateBooking =
     user?.role === "SUPER_ADMIN" ||
-    Boolean(user?.permissions.includes("trip:delete")) ||
-    Boolean(user?.permissions.includes("trip:cancel"));
-  const activeTab: "info" | "bookings" | "stats" | "cancellations" =
-    tabParam === "bookings" ||
-    tabParam === "stats" ||
-    (tabParam === "cancellations" && canReadFinance)
-      ? tabParam
-      : "info";
+    Boolean(user?.permissions.includes("booking:create"));
+  const canCancelTrip =
+    user?.role === "SUPER_ADMIN" ||
+    Boolean(user?.permissions.includes("trip:cancel")) ||
+    Boolean(user?.permissions.includes("trip:delete"));
 
-  function setTab(nextTab: "info" | "bookings" | "stats" | "cancellations") {
-    const params = new URLSearchParams(searchParams.toString());
-    if (nextTab === "info") {
-      params.delete("tab");
-    } else {
-      params.set("tab", nextTab);
-    }
-    const query = params.toString();
-    router.replace(query ? `?${query}` : window.location.pathname, {
-      scroll: false,
-    });
-  }
-  const locale = useFormattingLocale();
+  const [viewMode, setViewMode] = useState<ViewMode>("overview");
   const [trip, setTrip] = useState<TripDetail | null>(null);
-  const [error, setError] = useState("");
-  const [cancelling, setCancelling] = useState(false);
   const [series, setSeries] = useState<TripOccurrence[]>([]);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancellingOccurrenceId, setCancellingOccurrenceId] = useState<
-    string | null
-  >(null);
-  const [stopDate, setStopDate] = useState("");
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deletingOccurrenceId, setDeletingOccurrenceId] = useState<
-    string | null
-  >(null);
-  const [deleteStopDate, setDeleteStopDate] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [resourcePreview, setResourcePreview] = useState<
-    "bus" | "driver" | "branch" | null
-  >(null);
-  const [resourceEdit, setResourceEdit] = useState<
-    "bus" | "driver" | "branch" | null
-  >(null);
-  const closeResourceEdit = useCallback(() => setResourceEdit(null), []);
-  const reloadTrip = useCallback(async () => {
-    setTrip(await getTrip(id));
-  }, [id]);
-  const [brochureUrl, setBrochureUrl] = useState<string | null>(null);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Bookings search toggle
+  const [bookingSearchOpen, setBookingSearchOpen] = useState(false);
+  const [bookingSearch, setBookingSearch] = useState("");
+
+  // Modals / PDF actions
+  const [shareOpen, setShareOpen] = useState(false);
   const [brochureBusy, setBrochureBusy] = useState(false);
   const [brochureError, setBrochureError] = useState("");
-  const [duplicateOpen, setDuplicateOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
-  const tripLabel = "tour package";
-  useEffect(() => {
-    void getTrip(id)
-      .then(setTrip)
-      .catch((cause) =>
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : localizeText("Unable to load trip"),
-        ),
+
+  // Assign Bus & Driver view state (Image 8)
+  const [buses, setBuses] = useState<Bus[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [selectedBusId, setSelectedBusId] = useState("");
+  const [selectedDriverId, setSelectedDriverId] = useState("");
+  const [assignScope, setAssignScope] = useState<"single" | "upcoming">(
+    "single",
+  );
+  const [busConflict, setBusConflict] = useState<{
+    busId: string;
+    conflict: string;
+  } | null>(null);
+  const [assignSaving, setAssignSaving] = useState(false);
+
+  // Cancel Package view state (Image 9)
+  const [cancelScope, setCancelScope] = useState<"single" | "upcoming" | "all">(
+    "single",
+  );
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setError("");
+    try {
+      const [loadedTrip, loadedSeries, bookingPage] = await Promise.all([
+        getTrip(id),
+        getTripSeries(id).catch(() => [] as TripOccurrence[]),
+        getBookings({ tripId: id, limit: "100" }).catch(() => ({
+          data: [] as BookingRecord[],
+        })),
+      ]);
+      setTrip(loadedTrip);
+      setSeries(loadedSeries);
+      setBookings(bookingPage.data);
+      setSelectedBusId(loadedTrip.bus?.id ?? "");
+      setSelectedDriverId(loadedTrip.driver?.id ?? "");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : localizeText("Unable to load tour package"),
       );
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
   useEffect(() => {
-    void getTripSeries(id)
-      .then((rows) => {
-        setSeries(rows);
-        const initialDate =
-          rows
-            .find((row) => row.status === "SCHEDULED")
-            ?.travelDate.slice(0, 10) ??
-          rows[0]?.travelDate.slice(0, 10) ??
-          "";
-        setStopDate(initialDate);
-        setDeleteStopDate(initialDate);
+    const timer = window.setTimeout(() => {
+      void loadAll();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAll]);
+
+  // Load buses & drivers when entering Assign mode
+  useEffect(() => {
+    if (viewMode !== "assign") return;
+    let active = true;
+    void Promise.all([
+      fetchAllPages((page) =>
+        getBuses({ page: String(page), limit: "100", status: "ACTIVE" }),
+      ),
+      fetchAllPages((page) =>
+        getDrivers({ page: String(page), limit: "100", status: "ACTIVE" }),
+      ),
+    ])
+      .then(([busRows, driverRows]) => {
+        if (!active) return;
+        setBuses(busRows);
+        setDrivers(driverRows);
       })
-      .catch(() => setSeries([]));
-  }, [id]);
-  useEffect(() => {
-    if (!cancelOpen) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !cancelling) setCancelOpen(false);
+      .catch(() => {});
+    return () => {
+      active = false;
     };
-    document.addEventListener("keydown", onEscape);
-    return () => document.removeEventListener("keydown", onEscape);
-  }, [cancelOpen, cancelling]);
+  }, [viewMode]);
+
+  // Check if selected bus is already used on the same date by another active trip
   useEffect(() => {
-    if (!deleteOpen) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !deleting) setDeleteOpen(false);
+    if (viewMode !== "assign" || !selectedBusId || !trip) return;
+    let active = true;
+    const targetBusId = selectedBusId;
+    void getTrips({
+      busId: targetBusId,
+      travelDate: trip.travelDate.slice(0, 10),
+      status: "ACTIVE",
+      limit: "10",
+    })
+      .then((res) => {
+        if (!active) return;
+        const clash = res.data.find((other) => other.id !== trip.id);
+        setBusConflict({
+          busId: targetBusId,
+          conflict: clash ? clash.tripCode : "",
+        });
+      })
+      .catch(() => {
+        if (active) setBusConflict({ busId: targetBusId, conflict: "" });
+      });
+    return () => {
+      active = false;
     };
-    document.addEventListener("keydown", onEscape);
-    return () => document.removeEventListener("keydown", onEscape);
-  }, [deleteOpen, deleting]);
-  useEffect(() => {
-    if (!brochureUrl) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setBrochureUrl(null);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [brochureUrl]);
-  useEffect(
-    () => () => {
-      if (brochureUrl) URL.revokeObjectURL(brochureUrl);
-    },
-    [brochureUrl],
+  }, [viewMode, selectedBusId, trip]);
+
+  const filteredBookings = useMemo(() => {
+    const q = bookingSearch.trim().toLowerCase();
+    if (!q) return bookings;
+    return bookings.filter(
+      (b) =>
+        b.pnr.toLowerCase().includes(q) ||
+        primaryCustomer(b).toLowerCase().includes(q),
+    );
+  }, [bookings, bookingSearch]);
+
+  const activeBookings = useMemo(
+    () => bookings.filter((b) => b.status !== "CANCELLED"),
+    [bookings],
   );
 
-  async function makeBrochure(action: "preview" | "download") {
+  async function downloadBrochure() {
     if (!trip || brochureBusy) return;
     setBrochureBusy(true);
     setBrochureError("");
     try {
-      let profile = null;
-      try {
-        profile = await getProfile();
-      } catch {
-        /* Agency name fallback is available from the signed-in user. */
-      }
+      const profile = await getProfile().catch(() => null);
       const pdf = await createTripBrochurePdf({
         type: "TOUR",
         agencyName:
-          profile?.agency?.name ?? user?.agencyName ?? "Travel Agency",
-        contact: [profile?.agency?.phone, profile?.agency?.email]
-          .filter(Boolean)
-          .join(" · "),
-        agencyAddress: [
-          profile?.agency?.address,
-          profile?.agency?.city,
-          profile?.agency?.state,
-        ]
-          .filter(Boolean)
-          .join(", "),
+          trip.agency?.name ??
+          profile?.agency?.name ??
+          user?.agencyName ??
+          "Travel Agency",
+        contact:
+          trip.agency?.phone ??
+          trip.agency?.email ??
+          profile?.agency?.phone ??
+          user?.email ??
+          "",
         tripCode: trip.tripCode,
         routeName: trip.route.name,
         source: trip.route.source,
-        destination: trip.route.destination || "Multiple destinations",
-        travelDate: trip.travelDate,
-        returnDate: trip.returnDate ?? undefined,
-        durationDays: trip.durationDays,
-        capacity: trip.capacity,
+        destination: trip.route.destination,
+        travelDate: trip.travelDate.slice(0, 10),
+        returnDate: trip.returnDate?.slice(0, 10) ?? "",
+        durationDays: trip.durationDays ? String(trip.durationDays) : "",
+        capacity: trip.capacity ? String(trip.capacity) : "",
         itinerary: (trip.itinerary ?? []).map((stop) => ({
-          kind: stop.kind ?? undefined,
+          kind: stop.kind,
+          city: stop.city,
           title: stop.title ?? undefined,
           place: stop.place ?? undefined,
           dayNumber: stop.dayNumber,
@@ -236,980 +318,715 @@ export default function TripDetailPage() {
         })),
         prices: trip.prices ?? [],
       });
-      if (action === "download") pdf.save(`${trip.tripCode}-brochure.pdf`);
-      else {
-        const nextUrl = URL.createObjectURL(pdf.output("blob"));
-        setBrochureUrl(nextUrl);
-      }
+      pdf.save(`${trip.tripCode}-brochure.pdf`);
     } catch (cause) {
       setBrochureError(
         cause instanceof Error
           ? cause.message
-          : "Unable to prepare the brochure.",
+          : "Unable to prepare PDF brochure.",
       );
     } finally {
       setBrochureBusy(false);
     }
   }
 
-  async function cancelOccurrence(occurrenceId: string) {
-    if (cancelling) return;
-    setCancelling(true);
-    setCancellingOccurrenceId(occurrenceId);
+  async function exportBookings() {
+    if (!trip) return;
+    await downloadTable(
+      `${trip.tripCode}-Bookings`,
+      [
+        { header: "PNR", values: filteredBookings.map((b) => b.pnr) },
+        {
+          header: "Customer",
+          values: filteredBookings.map((b) => primaryCustomer(b)),
+        },
+        {
+          header: "Travellers",
+          values: filteredBookings.map((b) => String(b.passengers.length)),
+        },
+      ],
+      "csv",
+      trip.travelDate.slice(0, 10),
+    );
+  }
+
+  async function saveBusAndDriver() {
+    if (!trip || assignSaving) return;
+    setAssignSaving(true);
     setError("");
     try {
-      await cancelTrip(occurrenceId);
-      const [updatedTrip, updatedSeries] = await Promise.all([
-        getTrip(id),
-        getTripSeries(id),
-      ]);
-      setTrip(updatedTrip);
-      setSeries(updatedSeries);
+      const payload = {
+        busId: selectedBusId || null,
+        driverId: selectedDriverId || null,
+      };
+      if (assignScope === "upcoming" && series.length > 1) {
+        const currentDate = trip.travelDate.slice(0, 10);
+        const upcomingIds = series
+          .filter(
+            (occ) =>
+              occ.status === "SCHEDULED" &&
+              occ.travelDate.slice(0, 10) >= currentDate,
+          )
+          .map((occ) => occ.id);
+        const targetIds = upcomingIds.length ? upcomingIds : [trip.id];
+        await Promise.all(targetIds.map((occId) => updateTrip(occId, payload)));
+      } else {
+        await updateTrip(trip.id, payload);
+      }
+      await loadAll();
+      setViewMode("overview");
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : `Unable to cancel ${tripLabel}`,
+          : "Unable to assign bus and driver.",
       );
     } finally {
-      setCancelling(false);
-      setCancellingOccurrenceId(null);
+      setAssignSaving(false);
     }
   }
 
-  async function cancelRepetitions() {
-    if (cancelling || !stopDate) return;
+  async function confirmCancellation() {
+    if (!trip || cancelling) return;
     setCancelling(true);
     setError("");
     try {
-      await cancelTripSeries(id, stopDate);
-      const [updatedTrip, updatedSeries] = await Promise.all([
-        getTrip(id),
-        getTripSeries(id),
-      ]);
-      setTrip(updatedTrip);
-      setSeries(updatedSeries);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : `Unable to cancel ${tripLabel} repetitions`,
-      );
-    } finally {
-      setCancelling(false);
-    }
-  }
-
-  async function cancelAllRepetitions() {
-    if (cancelling) return;
-    setCancelling(true);
-    setError("");
-    try {
-      if (series.length > 1) {
-        const earliestDate =
-          series.map((s) => s.travelDate.slice(0, 10)).sort()[0] ||
-          "1970-01-01";
-        await cancelTripSeries(id, earliestDate);
-      } else if (trip) {
+      if (cancelScope === "single" || series.length <= 1) {
         await cancelTrip(trip.id);
+      } else if (cancelScope === "upcoming") {
+        await cancelTripSeries(trip.id, trip.travelDate.slice(0, 10));
+      } else {
+        const earliest =
+          series.map((s) => s.travelDate.slice(0, 10)).sort()[0] ||
+          trip.travelDate.slice(0, 10);
+        await cancelTripSeries(trip.id, earliest);
       }
-      const [updatedTrip, updatedSeries] = await Promise.all([
-        getTrip(id),
-        getTripSeries(id),
-      ]);
-      setTrip(updatedTrip);
-      setSeries(updatedSeries);
+      setCancelConfirmOpen(false);
+      await loadAll();
+      setViewMode("overview");
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : `Unable to cancel all ${tripLabel} repetitions`,
+          : "Unable to cancel tour package.",
       );
     } finally {
       setCancelling(false);
     }
   }
 
-  async function deleteOccurrence(occurrenceId: string) {
-    if (deleting) return;
-    setDeleting(true);
-    setDeletingOccurrenceId(occurrenceId);
-    setDeleteError("");
-    try {
-      await deleteTrip(occurrenceId);
-      if (occurrenceId === trip?.id) {
-        router.replace("/dashboard/trips");
-        router.refresh();
-        return;
-      }
-      const [updatedTrip, updatedSeries] = await Promise.all([
-        getTrip(id),
-        getTripSeries(id),
-      ]);
-      setTrip(updatedTrip);
-      setSeries(updatedSeries);
-    } catch (cause) {
-      setDeleteError(
-        cause instanceof Error
-          ? cause.message
-          : `Unable to delete ${tripLabel}`,
-      );
-    } finally {
-      setDeleting(false);
-      setDeletingOccurrenceId(null);
-    }
+  if (loading) return <RecordSkeleton />;
+  if (!trip) {
+    return (
+      <div className="tview-page">
+        <div className="state-message state-error">
+          <strong>{error || "Tour package not found."}</strong>
+        </div>
+        <Link href="/dashboard/trips" className="tview-action-btn is-white">
+          Back to tour packages
+        </Link>
+      </div>
+    );
   }
 
-  async function deleteRepetitions() {
-    if (deleting || !deleteStopDate) return;
-    setDeleting(true);
-    setDeleteError("");
-    try {
-      await deleteTripSeries(id, deleteStopDate);
-      if (trip && trip.travelDate.slice(0, 10) >= deleteStopDate) {
-        router.replace("/dashboard/trips");
-        router.refresh();
-        return;
-      }
-      const [updatedTrip, updatedSeries] = await Promise.all([
-        getTrip(id),
-        getTripSeries(id),
-      ]);
-      setTrip(updatedTrip);
-      setSeries(updatedSeries);
-    } catch (cause) {
-      setDeleteError(
-        cause instanceof Error
-          ? cause.message
-          : `Unable to delete ${tripLabel} repetitions`,
-      );
-    } finally {
-      setDeleting(false);
-    }
-  }
+  const packageName =
+    trip.route.name?.trim() ||
+    `${trip.route.source} → ${trip.route.destination || "Multiple"}`;
+  const totalSeats = trip.totalSeats ?? trip.capacity ?? trip.bus?.totalSeats;
+  const remainingSeats =
+    trip.availableSeats ?? (totalSeats != null ? totalSeats : null);
+  const bookedSeats =
+    totalSeats != null && remainingSeats != null
+      ? Math.max(0, totalSeats - remainingSeats)
+      : bookings
+          .filter((b) => b.status === "CONFIRMED")
+          .reduce(
+            (sum, b) =>
+              sum + b.passengers.filter((p) => Number(p.age ?? 5) >= 5).length,
+            0,
+          );
+  const { adult, child } = adultAndChildRates(trip);
 
-  async function deleteAllRepetitions() {
-    if (deleting) return;
-    setDeleting(true);
-    setDeleteError("");
-    try {
-      if (series.length > 1) {
-        const earliestDate =
-          series.map((s) => s.travelDate.slice(0, 10)).sort()[0] ||
-          "1970-01-01";
-        await deleteTripSeries(id, earliestDate);
-      } else if (trip) {
-        await deleteTrip(trip.id);
-      }
-      router.replace("/dashboard/trips");
-      router.refresh();
-    } catch (cause) {
-      setDeleteError(
-        cause instanceof Error
-          ? cause.message
-          : `Unable to delete all ${tripLabel} repetitions`,
-      );
-      setDeleting(false);
-    }
-  }
+  const statusPill =
+    trip.status === "CANCELLED"
+      ? { label: "Cancelled", cls: "is-cancelled" }
+      : totalSeats != null && remainingSeats === 0
+        ? { label: "Full", cls: "is-full" }
+        : trip.status === "COMPLETED"
+          ? { label: "Completed", cls: "is-completed" }
+          : { label: "Active", cls: "is-active" };
 
-  return (
-    <RecordPage
-      title={trip?.tripCode ?? "Journey details"}
-      description={
-        trip
-          ? `${trip.route.name} · ${new Date(trip.travelDate).toLocaleDateString(locale)}`
-          : "Loading journey"
-      }
-      backHref="/dashboard/trips"
-      hideHero
-      eyebrow={trip ? "Tour package details" : "Journey details"}
-    >
-      <div className="trip-detail-toolbar">
-        <strong>{trip?.tripCode ?? "Journey details"}</strong>
-        <div className="trip-detail-actions">
-          {trip &&
-            (user?.role === "SUPER_ADMIN" ||
-              user?.permissions.includes("trip:create")) && (
-              <Button
-                variant="secondary"
-                onClick={() => setDuplicateOpen(true)}
-              >
-                <Copy size={16} /> Duplicate {tripLabel}
-              </Button>
-            )}
-          {trip &&
-            trip.status === "SCHEDULED" &&
-            (user?.role === "SUPER_ADMIN" ||
-              user?.permissions.includes("booking:create")) && (
-              <Link
-                className="button button-primary"
-                href={`/dashboard/bookings/new?tourId=${encodeURIComponent(trip.id)}`}
-              >
-                <Ticket size={16} /> Add booking
-              </Link>
-            )}
-          {trip && (
-            <Button
-              variant="secondary"
-              onClick={() => setShareOpen(true)}
-              title="Share trip/tour via WhatsApp or brochure"
+  // View Mode 2: Bus and Driver Assignment (Image 8)
+  if (viewMode === "assign") {
+    return (
+      <div className="tview-page">
+        <header className="tview-header">
+          <div className="tview-header-left">
+            <button
+              type="button"
+              className="tview-back-btn"
+              aria-label="Back to package details"
+              onClick={() => setViewMode("overview")}
             >
-              <Share2 size={16} /> Share
-            </Button>
-          )}
-          {trip && (
-            <div className="trip-detail-brochure-actions">
-              <Button
-                variant="secondary"
-                disabled={brochureBusy}
-                onClick={() => void makeBrochure("preview")}
-              >
-                <Eye size={16} /> {brochureBusy ? "Preparing…" : "Preview"}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={brochureBusy}
-                onClick={() => void makeBrochure("download")}
-              >
-                <Download size={16} />{" "}
-                {brochureBusy ? "Preparing…" : "Download"}
-              </Button>
+              <ArrowLeft size={18} />
+            </button>
+            <div>
+              <h1>Bus and driver</h1>
+              <p className="tview-sub">
+                {packageName} ·{" "}
+                {new Date(trip.travelDate).toLocaleDateString(locale, {
+                  day: "numeric",
+                  month: "long",
+                  timeZone: "UTC",
+                })}
+              </p>
             </div>
-          )}
-          <div className="trip-detail-record-actions">
-            {(user?.role === "SUPER_ADMIN" ||
-              user?.permissions.includes("trip:update")) && (
-              <EditRecordLink href={`/dashboard/trips/${id}/edit`} />
-            )}
-            {trip &&
-              (user?.role === "SUPER_ADMIN" ||
-                user?.permissions.includes("trip:cancel")) &&
-              (trip.status !== "CANCELLED" ||
-                series.some((row) => row.status === "SCHEDULED")) && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setError("");
-                    setCancelOpen(true);
-                  }}
-                >
-                  <Ban size={16} /> Cancel tour
-                </Button>
-              )}
-            {trip && canDeleteTrip && (
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setDeleteError("");
-                  setDeleteStopDate(trip.travelDate.slice(0, 10));
-                  setDeleteOpen(true);
-                }}
+          </div>
+        </header>
+
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="tview-sub-card">
+          <div className="twiz-grid-2">
+            <label className="twiz-field">
+              <span className="twiz-field-label">Bus</span>
+              <select
+                className="twiz-control"
+                value={selectedBusId}
+                onChange={(e) => setSelectedBusId(e.target.value)}
               >
-                <Trash2 size={16} /> Delete tour
-              </Button>
+                <option value="">Not assigned</option>
+                {buses.map((bus) => (
+                  <option key={bus.id} value={bus.id}>
+                    {bus.busNumber}
+                    {bus.totalSeats ? ` · ${bus.totalSeats} seats` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="twiz-field">
+              <span className="twiz-field-label">Driver</span>
+              <select
+                className="twiz-control"
+                value={selectedDriverId}
+                onChange={(e) => setSelectedDriverId(e.target.value)}
+              >
+                <option value="">Not assigned</option>
+                {drivers.map((driver) => (
+                  <option key={driver.id} value={driver.id}>
+                    {driver.firstName} {driver.lastName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="twiz-field">
+            <span className="twiz-field-label">Apply to</span>
+            <div className="tview-toggle-grid-2">
+              <button
+                type="button"
+                className={`tview-toggle-btn ${assignScope === "single" ? "is-active" : ""}`}
+                onClick={() => setAssignScope("single")}
+              >
+                Only this date
+              </button>
+              <button
+                type="button"
+                className={`tview-toggle-btn ${assignScope === "upcoming" ? "is-active" : ""}`}
+                disabled={series.length <= 1}
+                onClick={() => setAssignScope("upcoming")}
+              >
+                All upcoming dates
+              </button>
+            </div>
+          </div>
+
+          {selectedBusId &&
+            busConflict &&
+            busConflict.busId === selectedBusId && (
+              <div
+                className={
+                  busConflict.conflict
+                    ? "tview-alert-amber"
+                    : "tview-alert-green"
+                }
+                role="status"
+              >
+                {busConflict.conflict ? (
+                  <>
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                      This bus is already assigned to {busConflict.conflict} on
+                      this date
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={16} aria-hidden="true" />
+                    <span>This bus has no other booking on this date</span>
+                  </>
+                )}
+              </div>
             )}
+
+          <div className="tview-sub-footer">
+            <button
+              type="button"
+              className="twiz-btn-next"
+              disabled={assignSaving}
+              onClick={() => void saveBusAndDriver()}
+            >
+              <Check size={16} aria-hidden="true" />
+              <span>{assignSaving ? "Saving…" : "Save"}</span>
+            </button>
+            <button
+              type="button"
+              className="twiz-btn-back"
+              disabled={assignSaving}
+              onClick={() => setViewMode("overview")}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       </div>
-      <div
-        className="workspace-tabs"
-        role="tablist"
-        aria-label="Trip sections"
-        style={{ marginTop: "1rem", marginBottom: "1.5rem" }}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "info"}
-          onClick={() => setTab("info")}
-        >
-          <Info size={16} />
-          <Translate text="Trip info" />
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "bookings"}
-          onClick={() => setTab("bookings")}
-        >
-          <Ticket size={16} />
-          <Translate text="Bookings" />
-          {trip?._count?.bookings !== undefined && (
-            <span style={{ fontSize: "0.82em", opacity: 0.85 }}>
-              ({trip._count.bookings})
+    );
+  }
+
+  // View Mode 3: Cancel Package (Image 9)
+  if (viewMode === "cancel") {
+    return (
+      <div className="tview-page">
+        <header className="tview-header">
+          <div className="tview-header-left">
+            <button
+              type="button"
+              className="tview-back-btn"
+              aria-label="Back to package details"
+              onClick={() => setViewMode("overview")}
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <div>
+              <h1>Cancel package</h1>
+              <p className="tview-sub">
+                {packageName} · {trip.tripCode}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="tview-sub-card">
+          <div className="twiz-field">
+            <span className="twiz-field-label">Which dates</span>
+            <div className="tview-toggle-grid-3">
+              <button
+                type="button"
+                className={`tview-toggle-btn ${cancelScope === "single" ? "is-active" : ""}`}
+                onClick={() => setCancelScope("single")}
+              >
+                Only this date
+              </button>
+              <button
+                type="button"
+                className={`tview-toggle-btn ${cancelScope === "upcoming" ? "is-active" : ""}`}
+                disabled={series.length <= 1}
+                onClick={() => setCancelScope("upcoming")}
+              >
+                All upcoming
+              </button>
+              <button
+                type="button"
+                className={`tview-toggle-btn ${cancelScope === "all" ? "is-active" : ""}`}
+                disabled={series.length <= 1}
+                onClick={() => setCancelScope("all")}
+              >
+                All dates
+              </button>
+            </div>
+          </div>
+
+          <div className="tview-alert-amber" role="status">
+            <AlertTriangle size={17} aria-hidden="true" />
+            <span>
+              {activeBookings.length}{" "}
+              {activeBookings.length === 1 ? "booking" : "bookings"} will be
+              affected
             </span>
+          </div>
+
+          {activeBookings.length > 0 && (
+            <table className="tview-table">
+              <thead>
+                <tr>
+                  <th scope="col">PNR</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col" className="is-right">
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeBookings.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <Link
+                        prefetch={false}
+                        href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                        className="tview-pnr-link"
+                      >
+                        {row.pnr}
+                      </Link>
+                    </td>
+                    <td>{primaryCustomer(row)}</td>
+                    <td className="is-right">
+                      ₹{Number(row.totalAmount ?? 0).toLocaleString("en-IN")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "stats"}
-          onClick={() => setTab("stats")}
-        >
-          <BarChart3 size={16} />
-          <Translate text="Stats" />
-        </button>
-        {canReadFinance && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "cancellations"}
-            onClick={() => setTab("cancellations")}
+
+          <div className="tview-sub-footer">
+            <button
+              type="button"
+              className="twiz-btn-next"
+              onClick={() => setCancelConfirmOpen(true)}
+            >
+              Cancel package
+            </button>
+            <button
+              type="button"
+              className="twiz-btn-back"
+              onClick={() => setViewMode("overview")}
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+
+        {cancelConfirmOpen && (
+          <div
+            className="tview-modal-backdrop"
+            role="presentation"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !cancelling)
+                setCancelConfirmOpen(false);
+            }}
           >
-            <Ban size={16} />
-            <Translate text="Cancellations" />
-          </button>
+            <section
+              className="tview-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cancel-pkg-confirm-title"
+            >
+              <div className="tview-modal-icon" aria-hidden="true">
+                <AlertTriangle size={24} />
+              </div>
+              <h2 id="cancel-pkg-confirm-title">Cancel this package?</h2>
+              <p>
+                Have you reviewed the affected bookings? Once confirmed, this
+                cannot be undone.
+              </p>
+              <div className="tview-modal-actions">
+                <button
+                  type="button"
+                  className="twiz-action-pill is-danger"
+                  style={{
+                    minHeight: 42,
+                    padding: "0 20px",
+                    border: "1px solid #d60a22",
+                    background: "#ffffff",
+                    color: "#c8102e",
+                  }}
+                  disabled={cancelling}
+                  onClick={() => void confirmCancellation()}
+                >
+                  <X size={15} aria-hidden="true" />
+                  <span>{cancelling ? "Cancelling…" : "Yes, cancel"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="twiz-btn-back"
+                  disabled={cancelling}
+                  onClick={() => setCancelConfirmOpen(false)}
+                >
+                  Keep it
+                </button>
+              </div>
+            </section>
+          </div>
         )}
       </div>
+    );
+  }
+
+  // View Mode 1: Package Detail Overview (Image 7)
+  return (
+    <div className="tview-page">
+      <header className="tview-header">
+        <div className="tview-header-left">
+          <Link
+            prefetch={false}
+            href="/dashboard/trips"
+            className="tview-back-btn"
+            aria-label="Back to tour packages"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div>
+            <h1>{packageName}</h1>
+            <p className="tview-sub">
+              {trip.tripCode} ·{" "}
+              {formatShortRange(trip.travelDate, trip.returnDate)}
+            </p>
+          </div>
+        </div>
+
+        <div className="tview-header-badges">
+          <span className={`tview-status-pill ${statusPill.cls}`}>
+            {statusPill.label}
+          </span>
+          <span className="tview-places-badge">
+            {remainingSeats != null
+              ? `${remainingSeats} places left`
+              : "Open places"}
+          </span>
+        </div>
+      </header>
+
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
         </div>
-      )}
-      {trip && activeTab === "info" && (
-        <div className="trip-profile">
-          <Card className="trip-profile-hero">
-            <div className="trip-profile-hero-top">
-              <span className="eyebrow">
-                <Translate text="Scheduled operation" />
-              </span>
-              <Badge>{trip.status.replaceAll("_", " ")}</Badge>
-            </div>
-            <div className="trip-profile-route">
-              <span>
-                <MapPin size={18} />
-                {trip.route.source}
-              </span>
-              <span className="trip-profile-line" aria-hidden="true">
-                <span />
-              </span>
-              <span>
-                <MapPin size={18} />
-                {trip.route.destination || "Multiple locations"}
-              </span>
-            </div>
-            <div className="trip-profile-main">
-              <div>
-                <span>
-                  <CalendarDays size={17} />
-                  <Translate text="Travel date" />
-                </span>
-                <strong>
-                  {new Date(trip.travelDate).toLocaleDateString(locale, {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    timeZone: "UTC",
-                  })}
-                </strong>
-              </div>
-              <div>
-                <span>
-                  <Clock3 size={17} />
-                  <Translate text="Return date" />
-                </span>
-                <strong>
-                  {trip.returnDate
-                    ? new Date(trip.returnDate).toLocaleDateString(locale, {
-                        timeZone: "UTC",
-                      })
-                    : "Not set"}
-                </strong>
-              </div>
-              <div>
-                <span>
-                  <Ticket size={17} />
-                  <Translate text="Fare" />
-                </span>
-                <strong>
-                  {!trip.prices?.length && !Number(trip.fare)
-                    ? "Pricing not set"
-                    : `₹${Number(trip.fare).toLocaleString(locale)}`}
-                </strong>
-              </div>
-            </div>
-          </Card>
-          <div className="trip-profile-grid trip-profile-resources">
-            <article className="trip-profile-panel trip-resource-card">
-              <div className="trip-resource-card-heading">
-                <span className="trip-resource-icon">
-                  <BusFront size={21} />
-                </span>
-                <span>BUS</span>
-              </div>
-              <strong>{trip.bus?.busNumber ?? "No bus assigned"}</strong>
-              <p>
-                {trip.bus
-                  ? [
-                      trip.bus.registrationNumber,
-                      trip.bus.busType.replaceAll("_", " "),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : "Assign a bus when ready."}
-              </p>
-              <div className="trip-resource-card-actions">
-                {trip.bus && (
-                  <button
-                    type="button"
-                    onClick={() => setResourcePreview("bus")}
-                  >
-                    <Eye size={15} /> View
-                  </button>
-                )}
-                {canUpdateTrip && (
-                  <button
-                    type="button"
-                    className="trip-resource-edit"
-                    onClick={() => setResourceEdit("bus")}
-                  >
-                    {trip.bus ? <Pencil size={15} /> : <Plus size={15} />}
-                    {trip.bus ? "Edit" : "Assign"}
-                  </button>
-                )}
-              </div>
-            </article>
-            <article className="trip-profile-panel trip-resource-card">
-              <div className="trip-resource-card-heading">
-                <span className="trip-resource-icon">
-                  <UserRound size={21} />
-                </span>
-                <span>DRIVER</span>
-              </div>
-              <strong>
-                {trip.driver
-                  ? `${trip.driver.firstName} ${trip.driver.lastName}`
-                  : "No driver assigned"}
-              </strong>
-              <p>{trip.driver?.phone ?? "Assign a driver when ready."}</p>
-              <div className="trip-resource-card-actions">
-                {trip.driver && (
-                  <button
-                    type="button"
-                    onClick={() => setResourcePreview("driver")}
-                  >
-                    <Eye size={15} /> View
-                  </button>
-                )}
-                {canUpdateTrip && (
-                  <button
-                    type="button"
-                    className="trip-resource-edit"
-                    onClick={() => setResourceEdit("driver")}
-                  >
-                    {trip.driver ? <Pencil size={15} /> : <Plus size={15} />}
-                    {trip.driver ? "Edit" : "Assign"}
-                  </button>
-                )}
-              </div>
-            </article>
-            <article className="trip-profile-panel trip-resource-card">
-              <div className="trip-resource-card-heading">
-                <span className="trip-resource-icon">
-                  <RouteIcon size={21} />
-                </span>
-                <span>BRANCHES</span>
-              </div>
-              <strong>
-                {(trip.branchIds?.length ?? 1) > 1
-                  ? `${trip.branchIds?.length} branches`
-                  : trip.branch.name}
-              </strong>
-              <p>
-                {trip.branch.name} · Primary
-                {(trip.branchIds?.length ?? 1) > 1
-                  ? ` + ${(trip.branchIds?.length ?? 1) - 1} more`
-                  : ""}
-              </p>
-              <div className="trip-resource-card-actions">
-                <button
-                  type="button"
-                  onClick={() => setResourcePreview("branch")}
-                >
-                  <Eye size={15} /> View
-                </button>
-                {canUpdateTrip && (
-                  <button
-                    type="button"
-                    className="trip-resource-edit"
-                    onClick={() => setResourceEdit("branch")}
-                  >
-                    <Pencil size={15} /> Edit
-                  </button>
-                )}
-              </div>
-            </article>
-          </div>
-          <div className="trip-profile-grid">
-            <Card className="trip-profile-panel">
-              <SectionHeader
-                eyebrow={<Translate text={"Tour package itinerary"} />}
-                title={<Translate text="Day-by-day stops" />}
-              />
-              {trip.itinerary?.length ? (
-                <ol className="trip-stops">
-                  {trip.itinerary.map((stop, index) => (
-                    <li key={stop.id ?? index}>
-                      <span className="trip-stop-marker">{index + 1}</span>
-                      <div>
-                        <strong>
-                          {stop.title ||
-                            stop.place ||
-                            stop.kind ||
-                            "Schedule item"}
-                        </strong>
-                        <span>
-                          {stop.visitDate
-                            ? new Date(stop.visitDate).toLocaleDateString(
-                                locale,
-                                { timeZone: "UTC" },
-                              )
-                            : stop.dayNumber
-                              ? `Day ${stop.dayNumber}`
-                              : "Sequence item"}
-                          {stop.arrivalTime
-                            ? ` · ${new Date(stop.arrivalTime).toLocaleTimeString(locale, { timeZone: "Asia/Kolkata" })}`
-                            : ""}
-                          {stop.departureTime
-                            ? ` → ${new Date(stop.departureTime).toLocaleTimeString(locale, { timeZone: "Asia/Kolkata" })}`
-                            : ""}
-                        </span>
-                        {stop.notes && <span>{stop.notes}</span>}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p>No itinerary stops added.</p>
-              )}
-            </Card>
-          </div>
-          {resourcePreview && (
-            <TripResourceDetailsModal
-              kind={resourcePreview}
-              trip={trip}
-              locale={locale}
-              onClose={() => setResourcePreview(null)}
-            />
-          )}
-          {resourceEdit && (
-            <TripAssignmentModal
-              trip={trip}
-              initialResource={resourceEdit}
-              agencyId={trip.branch.agencyId ?? user?.agencyId ?? ""}
-              onClose={closeResourceEdit}
-              onSaved={reloadTrip}
-            />
-          )}
-        </div>
-      )}
-      {trip && activeTab === "bookings" && <TripBookingsTab trip={trip} />}
-      {trip && activeTab === "stats" && <TripStatsTab trip={trip} />}
-      {trip && activeTab === "cancellations" && canReadFinance && (
-        <TripCancellationsTab trip={trip} />
       )}
       {brochureError && (
         <div className="state-message state-error" role="alert">
           {brochureError}
         </div>
       )}
-      {cancelOpen && trip && (
-        <div
-          className="trip-cancel-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !cancelling)
-              setCancelOpen(false);
-          }}
-        >
-          <section
-            className="trip-cancel-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="trip-cancel-title"
-          >
-            <header className="trip-cancel-header">
-              <div>
-                <h2 id="trip-cancel-title">Manage tour cancellations</h2>
-                <p>
-                  Cancel one scheduled departure, or stop future repetitions
-                  from a date you choose.
-                </p>
+
+      <div className="tview-grid">
+        <div className="tview-main-stack">
+          <section className="tview-card" aria-label="Package summary">
+            <div className="tview-info-grid">
+              <div className="tview-info-item">
+                <span>Route</span>
+                <strong>
+                  {trip.route.source} → {trip.route.destination || "Multiple"}
+                </strong>
               </div>
-              <button
-                className="trip-cancel-close"
-                type="button"
-                onClick={() => setCancelOpen(false)}
-                disabled={cancelling}
-                aria-label="Close cancellation"
-              >
-                <X size={20} />
-              </button>
-            </header>
-            <div className="trip-cancel-content">
-              <div className="trip-cancel-occurrences">
-                <div className="trip-cancel-section-heading">
-                  <div>
-                    <h3>
-                      {series.length > 1
-                        ? "All repetitions"
-                        : "Scheduled departure"}
-                    </h3>
-                    <p>Choose a departure to cancel only that tour.</p>
-                  </div>
-                  <div className="trip-cancel-header-actions">
-                    <span>{series.length > 1 ? series.length : 1} total</span>
-                    <button
-                      className="trip-cancel-all-button"
-                      type="button"
-                      disabled={
-                        cancelling ||
-                        !(series.length
-                          ? series.some((row) => row.status === "SCHEDULED")
-                          : trip.status === "SCHEDULED")
-                      }
-                      onClick={() => void cancelAllRepetitions()}
-                      aria-label="Cancel all repetitions"
-                    >
-                      {cancelling && !cancellingOccurrenceId
-                        ? "Cancelling…"
-                        : `Cancel (${
-                            series.length
-                              ? series.filter(
-                                  (row) => row.status === "SCHEDULED",
-                                ).length
-                              : trip.status === "SCHEDULED"
-                                ? 1
-                                : 0
-                          }) total`}
-                    </button>
-                  </div>
-                </div>
-                <ul>
-                  {(series.length
-                    ? series
-                    : [
-                        {
-                          id: trip.id,
-                          tripCode: trip.tripCode,
-                          travelDate: trip.travelDate,
-                          status: trip.status,
-                        },
-                      ]
-                  ).map((row) => (
-                    <li key={row.id}>
-                      <span className="trip-cancel-row-date">
-                        <CalendarDays size={17} aria-hidden="true" />
-                        {new Date(row.travelDate).toLocaleDateString(locale, {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "UTC",
-                        })}
-                      </span>
-                      <span className="trip-cancel-row-code">
-                        {row.tripCode}
-                        {row.id === trip.id && <small>Current trip</small>}
-                      </span>
-                      {row.status === "SCHEDULED" ? (
-                        <button
-                          className="trip-cancel-row-button"
-                          type="button"
-                          disabled={cancelling}
-                          onClick={() => void cancelOccurrence(row.id)}
-                          aria-label={`Cancel ${row.tripCode}`}
+              <div className="tview-info-item">
+                <span>Branch</span>
+                <strong>
+                  {trip.branchNames?.length
+                    ? trip.branchNames.join(", ")
+                    : trip.branch.name}
+                </strong>
+              </div>
+              <div className="tview-info-item">
+                <span>Adult rate</span>
+                <strong>₹{adult.toLocaleString("en-IN")}</strong>
+              </div>
+              <div className="tview-info-item">
+                <span>Child rate</span>
+                <strong>₹{child.toLocaleString("en-IN")}</strong>
+              </div>
+              <div className="tview-info-item">
+                <span>Bus</span>
+                <strong>{trip.bus?.busNumber ?? "Not assigned"}</strong>
+              </div>
+              <div className="tview-info-item">
+                <span>Driver</span>
+                <strong>
+                  {trip.driver
+                    ? `${trip.driver.firstName} ${trip.driver.lastName}`
+                    : "Not assigned"}
+                </strong>
+              </div>
+            </div>
+          </section>
+
+          <section
+            className="tview-card"
+            aria-labelledby="availability-heading"
+          >
+            <h2 id="availability-heading" className="tview-card-title">
+              Place availability
+            </h2>
+            <div className="tview-availability-grid">
+              <div className="tview-stat-box">
+                <span>Total</span>
+                <strong>{totalSeats ?? "Open"}</strong>
+              </div>
+              <div className="tview-stat-box">
+                <span>Booked</span>
+                <strong>{bookedSeats}</strong>
+              </div>
+            </div>
+            <div className="tview-remaining-box">
+              <span>Remaining</span>
+              <strong>{remainingSeats ?? "Unlimited"}</strong>
+            </div>
+          </section>
+
+          <section
+            className="tview-card"
+            aria-labelledby="pkg-bookings-heading"
+          >
+            <div className="tview-bookings-head">
+              <h2 id="pkg-bookings-heading" className="tview-card-title">
+                Bookings for this package
+              </h2>
+              <div className="tview-bookings-tools">
+                <button
+                  type="button"
+                  className="tview-icon-pill"
+                  aria-label="Search bookings"
+                  onClick={() => setBookingSearchOpen((open) => !open)}
+                >
+                  <Search size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="tview-tool-pill"
+                  disabled={!filteredBookings.length}
+                  onClick={() => void exportBookings()}
+                >
+                  Download
+                </button>
+              </div>
+            </div>
+
+            {bookingSearchOpen && (
+              <input
+                type="search"
+                className="tview-inline-search"
+                value={bookingSearch}
+                onChange={(e) => setBookingSearch(e.target.value)}
+                placeholder="Search PNR or customer name"
+              />
+            )}
+
+            {filteredBookings.length === 0 ? (
+              <p className="tview-sub">No bookings yet for this departure.</p>
+            ) : (
+              <table className="tview-table">
+                <thead>
+                  <tr>
+                    <th scope="col">PNR</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col" className="is-right">
+                      Travellers
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBookings.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <Link
+                          prefetch={false}
+                          href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                          className="tview-pnr-link"
                         >
-                          {cancellingOccurrenceId === row.id
-                            ? "Cancelling…"
-                            : "Cancel"}
-                        </button>
-                      ) : (
-                        <Badge>{row.status.replaceAll("_", " ")}</Badge>
-                      )}
-                    </li>
+                          {row.pnr}
+                        </Link>
+                      </td>
+                      <td>{primaryCustomer(row)}</td>
+                      <td className="is-right">{row.passengers.length}</td>
+                    </tr>
                   ))}
-                </ul>
-              </div>
-              {series.length > 1 && (
-                <div className="trip-cancel-series-panel">
-                  <div className="trip-cancel-section-heading">
-                    <div>
-                      <h3>Cancel future repetitions</h3>
-                      <p>
-                        Scheduled departures on or after the selected date will
-                        be cancelled.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="trip-cancel-series-controls">
-                    <label className="trip-cancel-date">
-                      <span>Stop from date</span>
-                      <input
-                        type="date"
-                        value={stopDate}
-                        onChange={(event) => setStopDate(event.target.value)}
-                      />
-                    </label>
-                    <Button
-                      variant="destructive"
-                      disabled={
-                        cancelling ||
-                        !stopDate ||
-                        !series.some(
-                          (row) =>
-                            row.status === "SCHEDULED" &&
-                            row.travelDate.slice(0, 10) >= stopDate,
-                        )
-                      }
-                      onClick={() => void cancelRepetitions()}
-                    >
-                      {cancelling && !cancellingOccurrenceId
-                        ? "Cancelling…"
-                        : "Cancel repetitions"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-              {error && (
-                <div className="state-message state-error" role="alert">
-                  {error}
-                </div>
-              )}
-            </div>
-            <footer className="trip-cancel-actions">
-              <Button
-                variant="secondary"
-                disabled={cancelling}
-                onClick={() => setCancelOpen(false)}
-              >
-                Done
-              </Button>
-            </footer>
+                </tbody>
+              </table>
+            )}
           </section>
         </div>
-      )}
-      {deleteOpen && trip && (
-        <div
-          className="trip-cancel-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !deleting)
-              setDeleteOpen(false);
-          }}
-        >
-          <section
-            className="trip-cancel-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="trip-delete-title"
+
+        <aside className="tview-actions-card" aria-label="Next actions">
+          <h2 className="tview-card-title">Next actions</h2>
+
+          {canCreateBooking && trip.status !== "CANCELLED" && (
+            <Link
+              prefetch={false}
+              href={`/dashboard/bookings/new?tourId=${encodeURIComponent(trip.id)}`}
+              className="tview-action-btn is-red"
+            >
+              <Ticket size={16} aria-hidden="true" />
+              <span>Add booking</span>
+            </Link>
+          )}
+
+          {canUpdateTrip && (
+            <Link
+              prefetch={false}
+              href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
+              className="tview-action-btn is-white"
+            >
+              <Pencil size={15} aria-hidden="true" />
+              <span>Edit</span>
+            </Link>
+          )}
+
+          {canUpdateTrip && (
+            <button
+              type="button"
+              className="tview-action-btn is-blush"
+              onClick={() => setViewMode("assign")}
+            >
+              <BusFront size={16} aria-hidden="true" />
+              <span>Assign bus &amp; driver</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="tview-action-btn is-green"
+            onClick={() => setShareOpen(true)}
           >
-            <header className="trip-cancel-header">
-              <div>
-                <h2 id="trip-delete-title">Manage tour deletions</h2>
-                <p>
-                  Delete one scheduled departure, or delete multiple repetitions
-                  from a date you choose.
-                </p>
-              </div>
-              <button
-                className="trip-cancel-close"
-                type="button"
-                onClick={() => setDeleteOpen(false)}
-                disabled={deleting}
-                aria-label="Close deletion"
-              >
-                <X size={20} />
-              </button>
-            </header>
-            <div className="trip-cancel-content">
-              <div className="trip-cancel-occurrences">
-                <div className="trip-cancel-section-heading">
-                  <div>
-                    <h3>
-                      {series.length > 1
-                        ? "All repetitions"
-                        : "Scheduled departure"}
-                    </h3>
-                    <p>Choose a departure to delete only that tour.</p>
-                  </div>
-                  <div className="trip-cancel-header-actions">
-                    <span>{series.length > 1 ? series.length : 1} total</span>
-                    <button
-                      className="trip-cancel-all-button"
-                      type="button"
-                      disabled={deleting || (series.length === 0 && !trip)}
-                      onClick={() => void deleteAllRepetitions()}
-                      aria-label="Delete all repetitions"
-                    >
-                      {deleting && !deletingOccurrenceId
-                        ? "Deleting…"
-                        : `Delete (${series.length > 1 ? series.length : 1}) total`}
-                    </button>
-                  </div>
-                </div>
-                <ul>
-                  {(series.length
-                    ? series
-                    : [
-                        {
-                          id: trip.id,
-                          tripCode: trip.tripCode,
-                          travelDate: trip.travelDate,
-                          status: trip.status,
-                        },
-                      ]
-                  ).map((row) => (
-                    <li key={row.id}>
-                      <span className="trip-cancel-row-date">
-                        <CalendarDays size={17} aria-hidden="true" />
-                        {new Date(row.travelDate).toLocaleDateString(locale, {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "UTC",
-                        })}
-                      </span>
-                      <span className="trip-cancel-row-code">
-                        {row.tripCode}
-                        {row.id === trip.id && <small>Current trip</small>}
-                      </span>
-                      <button
-                        className="trip-cancel-row-button"
-                        type="button"
-                        disabled={deleting}
-                        onClick={() => void deleteOccurrence(row.id)}
-                        aria-label={`Delete ${row.tripCode}`}
-                      >
-                        {deletingOccurrenceId === row.id
-                          ? "Deleting…"
-                          : "Delete"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              {series.length > 1 && (
-                <div className="trip-cancel-series-panel">
-                  <div className="trip-cancel-section-heading">
-                    <div>
-                      <h3>Delete future repetitions</h3>
-                      <p>
-                        Scheduled departures on or after the selected date will
-                        be deleted.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="trip-cancel-series-controls">
-                    <label className="trip-cancel-date">
-                      <span>Stop from date</span>
-                      <input
-                        type="date"
-                        value={deleteStopDate}
-                        onChange={(event) =>
-                          setDeleteStopDate(event.target.value)
-                        }
-                      />
-                    </label>
-                    <Button
-                      variant="destructive"
-                      disabled={
-                        deleting ||
-                        !deleteStopDate ||
-                        !series.some(
-                          (row) =>
-                            row.travelDate.slice(0, 10) >= deleteStopDate,
-                        )
-                      }
-                      onClick={() => void deleteRepetitions()}
-                    >
-                      {deleting && !deletingOccurrenceId
-                        ? "Deleting…"
-                        : "Delete repetitions"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-              {deleteError && (
-                <div className="state-message state-error" role="alert">
-                  {deleteError}
-                </div>
-              )}
-            </div>
-            <footer className="trip-cancel-actions">
-              <Button
-                variant="secondary"
-                disabled={deleting}
-                onClick={() => setDeleteOpen(false)}
-              >
-                Done
-              </Button>
-            </footer>
-          </section>
-        </div>
-      )}
-      {brochureUrl && (
-        <div
-          className="trip-brochure-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setBrochureUrl(null);
-          }}
-        >
-          <section
-            className="trip-brochure-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="trip-brochure-title"
+            <Share2 size={15} aria-hidden="true" />
+            <span>Share &amp; brochure</span>
+          </button>
+
+          <button
+            type="button"
+            className="tview-action-btn is-white"
+            disabled={brochureBusy}
+            onClick={() => void downloadBrochure()}
           >
-            <header>
-              <div>
-                <span>SHARE-READY PDF</span>
-                <h2 id="trip-brochure-title">
-                  {trip?.route.name ?? `${tripLabel} brochure`}
-                </h2>
-                <p>Preview the brochure before sharing or downloading it.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBrochureUrl(null)}
-                aria-label="Close brochure preview"
-              >
-                <X size={20} />
-              </button>
-            </header>
-            <iframe
-              src={brochureUrl}
-              title={`${tripLabel} brochure PDF preview`}
-            />
-            <footer>
-              <Button variant="secondary" onClick={() => setBrochureUrl(null)}>
-                Close preview
-              </Button>
-              <a
-                className="button button-primary"
-                href={brochureUrl}
-                download={`${trip?.tripCode ?? "trip"}-brochure.pdf`}
-              >
-                <Download size={16} /> Download PDF
-              </a>
-            </footer>
-          </section>
-        </div>
+            <Download size={15} aria-hidden="true" />
+            <span>{brochureBusy ? "Preparing PDF…" : "Download PDF"}</span>
+          </button>
+
+          {canCancelTrip && trip.status !== "CANCELLED" && (
+            <button
+              type="button"
+              className="tview-action-btn is-danger-outline"
+              onClick={() => setViewMode("cancel")}
+            >
+              <X size={15} aria-hidden="true" />
+              <span>Cancel package</span>
+            </button>
+          )}
+        </aside>
+      </div>
+
+      {shareOpen && (
+        <TripShareModal trip={trip} onClose={() => setShareOpen(false)} />
       )}
-      {duplicateOpen && trip && (
-        <DuplicateTripDialog
-          trip={trip}
-          onClose={() => setDuplicateOpen(false)}
-        />
-      )}
-      {shareOpen && trip && (
-        <TripShareModal
-          trip={trip}
-          agencyName={user?.agencyId ? "Traos Transport" : "Traos Transport"}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
-    </RecordPage>
+    </div>
   );
 }
