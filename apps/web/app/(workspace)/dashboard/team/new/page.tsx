@@ -1,21 +1,10 @@
-import { EntityRecordPage } from "../../../../../src/features/management/EntityRecordPage";
+import { TeamMemberNewForm } from "../../../../../src/features/management/TeamMemberNewForm";
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{
-    agencyId?: string;
-    branchId?: string;
-    role?: string;
-  }>;
+  searchParams: Promise<{ roleId?: string }>;
 }) {
   const query = await searchParams;
-  return (
-    <EntityRecordPage
-      resource="agents"
-      mode="new"
-      initialAgencyId={query.agencyId}
-      initialBranchId={query.branchId}
-      initialRoleCode={query.role}
-    />
-  );
+  return <TeamMemberNewForm initialRoleId={query.roleId} />;
 }
