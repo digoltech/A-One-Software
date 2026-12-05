@@ -36,6 +36,9 @@ export const notifications = (req: Request, res: Response) =>
           z
             .object({
               cursor: z.string().min(1).optional(),
+              page: z.coerce.number().int().min(1).optional(),
+              pageSize: z.coerce.number().int().min(1).max(100).optional(),
+              sort: z.enum(["newest", "oldest", "unread"]).optional(),
               search: z.string().trim().max(120).optional(),
               read: z.enum(["all", "read", "unread"]).optional(),
               category: z.string().max(50).optional(),
@@ -60,6 +63,8 @@ export const notifications = (req: Request, res: Response) =>
                     "bookings",
                     "cancellationRequests",
                     "cancellationResults",
+                    "tourPackages",
+                    "team",
                     "trial",
                     "subscriptionChanges",
                     "payments",
