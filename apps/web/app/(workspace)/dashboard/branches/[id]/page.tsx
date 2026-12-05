@@ -30,8 +30,8 @@ type BranchProfile = Branch & {
   state?: string | null;
   country?: string | null;
   status: string;
-  agency: { name: string };
-  _count: { users: number };
+  agency?: { id?: string; name: string } | null;
+  _count?: { users: number };
 };
 
 export default function BranchProfilePage() {
@@ -67,7 +67,10 @@ export default function BranchProfilePage() {
     <RecordPage
       title={branch?.name ?? "Branch profile"}
       description={
-        branch ? `${branch.agency.name} · ${branch.code}` : "Loading branch"
+        branch
+          ? [branch.agency?.name, branch.code].filter(Boolean).join(" · ") ||
+            "Branch"
+          : "Loading branch"
       }
       backHref="/dashboard/branches"
       eyebrow="Branch profile"
@@ -76,7 +79,7 @@ export default function BranchProfilePage() {
           ? [
               {
                 label: "Team members",
-                value: branch._count.users,
+                value: branch._count?.users ?? 0,
                 href: `/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`,
               },
               { label: "Buses", value: buses.length },
