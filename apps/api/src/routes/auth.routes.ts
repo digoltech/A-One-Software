@@ -21,6 +21,10 @@ import {
   accountSecurityAction,
   accountSecurityStatus,
   accountMfaLogin,
+  activeSessions,
+  changePasswordDirectly,
+  revokeOneSession,
+  revokeSessions,
 } from "../controllers/account-security.controller.js";
 import {
   loginLimit,
@@ -116,5 +120,14 @@ authRouter.post(
   authenticate,
   changeEmailRequest,
 );
+authRouter.post(
+  "/security/password/direct",
+  authenticate,
+  ...otpLimit,
+  changePasswordDirectly,
+);
+authRouter.get("/sessions", authenticate, activeSessions);
+authRouter.delete("/sessions", authenticate, revokeSessions);
+authRouter.delete("/sessions/:id", authenticate, revokeOneSession);
 authRouter.post("/onboarding", authenticate, onboarding);
 authRouter.post("/logout", logout);
