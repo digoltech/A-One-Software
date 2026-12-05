@@ -1798,6 +1798,85 @@ export const translations = {
     hi: "ईमेल पर न्योता जाएगा और 7 दिन चलेगा",
     gu: "ઈમેઇલ પર આમંત્રણ જશે અને 7 દિવસ માન્ય રહેશે",
   },
+  "Search, view and remove": {
+    hi: "खोजें, देखें और हटाएं",
+    gu: "શોધો, જુઓ અને દૂર કરો",
+  },
+  "Mark all read": { hi: "सब पढ़ी हुई करें", gu: "બધું વાંચેલું કરો" },
+  "Search notifications": { hi: "सूचना खोजें", gu: "સૂચના શોધો" },
+  General: { hi: "सामान्य", gu: "સામાન્ય" },
+  Filter: { hi: "फ़िल्टर", gu: "ફિલ્ટર" },
+  Sort: { hi: "क्रम", gu: "ક્રમ" },
+  "Newest first": { hi: "सबसे नई पहले", gu: "નવી પહેલા" },
+  "Oldest first": { hi: "सबसे पुरानी पहले", gu: "જૂની પહેલા" },
+  "Unread first": { hi: "अनपढ़ी पहले", gu: "ન વાંચેલી પહેલા" },
+  Removed: { hi: "हटाई हुई", gu: "દૂર કરેલી" },
+  "All records": { hi: "सभी रिकॉर्ड", gu: "બધા રેકોર્ડ્સ" },
+  "Mark read": { hi: "पढ़ी हुई करें", gu: "વાંચેલી કરો" },
+  "Mark unread": { hi: "अनपढ़ी करें", gu: "ન વાંચેલી કરો" },
+  Restore: { hi: "वापस लाएं", gu: "પાછી લાવો" },
+  "Remove this notification?": {
+    hi: "यह सूचना हटाएं?",
+    gu: "આ સૂચના દૂર કરવી છે?",
+  },
+  'It will move to "Removed". You can restore it within 30 days.': {
+    hi: 'सूचना "हटाई हुई" में चली जाएगी। 30 दिन तक वापस ला सकते हैं।',
+    gu: 'સૂચના "દૂર કરેલી" માં જશે. 30 દિવસ સુધી પાછી લાવી શકાશે.',
+  },
+  "Notification preferences": {
+    hi: "सूचना की पसंद",
+    gu: "સૂચના પસંદગીઓ",
+  },
+  "Which updates you want and where": {
+    hi: "किस बात की सूचना कहाँ चाहिए",
+    gu: "કયા અપડેટ્સ ક્યાં જોઈએ છે",
+  },
+  "Phone notifications are on": {
+    hi: "फोन की सूचनाएं चालू हैं",
+    gu: "ફોન સૂચનાઓ ચાલુ છે",
+  },
+  "Phone notifications are off": {
+    hi: "फोन की सूचनाएं बंद हैं",
+    gu: "ફોન સૂચનાઓ બંધ છે",
+  },
+  "Phone notifications are blocked": {
+    hi: "फोन की सूचनाएं ब्लॉक हैं",
+    gu: "ફોન સૂચનાઓ બ્લોક છે",
+  },
+  "Sound plays on new booking": {
+    hi: "नई बुकिंग आते ही आवाज़ आएगी",
+    gu: "નવી બુકિંગ પર અવાજ આવશે",
+  },
+  "Enable on this device": {
+    hi: "इस डिवाइस पर चालू करें",
+    gu: "આ ઉપકરણ પર ચાલુ કરો",
+  },
+  "Disable on this device": {
+    hi: "इस डिवाइस पर बंद करें",
+    gu: "આ ઉપકરણ પર બંધ કરો",
+  },
+  "New bookings": { hi: "नई बुकिंग", gu: "નવી બુકિંગ" },
+  "On every ticket": { hi: "हर टिकट पर", gu: "દરેક ટિકિટ પર" },
+  "Payments & refunds": { hi: "पेमेंट और रिफ़ंड", gu: "ચુકવણી અને રિફંડ" },
+  "Due amounts, approvals": {
+    hi: "बाकी रकम, मंज़ूरी",
+    gu: "બાકી રકમ, મંજૂરી",
+  },
+  "Almost full, cancelled": { hi: "भरने वाला, रद्द", gu: "લગભગ ભરાયેલ, રદ" },
+  "New member, invitation": {
+    hi: "नया सदस्य, न्योता",
+    gu: "નવો સભ્ય, આમંત્રણ",
+  },
+  "Saving…": { hi: "सेव हो रहा है…", gu: "સેવ થઈ રહ્યું છે…" },
+  "Preferences saved": { hi: "पसंद सेव हो गई", gu: "પસંદગીઓ સેવ થઈ" },
+  "Exporting…": { hi: "डाउनलोड हो रहा है…", gu: "ડાઉનલોડ થઈ રહ્યું છે…" },
+  "CSV (.csv)": { hi: "CSV (.csv)", gu: "CSV (.csv)" },
+  "Excel (.xlsx)": { hi: "Excel (.xlsx)", gu: "Excel (.xlsx)" },
+  "PDF (.pdf)": { hi: "PDF (.pdf)", gu: "PDF (.pdf)" },
+  "Just now": { hi: "अभी", gu: "હમણાં જ" },
+  Yesterday: { hi: "कल", gu: "ગઈકાલે" },
+  "All categories": { hi: "सभी श्रेणियाँ", gu: "બધી શ્રેણીઓ" },
+  "Select all": { hi: "सब चुनें", gu: "બધું પસંદ કરો" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
