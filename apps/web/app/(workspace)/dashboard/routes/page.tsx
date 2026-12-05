@@ -1,4 +1,5 @@
-import { TransportPage } from "../../../../src/features/transport/TransportPage";
+import { RoutesHubView } from "../../../../src/features/transport/RoutesHubView";
+
 export default function Page() {
-  return <TransportPage resource="routes" />;
+  return <RoutesHubView />;
 }
