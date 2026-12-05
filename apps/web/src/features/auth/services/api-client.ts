@@ -224,6 +224,40 @@ export function accountSecurityAction<T = Record<string, never>>(
     body: JSON.stringify(input),
   });
 }
+export function changePasswordDirect(input: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  return request<{ updated: boolean; revokedOtherSessions: number }>(
+    "/api/auth/security/password/direct",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+export type ActiveSessionItem = {
+  id: string;
+  realm: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+};
+export function getActiveSessions() {
+  return request<ActiveSessionItem[]>("/api/auth/sessions");
+}
+export function revokeOtherSessions() {
+  return request<{ revokedCount: number }>("/api/auth/sessions", {
+    method: "DELETE",
+  });
+}
+export function revokeSessionById(id: string) {
+  return request<{ revokedCount: number }>(
+    `/api/auth/sessions/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
 export function register(data: {
   firstName: string;
   lastName: string;

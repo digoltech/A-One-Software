@@ -13,6 +13,10 @@ import {
   startDisableMfa,
   finishDisableMfa,
   finishLoginMfa,
+  changePasswordDirect,
+  listActiveSessions,
+  revokeOtherSessions,
+  revokeSessionById,
 } from "../services/account-security.service.js";
 
 const code = z.string().regex(/^(\d{6}|[a-f0-9]{32})$/);
@@ -28,7 +32,10 @@ const password = z
 const method = z.enum(["EMAIL", "AUTHENTICATOR"]);
 const actions = {
   "email/start": {
-    schema: z.object({ email: z.email(), password: z.string().min(1).max(256) }),
+    schema: z.object({
+      email: z.email(),
+      password: z.string().min(1).max(256),
+    }),
     run: (id: string, input: { email: string; password: string }) =>
       startEmailChange(id, input.email, input.password),
   },
@@ -125,6 +132,73 @@ export async function accountMfaLogin(req: Request, res: Response) {
       item.statusCode ?? 400,
       item.code ?? "INVALID_CHALLENGE",
       "Code is invalid or expired",
+    );
+  }
+}
+
+export async function changePasswordDirectly(req: Request, res: Response) {
+  const parsed = z
+    .object({
+      currentPassword: z.string().min(1).max(256),
+      newPassword: z.string().min(8).max(256),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    return sendError(
+      res,
+      400,
+      "INVALID_REQUEST",
+      "Password must be at least 8 characters",
+    );
+  }
+  try {
+    const data = await changePasswordDirect(
+      req.auth!.userId,
+      parsed.data.currentPassword,
+      parsed.data.newPassword,
+      req.auth!.sessionId,
+    );
+    return res.json({ success: true, data });
+  } catch (error) {
+    const item = error as { statusCode?: number; code?: string };
+    return sendError(
+      res,
+      item.statusCode ?? 400,
+      item.code ?? "PASSWORD_CHANGE_FAILED",
+      error instanceof Error ? error.message : "Unable to update password",
+    );
+  }
+}
+
+export async function activeSessions(req: Request, res: Response) {
+  const data = await listActiveSessions(req.auth!.userId, req.auth!.sessionId);
+  return res.json({ success: true, data });
+}
+
+export async function revokeSessions(req: Request, res: Response) {
+  const data = await revokeOtherSessions(req.auth!.userId, req.auth!.sessionId);
+  return res.json({ success: true, data });
+}
+
+export async function revokeOneSession(req: Request, res: Response) {
+  const parsed = z.string().min(1).safeParse(req.params.id);
+  if (!parsed.success) {
+    return sendError(res, 400, "INVALID_REQUEST", "Invalid session");
+  }
+  try {
+    const data = await revokeSessionById(
+      req.auth!.userId,
+      parsed.data,
+      req.auth!.sessionId,
+    );
+    return res.json({ success: true, data });
+  } catch (error) {
+    const item = error as { statusCode?: number; code?: string };
+    return sendError(
+      res,
+      item.statusCode ?? 400,
+      item.code ?? "SESSION_REVOKE_FAILED",
+      error instanceof Error ? error.message : "Unable to remove device",
     );
   }
 }
