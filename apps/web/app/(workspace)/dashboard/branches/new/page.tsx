@@ -1,16 +1,5 @@
-import { EntityRecordPage } from "../../../../../src/features/management/EntityRecordPage";
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ agencyId?: string; routeId?: string }>;
-}) {
-  const query = await searchParams;
-  return (
-    <EntityRecordPage
-      resource="branches"
-      mode="new"
-      initialAgencyId={query.agencyId}
-      routeId={query.routeId}
-    />
-  );
+import { BranchFormView } from "../../../../../src/features/management/BranchFormView";
+
+export default function Page() {
+  return <BranchFormView />;
 }
