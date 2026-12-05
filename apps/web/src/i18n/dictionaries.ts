@@ -2014,6 +2014,20 @@ export const translations = {
     hi: "बाकी डिवाइस से लॉगआउट हो गया",
     gu: "અન્ય ઉપકરણોમાંથી લોગઆઉટ થઈ ગયું",
   },
+  "Today's tour package": {
+    hi: "आज का टूर पैकेज",
+    gu: "આજનું ટૂર પેકેજ",
+  },
+  "Assign to tour package": {
+    hi: "टूर पैकेज पर लगाएं",
+    gu: "ટૂર પેકેજ પર સોંપો",
+  },
+  "Remove driver": { hi: "ड्राइवर हटाएं", gu: "ડ્રાઇવર દૂર કરો" },
+  "Remove this driver?": {
+    hi: "यह ड्राइवर हटाएं?",
+    gu: "આ ડ્રાઇવર દૂર કરવો છે?",
+  },
+  "Back to list": { hi: "सूची पर लौटें", gu: "યાદી પર પાછા જાઓ" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
