@@ -1951,6 +1951,12 @@ export type CustomerRecord = {
   phone: string;
   email: string | null;
   bookings: number;
+  totalSpent?: number;
+  dueAmount?: number;
+  createdAt?: string | null;
+  customerType?: "INDIVIDUAL" | "COMPANY";
+  gstNumber?: string | null;
+  city?: string | null;
   leadSource?: string;
   leadDetails?: string | null;
   address?: string | null;
@@ -1988,6 +1994,9 @@ export function getCustomers(
     limit?: number;
     sortBy?: string;
     sortDirection?: "asc" | "desc";
+    type?: "INDIVIDUAL" | "COMPANY";
+    city?: string;
+    leadStatus?: "NEW" | "BOOKED";
     branch?: string;
     employee?: string;
   } = {},
@@ -1998,6 +2007,9 @@ export function getCustomers(
   if (params.limit) query.set("limit", String(params.limit));
   if (params.sortBy) query.set("sortBy", params.sortBy);
   if (params.sortDirection) query.set("sortDirection", params.sortDirection);
+  if (params.type) query.set("type", params.type);
+  if (params.city) query.set("city", params.city);
+  if (params.leadStatus) query.set("leadStatus", params.leadStatus);
   if (params.branch) query.set("branch", params.branch);
   if (params.employee) query.set("employee", params.employee);
   return request<PageResult<CustomerRecord>>(`/api/customers?${query}`);
@@ -2013,6 +2025,8 @@ export function updateCustomer(
     phone: string;
     email: string;
     leadSource: string;
+    customerType: "INDIVIDUAL" | "COMPANY";
+    gstNumber: string;
     leadDetails: string;
     address: string;
     notes: string;
@@ -2091,6 +2105,8 @@ export function addCustomer(data: {
   phone: string;
   email?: string;
   leadSource: string;
+  customerType?: "INDIVIDUAL" | "COMPANY";
+  gstNumber?: string;
   leadDetails?: string;
   address?: string;
   notes?: string;

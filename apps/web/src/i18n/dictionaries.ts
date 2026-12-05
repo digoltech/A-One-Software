@@ -1619,17 +1619,6 @@ export const translations = {
   "Edit driver": { hi: "ड्राइवर बदलें", gu: "ડ્રાઇવર બદલો" },
   "Fill in details": { hi: "जानकारी भरें", gu: "માહિતી ભરો" },
   "Search bus number": { hi: "बस नंबर खोजें", gu: "બસ નંબર શોધો" },
-  "Search name or phone": {
-    hi: "नाम या फोन खोजें",
-    gu: "નામ કે ફોન શોધો",
-  },
-  Download: { hi: "डाउनलोड", gu: "ડાઉનલોડ" },
-  "Download selected": {
-    hi: "चुना हुआ डाउनलोड",
-    gu: "પસંદ કરેલ ડાઉનલોડ",
-  },
-  "Clear selection": { hi: "चयन हटाएं", gu: "પસંદગી રદ કરો" },
-  "Clear filters": { hi: "फ़िल्टर साफ़ करें", gu: "ફિલ્ટર સાફ કરો" },
   Active: { hi: "चालू", gu: "ચાલુ" },
   "In maintenance": { hi: "सर्विस में", gu: "સર્વિસમાં" },
   "On leave": { hi: "छुट्टी पर", gu: "રજા પર" },
@@ -1638,7 +1627,6 @@ export const translations = {
   "Type: All": { hi: "किस्म: सब", gu: "પ્રકાર: બધા" },
   "License: All": { hi: "लाइसेंस: सब", gu: "લાઇસન્સ: બધા" },
   "Bus number": { hi: "बस नंबर", gu: "બસ નંબર" },
-  Type: { hi: "किस्म", gu: "પ્રકાર" },
   License: { hi: "लाइसेंस", gu: "લાઇસન્સ" },
   seats: { hi: "सीट", gu: "સીટ" },
   seat: { hi: "सीट", gu: "સીટ" },
@@ -1672,8 +1660,6 @@ export const translations = {
       hi: "बुकिंग और ट्रिप रिकॉर्ड बने रहेंगे।",
       gu: "બુકિંગ અને ટ્રીપ રેકોર્ડ સલામત રહેશે.",
     },
-  "Yes, remove": { hi: "हाँ, हटाएं", gu: "હા, દૂર કરો" },
-  Keep: { hi: "रहने दें", gu: "રહેવા દો" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
