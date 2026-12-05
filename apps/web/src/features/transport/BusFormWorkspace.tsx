@@ -13,6 +13,7 @@ import Link from "next/link";
 import { StepProgress } from "../../ui/StepProgress";
 import { FormError } from "../../ui/FormError";
 import { ValidatedForm } from "../../ui/ValidatedForm";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useStepFocus } from "../../ui/useStepFocus";
 import { useRouter } from "next/navigation";
 import {
@@ -690,7 +691,7 @@ export function BusFormWorkspace({
                     <label className={labelClass}>
                       <Translate text={"Agency"} />{" "}
                       <span className="bus-form-style-243">*</span>
-                      <select
+                      <CustomSelect
                         required
                         className={inputClass}
                         value={selectedAgencyId}
@@ -709,7 +710,7 @@ export function BusFormWorkspace({
                             {agency.name}
                           </option>
                         ))}
-                      </select>
+                      </CustomSelect>
                     </label>
                   )}
                   <div className="bus-form-style-244">
@@ -734,7 +735,7 @@ export function BusFormWorkspace({
                     </label>
                     <label className={labelClass}>
                       <Translate text={"Operator"} />
-                      <select
+                      <CustomSelect
                         className={inputClass}
                         value={form.operatorId}
                         disabled={operatorsLoading}
@@ -757,7 +758,7 @@ export function BusFormWorkspace({
                             {operator.name}
                           </option>
                         ))}
-                      </select>
+                      </CustomSelect>
                     </label>
                     <div className="bus-form-branch-field">
                       <BranchMultiSelect
@@ -793,7 +794,7 @@ export function BusFormWorkspace({
                     {editing && (
                       <label className={labelClass}>
                         <Translate text={"Status"} />
-                        <select
+                        <CustomSelect
                           className={inputClass}
                           value={form.status}
                           onChange={(event) =>
@@ -806,7 +807,7 @@ export function BusFormWorkspace({
                           <option value="INACTIVE">
                             <Translate text={"Inactive"} />
                           </option>
-                        </select>
+                        </CustomSelect>
                       </label>
                     )}
                   </div>

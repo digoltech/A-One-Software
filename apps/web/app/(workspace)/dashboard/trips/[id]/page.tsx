@@ -18,6 +18,7 @@ import {
 import { RecordSkeleton } from "../../../../../src/ui/Skeleton";
 import { fetchAllPages } from "../../../../../src/ui/fetch-all-pages";
 import { downloadTable } from "../../../../../src/ui/table-export";
+import { CustomSelect } from "../../../../../src/ui/CustomSelect";
 import { useFormattingLocale } from "../../../../../src/i18n/format-client";
 import { localizeText } from "../../../../../src/i18n/errors";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
@@ -494,7 +495,7 @@ export default function TripDetailPage() {
           <div className="twiz-grid-2">
             <label className="twiz-field">
               <span className="twiz-field-label">Bus</span>
-              <select
+              <CustomSelect
                 className="twiz-control"
                 value={selectedBusId}
                 onChange={(e) => setSelectedBusId(e.target.value)}
@@ -506,12 +507,12 @@ export default function TripDetailPage() {
                     {bus.totalSeats ? ` · ${bus.totalSeats} seats` : ""}
                   </option>
                 ))}
-              </select>
+              </CustomSelect>
             </label>
 
             <label className="twiz-field">
               <span className="twiz-field-label">Driver</span>
-              <select
+              <CustomSelect
                 className="twiz-control"
                 value={selectedDriverId}
                 onChange={(e) => setSelectedDriverId(e.target.value)}
@@ -522,7 +523,7 @@ export default function TripDetailPage() {
                     {driver.firstName} {driver.lastName}
                   </option>
                 ))}
-              </select>
+              </CustomSelect>
             </label>
           </div>
 

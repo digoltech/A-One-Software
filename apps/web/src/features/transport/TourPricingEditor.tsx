@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import "../../styles/tour-pricing-editor.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export type TourBusType = "AC" | "NON_AC";
 export type TourSeatType = "SEATER" | "SLEEPER";
@@ -439,7 +440,7 @@ export function TourPricingEditor({
                     )}
                   </strong>
                 </div>
-                <select
+                <CustomSelect
                   aria-label={`Applies to for ${price.label || "custom discount"}`}
                   value={price.audience}
                   onChange={(event) =>
@@ -478,8 +479,8 @@ export function TourPricingEditor({
                   >
                     Custom
                   </option>
-                </select>
-                <select
+                </CustomSelect>
+                <CustomSelect
                   aria-label={`Discount type for ${price.label || "custom discount"}`}
                   value={price.amountType}
                   onChange={(event) =>
@@ -490,7 +491,7 @@ export function TourPricingEditor({
                 >
                   <option value="PERCENTAGE">% off</option>
                   <option value="FIXED">₹ off</option>
-                </select>
+                </CustomSelect>
                 <input
                   aria-label={`Discount value for ${price.label || "custom discount"}`}
                   type="number"

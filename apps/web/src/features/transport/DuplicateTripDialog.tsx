@@ -22,6 +22,7 @@ import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
 import { QuickAddOption } from "../../ui/QuickAddOption";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { QuickTripResourceModal } from "./QuickTripResourceModal";
 import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { countTourDays } from "./tour-duration";
@@ -443,7 +444,7 @@ export function DuplicateTripDialog({
                 </label>
                 <label>
                   Route
-                  <select
+                  <CustomSelect
                     value={values.routeId ?? ""}
                     onChange={(event) => {
                       if (event.target.value === "__add_route__") {
@@ -462,7 +463,7 @@ export function DuplicateTripDialog({
                       user?.permissions.includes("route:create")) && (
                       <QuickAddOption resource="route" />
                     )}
-                  </select>
+                  </CustomSelect>
                 </label>
                 <BranchMultiSelect
                   branches={availableBranches}
@@ -521,7 +522,7 @@ export function DuplicateTripDialog({
                 </label>
                 <label>
                   Bus (optional)
-                  <select
+                  <CustomSelect
                     value={values.busId ?? ""}
                     onChange={(event) => {
                       if (event.target.value === "__add_bus__") {
@@ -548,11 +549,11 @@ export function DuplicateTripDialog({
                       user?.permissions.includes("bus:create")) && (
                       <QuickAddOption resource="bus" />
                     )}
-                  </select>
+                  </CustomSelect>
                 </label>
                 <label>
                   Driver (optional)
-                  <select
+                  <CustomSelect
                     value={values.driverId ?? ""}
                     onChange={(event) => {
                       if (event.target.value === "__add_driver__") {
@@ -579,7 +580,7 @@ export function DuplicateTripDialog({
                       user?.permissions.includes("driver:create")) && (
                       <QuickAddOption resource="driver" />
                     )}
-                  </select>
+                  </CustomSelect>
                 </label>
               </div>
               <section className="trip-duplicate-extra">
@@ -859,7 +860,7 @@ export function DuplicateTripDialog({
                       <div className="trip-duplicate-grid">
                         <label>
                           Entry type
-                          <select
+                          <CustomSelect
                             value={price.kind}
                             onChange={(event) =>
                               setPrices((rows) =>
@@ -877,7 +878,7 @@ export function DuplicateTripDialog({
                           >
                             <option value="PRICE">Price</option>
                             <option value="DISCOUNT">Discount</option>
-                          </select>
+                          </CustomSelect>
                         </label>
                         <label>
                           Name
@@ -916,7 +917,7 @@ export function DuplicateTripDialog({
                         </label>
                         <label>
                           Amount type
-                          <select
+                          <CustomSelect
                             value={price.amountType}
                             onChange={(event) =>
                               setPrices((rows) =>
@@ -934,7 +935,7 @@ export function DuplicateTripDialog({
                           >
                             <option value="FIXED">Fixed</option>
                             <option value="PERCENTAGE">Percentage</option>
-                          </select>
+                          </CustomSelect>
                         </label>
                         <label>
                           Basis

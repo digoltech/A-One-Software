@@ -1,0 +1,127 @@
+/* Shared Icon-Only Action Buttons for Tables, Bulk Bars, Cards & Toolbars */
+
+.icon-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid #e6dad7;
+  background: #ffffff;
+  color: #2f2624;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.12s ease;
+}
+
+.icon-action-btn.is-lg {
+  width: 40px;
+  height: 40px;
+}
+
+.icon-action-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #faf5f4;
+  border-color: #cab9b5;
+  color: #181414;
+  transform: translateY(-1px);
+}
+
+.icon-action-btn:disabled,
+.icon-action-btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.icon-action-btn.is-view:hover:not(:disabled) {
+  background: #eef4ff;
+  border-color: #c7dbfb;
+  color: #1d4ed8;
+}
+
+.icon-action-btn.is-edit:hover:not(:disabled) {
+  background: #fef6e6;
+  border-color: #f5dca8;
+  color: #b45309;
+}
+
+.icon-action-btn.is-share {
+  background: #eef4ff;
+  border-color: #cbdcf8;
+  color: #1d4ed8;
+}
+
+.icon-action-btn.is-share:hover:not(:disabled) {
+  background: #dfebff;
+  border-color: #adc9f7;
+}
+
+.icon-action-btn.is-whatsapp {
+  background: #eaf8ef;
+  border-color: #bce5cb;
+  color: #15803d;
+}
+
+.icon-action-btn.is-whatsapp:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #d8f2e1;
+  border-color: #97d7ae;
+}
+
+.icon-action-btn.is-soft-brand {
+  background: #fdeef0;
+  border-color: #f4ccd0;
+  color: #d71921;
+}
+
+.icon-action-btn.is-soft-brand:hover:not(:disabled) {
+  background: #fbdce0;
+  border-color: #ebafb6;
+}
+
+.icon-action-btn.is-soft-brand.is-active {
+  background: #181414;
+  border-color: #181414;
+  color: #ffffff;
+}
+
+.icon-action-btn.is-danger {
+  background: #fff5f6;
+  border-color: #f4ccd0;
+  color: #c8102e;
+}
+
+.icon-action-btn.is-danger:hover:not(:disabled) {
+  background: #fdecee;
+  border-color: #e8b0b8;
+  color: #a60d25;
+}
+
+.icon-action-btn.is-restore {
+  background: #edf9f1;
+  border-color: #cce9d6;
+  color: #15803d;
+}
+
+.icon-action-btn.is-restore:hover:not(:disabled) {
+  background: #dbf3e4;
+  border-color: #a5d8b7;
+}
+
+.icon-action-btn.is-active {
+  border-color: #181414;
+  background: #181414;
+  color: #ffffff;
+}
