@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Check } from "lucide-react";
 import { useTranslations } from "../i18n/LocaleProvider";
 import "../styles/multi-step.css";
+import { CustomSelect } from "./CustomSelect";
 
 export type FormStep = string | { title: string; description?: string };
 
@@ -116,7 +117,7 @@ export function StepProgress({
       {onStepChange && (
         <label className="form-progress-mobile-select">
           <span className="sr-only">{t(label)}</span>
-          <select
+          <CustomSelect
             value={index}
             disabled={busy}
             onChange={(event) => onStepChange(Number(event.target.value))}
@@ -126,7 +127,7 @@ export function StepProgress({
                 {step + 1}. {t(typeof item === "string" ? item : item.title)}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </label>
       )}
     </nav>

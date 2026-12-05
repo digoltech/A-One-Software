@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
@@ -19,7 +20,6 @@ import "../../styles/record-ownership.css";
 import {
   getAgencies,
   getAgenciesPage,
-  getAgents,
   getAgentsPage,
   getBranches,
   getBranchesPage,
@@ -92,8 +92,22 @@ export function ManagementPage({
         resource === "agencies"
           ? getAgenciesPage(nextPage, search, statusFilter, visibility)
           : resource === "branches"
-            ? getBranchesPage(scopeAgencyId, nextPage, search, statusFilter, visibility)
-            : getAgentsPage(scopeAgencyId, nextPage, search, statusFilter, branchFilter, visibility));
+            ? getBranchesPage(
+                scopeAgencyId,
+                nextPage,
+                search,
+                statusFilter,
+                visibility,
+              )
+            : getAgentsPage(
+                scopeAgencyId,
+                nextPage,
+                search,
+                statusFilter,
+                branchFilter,
+                visibility,
+              ),
+      );
       setRows(values as Row[]);
     } catch (cause) {
       setError(
@@ -145,7 +159,9 @@ export function ManagementPage({
     let list = rows;
     if (resource === "branches") {
       if (branchFilter) {
-        list = list.filter((r) => r.id === branchFilter || r.name === branchFilter);
+        list = list.filter(
+          (r) => r.id === branchFilter || r.name === branchFilter,
+        );
       }
       if (employeeFilter) {
         list = list.filter((r) => {
@@ -221,21 +237,56 @@ export function ManagementPage({
         mobileCards
         downloadInFilters={resource === "agents"}
         title={labels[resource].title}
-        exportRows={(scope) => fetchAllPages(async (nextPage) => {
-          const query = scope === "filtered" ? search : "";
-          const status = scope === "filtered" ? statusFilter : "";
-          if (resource === "agencies") return getAgenciesPage(nextPage, query, status, visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          if (resource === "branches") return getBranchesPage(scopeAgencyId, nextPage, query, status, visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-          return getAgentsPage(scopeAgencyId, nextPage, query, status, scope === "filtered" ? branchFilter : "", visibility) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
-        })}
-        selectionActions={(selectedRows, clearSelection) => can("delete") && (resource === "agencies" || resource === "branches" || resource === "agents") ? (
-          <BulkDeleteRecordsButton
-            rows={selectedRows}
-            getName={(row) => String(row.name ?? `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim())}
-            onDelete={(row) => deleteManagementRecord(resource, row.id)}
-            onComplete={() => { clearSelection(); void load(); }}
-          />
-        ) : null}
+        exportRows={(scope) =>
+          fetchAllPages(async (nextPage) => {
+            const query = scope === "filtered" ? search : "";
+            const status = scope === "filtered" ? statusFilter : "";
+            if (resource === "agencies")
+              return getAgenciesPage(
+                nextPage,
+                query,
+                status,
+                visibility,
+              ) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+            if (resource === "branches")
+              return getBranchesPage(
+                scopeAgencyId,
+                nextPage,
+                query,
+                status,
+                visibility,
+              ) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+            return getAgentsPage(
+              scopeAgencyId,
+              nextPage,
+              query,
+              status,
+              scope === "filtered" ? branchFilter : "",
+              visibility,
+            ) as Promise<{ data: Row[]; meta: { totalPages: number } }>;
+          })
+        }
+        selectionActions={(selectedRows, clearSelection) =>
+          can("delete") &&
+          (resource === "agencies" ||
+            resource === "branches" ||
+            resource === "agents") ? (
+            <BulkDeleteRecordsButton
+              rows={selectedRows}
+              getName={(row) =>
+                String(
+                  row.name ??
+                    `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim(),
+                )
+              }
+              onDelete={(row) => deleteManagementRecord(resource, row.id)}
+              onComplete={() => {
+                clearSelection();
+                void load();
+              }}
+            />
+          ) : null
+        }
         data={displayedRows}
         rowKey={(row) => row.id}
         loading={loading}
@@ -246,8 +297,17 @@ export function ManagementPage({
           resource === "agents" ? "Search team members" : `Search ${resource}`
         }
         filters={[
-          { id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
-            options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
+          {
+            id: "visibility",
+            label: "Records",
+            value: visibility,
+            onChange: setVisibility,
+            options: [
+              { value: "active", label: "Active records" },
+              { value: "deleted", label: "Deleted records" },
+              { value: "all", label: "All records" },
+            ],
+          },
           {
             id: "status",
             label: "Status",
@@ -266,12 +326,13 @@ export function ManagementPage({
                   allLabel: "All branches",
                   value: branchFilter,
                   onChange: setBranchFilter,
-                  options: (agencyBranches.length ? agencyBranches : branchOptions).map(
-                    (branch) => ({
-                      value: branch.id,
-                      label: branch.name,
-                    }),
-                  ),
+                  options: (agencyBranches.length
+                    ? agencyBranches
+                    : branchOptions
+                  ).map((branch) => ({
+                    value: branch.id,
+                    label: branch.name,
+                  })),
                 },
                 {
                   id: "employee",
@@ -356,7 +417,7 @@ export function ManagementPage({
             {user?.role === "SUPER_ADMIN" && resource !== "agencies" && (
               <label>
                 <Translate text="Agency" />
-                <select
+                <CustomSelect
                   aria-label="Agency"
                   value={selectedAgencyId}
                   onChange={(event) => setSelectedAgencyId(event.target.value)}
@@ -367,7 +428,7 @@ export function ManagementPage({
                       {agency.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
             )}
             {can("create") && (
@@ -377,7 +438,9 @@ export function ManagementPage({
                 href={`/dashboard/${path}/new${scopeAgencyId ? `?agencyId=${encodeURIComponent(scopeAgencyId)}` : ""}`}
               >
                 <Plus size={16} />
-                {t(resource === "agents" ? "Add team member" : `Add ${singular}`)}
+                {t(
+                  resource === "agents" ? "Add team member" : `Add ${singular}`,
+                )}
               </Link>
             )}
           </>
@@ -386,20 +449,35 @@ export function ManagementPage({
           {
             id: "name",
             header: "Name",
-            render: (row) => (
-              row.deletedAt ? <span><strong>{String(row.name ?? `${row.firstName ?? ""} ${row.lastName ?? ""}`)}</strong><small> Deleted {new Date(String(row.deletedAt)).toLocaleDateString()}</small></span> :
-              <Link
-                prefetch={false}
-                className="text-link"
-                href={`/dashboard/${path}/${row.id}`}
-              >
-                <strong>
-                  {String(
-                    row.name ?? `${row.firstName ?? ""} ${row.lastName ?? ""}`,
-                  )}
-                </strong>
-              </Link>
-            ),
+            render: (row) =>
+              row.deletedAt ? (
+                <span>
+                  <strong>
+                    {String(
+                      row.name ??
+                        `${row.firstName ?? ""} ${row.lastName ?? ""}`,
+                    )}
+                  </strong>
+                  <small>
+                    {" "}
+                    Deleted{" "}
+                    {new Date(String(row.deletedAt)).toLocaleDateString()}
+                  </small>
+                </span>
+              ) : (
+                <Link
+                  prefetch={false}
+                  className="text-link"
+                  href={`/dashboard/${path}/${row.id}`}
+                >
+                  <strong>
+                    {String(
+                      row.name ??
+                        `${row.firstName ?? ""} ${row.lastName ?? ""}`,
+                    )}
+                  </strong>
+                </Link>
+              ),
           },
           {
             id: "code",
@@ -409,7 +487,9 @@ export function ManagementPage({
           {
             id: "status",
             header: "Status",
-            render: (row) => <Badge>{row.deletedAt ? "Deleted" : row.status}</Badge>,
+            render: (row) => (
+              <Badge>{row.deletedAt ? "Deleted" : row.status}</Badge>
+            ),
           },
           ...(resource === "agents"
             ? [
@@ -433,12 +513,22 @@ export function ManagementPage({
                           {String(row.branchName ?? "—")}
                         </Link>
                       ) : (
-                        <span className="record-ownership-branches" style={{ fontWeight: 600 }}>
+                        <span
+                          className="record-ownership-branches"
+                          style={{ fontWeight: 600 }}
+                        >
                           {String(row.branchName ?? "—")}
                         </span>
                       )}
-                      <small style={{ color: "var(--muted)", fontSize: "11px", display: "block" }}>
-                        {t("Added by")} {String(row.addedBy ?? "System / Owner")}
+                      <small
+                        style={{
+                          color: "var(--muted)",
+                          fontSize: "11px",
+                          display: "block",
+                        }}
+                      >
+                        {t("Added by")}{" "}
+                        {String(row.addedBy ?? "System / Owner")}
                       </small>
                     </div>
                   ),
@@ -481,8 +571,20 @@ export function ManagementPage({
             header: "Actions",
             render: (row) => (
               <div className="table-actions">
-                {row.deletedAt ? (can("delete") && <RestoreRecordButton deletedAt={String(row.deletedAt)} purgeAt={String(row.purgeAt ?? "")}
-                  onRestore={async () => { await restoreManagementRecord(resource, row.id); await load(); }} />) : <ViewRecordLink href={`/dashboard/${path}/${row.id}`} />}
+                {row.deletedAt ? (
+                  can("delete") && (
+                    <RestoreRecordButton
+                      deletedAt={String(row.deletedAt)}
+                      purgeAt={String(row.purgeAt ?? "")}
+                      onRestore={async () => {
+                        await restoreManagementRecord(resource, row.id);
+                        await load();
+                      }}
+                    />
+                  )
+                ) : (
+                  <ViewRecordLink href={`/dashboard/${path}/${row.id}`} />
+                )}
                 {!row.deletedAt && can("update") && row.id !== user?.id && (
                   <EditRecordLink href={`/dashboard/${path}/${row.id}/edit`} />
                 )}

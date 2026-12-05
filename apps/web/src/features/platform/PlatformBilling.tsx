@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { SubscriptionContract } from "@traos/shared";
 import { CreditCard, FilePlus2 } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import {
   createSubscriptionInvoice,
@@ -153,7 +154,7 @@ export function PlatformBilling({
       <section className="platform-panel">
         <label className="platform-wide-field">
           Agency
-          <select
+          <CustomSelect
             value={agencyId}
             onChange={(event) => {
               const next = event.target.value;
@@ -171,7 +172,7 @@ export function PlatformBilling({
                 {agency.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </label>
       </section>
       {agencyId ? (
@@ -250,7 +251,7 @@ export function PlatformBilling({
                 </label>
                 <label>
                   Status
-                  <select
+                  <CustomSelect
                     value={status}
                     onChange={(event) =>
                       setStatus(
@@ -262,7 +263,7 @@ export function PlatformBilling({
                     <option value="ACTIVE">Active</option>
                     <option value="PAST_DUE">Past due</option>
                     <option value="CANCELED">Canceled</option>
-                  </select>
+                  </CustomSelect>
                 </label>
                 <div className="platform-form-actions">
                   <Button
@@ -322,7 +323,12 @@ export function PlatformBilling({
               </div>
             </div>
             {invoices.length ? (
-              <div className="platform-table-wrap" role="region" aria-label="Invoices table" tabIndex={0}>
+              <div
+                className="platform-table-wrap"
+                role="region"
+                aria-label="Invoices table"
+                tabIndex={0}
+              >
                 <SortableTable className="platform-table">
                   <thead>
                     <tr>
