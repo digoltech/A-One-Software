@@ -391,6 +391,10 @@ export async function listAgentsController(
       .extend({
         branchId: z.string().optional(),
         status: z.string().optional(),
+        roleId: z.string().optional(),
+        inviteStatus: z.enum(["ACTIVE", "INVITED", "INACTIVE"]).optional(),
+        sortBy: z.string().optional(),
+        sortDirection: z.enum(["asc", "desc"]).optional(),
       })
       .parse(request.query);
     const result = await listAgents(request.auth!, agencyId, {
@@ -400,6 +404,10 @@ export async function listAgentsController(
       status: normalizeStatus(query.status),
       visibility: query.visibility,
       branchId: query.branchId,
+      roleId: query.roleId,
+      inviteStatus: query.inviteStatus,
+      sortBy: query.sortBy,
+      sortDirection: query.sortDirection,
     });
     return response.json({ success: true, ...result });
   } catch (error) {
@@ -449,8 +457,8 @@ export async function createAgentController(
     const agencyId = idParam.parse(request.params.agencyId);
     const payload = z
       .object({
-        firstName: z.string().min(1),
-        lastName: z.string().min(1),
+        firstName: z.string().trim().min(1),
+        lastName: z.string().trim().default(""),
         email: z.string().email(),
         phone: z.string().optional(),
         branchId: z.string().optional(),
@@ -465,7 +473,8 @@ export async function createAgentController(
       lastName: payload.lastName,
       email: payload.email,
       phone: payload.phone || null,
-      branchId: payload.branchId || null,
+      branchId: payload.branchId || payload.branchIds?.[0] || null,
+      branchIds: payload.branchIds,
       password: payload.password,
       status: payload.status
         ? RecordStatus[payload.status as keyof typeof RecordStatus]
@@ -493,8 +502,8 @@ export async function updateAgentController(
     const agentId = idParam.parse(request.params.id);
     const payload = z
       .object({
-        firstName: z.string().min(1).optional(),
-        lastName: z.string().min(1).optional(),
+        firstName: z.string().trim().min(1).optional(),
+        lastName: z.string().trim().optional(),
         email: z.email().optional(),
         phone: z.string().optional(),
         branchId: z.string().nullable().optional(),
@@ -509,6 +518,7 @@ export async function updateAgentController(
       email: payload.email,
       phone: payload.phone || null,
       branchId: payload.branchId,
+      branchIds: payload.branchIds,
       status: payload.status
         ? RecordStatus[payload.status as keyof typeof RecordStatus]
         : undefined,

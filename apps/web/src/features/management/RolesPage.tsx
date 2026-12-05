@@ -1,344 +1,624 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, Shield } from "lucide-react";
-import { DataTable } from "../../ui/DataTable";
-import { BulkDeleteRecordsButton } from "../../ui/BulkDeleteRecordsButton";
-import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
-import { EditRecordLink } from "../../ui/RecordPage";
-import { PageHeader } from "../../ui/PageHeader";
-import { Card } from "../../ui/Card";
-import { SectionHeader } from "../../ui/SectionHeader";
-import { SkeletonCards } from "../../ui/Skeleton";
-import { Badge } from "../../ui/Badge";
-import { useTranslations } from "../../i18n/LocaleProvider";
-import { useAuth } from "../auth/components/AuthProvider";
 import {
-  getAgencies,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
+  Download,
+  LoaderCircle,
+  Plus,
+  Search,
+  Shield,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  deleteWorkspaceRole,
   getWorkspaceRoles,
-  restoreWorkspaceRole,
-  deleteManagementRecord,
   type WorkspaceRole,
-  type WorkspaceMember,
 } from "../auth/services/api-client";
-import "../../styles/roles.css";
+import { useAuth } from "../auth/components/AuthProvider";
+import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import {
+  roleScopeLabel,
+  summarizeRoleCapabilities,
+} from "./team-roles-helpers";
+import "../../styles/team-roles-hub.css";
+
+type RoleSortId = "name" | "scope" | "userCount";
 
 export function RolesPage() {
   const t = useTranslations();
+  const locale = useLocale();
   const { user } = useAuth();
+
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
-  const [agencyId, setAgencyId] = useState(user?.agencyId ?? "");
-  const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
-  const [visibility, setVisibility] = useState<"active" | "deleted" | "all">("active");
   const [error, setError] = useState("");
-  const isPlatformAdmin = user?.role === "SUPER_ADMIN";
-  const admin = isPlatformAdmin || user?.role === "AGENCY_ADMIN";
-  const query = isPlatformAdmin
-    ? `?agencyId=${encodeURIComponent(agencyId)}`
-    : "";
-  const load = useCallback(async () => {
-    if (!agencyId) {
-      setLoading(false);
-      return;
+
+  const [search, setSearch] = useState("");
+  const [scopeFilter, setScopeFilter] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [systemFilter, setSystemFilter] = useState<"" | "SYSTEM" | "CUSTOM">(
+    "",
+  );
+
+  const [sort, setSort] = useState<{
+    id: RoleSortId;
+    direction: "asc" | "desc";
+  }>({
+    id: "name",
+    direction: "asc",
+  });
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const downloadRef = useRef<HTMLDivElement>(null);
+  const selectedDownloadRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const canManageRoles =
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
+    Boolean(user?.permissions.includes("agent:update"));
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        downloadMenuOpen &&
+        downloadRef.current &&
+        !downloadRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+      if (
+        selectedMenuOpen &&
+        selectedDownloadRef.current &&
+        !selectedDownloadRef.current.contains(event.target as Node)
+      ) {
+        setSelectedMenuOpen(false);
+      }
     }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [downloadMenuOpen, selectedMenuOpen]);
+
+  const agencyId = user?.agencyId ?? undefined;
+  const loadRoles = useCallback(async () => {
     setLoading(true);
-    setError("");
     try {
-      const data = await getWorkspaceRoles(
-        isPlatformAdmin ? agencyId : undefined,
-        visibility,
-      );
-      setRoles(data.roles);
-      setMembers(data.users);
+      const res = await getWorkspaceRoles(agencyId, "active");
+      setRoles(res.roles);
+      setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load roles");
     } finally {
       setLoading(false);
     }
-  }, [agencyId, isPlatformAdmin, visibility]);
+  }, [agencyId]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
+    const timer = window.setTimeout(() => {
+      void loadRoles();
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [loadRoles]);
+
+  const filteredRoles = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = roles.filter((role) => {
+      if (scopeFilter === "BRANCH" && role.scope !== "BRANCH") return false;
+      if (scopeFilter === "AGENCY" && role.scope === "BRANCH") return false;
+      if (systemFilter === "SYSTEM" && !role.isSystem) return false;
+      if (systemFilter === "CUSTOM" && role.isSystem) return false;
+      if (q) {
+        const capabilities = summarizeRoleCapabilities(role)
+          .join(", ")
+          .toLowerCase();
+        if (
+          !role.name.toLowerCase().includes(q) &&
+          !role.code.toLowerCase().includes(q) &&
+          !capabilities.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      const mult = sort.direction === "asc" ? 1 : -1;
+      if (sort.id === "userCount") {
+        return (a.userCount - b.userCount) * mult;
+      }
+      if (sort.id === "scope") {
+        return a.scope.localeCompare(b.scope) * mult;
+      }
+      return a.name.localeCompare(b.name) * mult;
+    });
+  }, [roles, search, scopeFilter, systemFilter, sort]);
+
+  const selectedRecords = useMemo(() => {
+    const set = new Set(selectedIds);
+    return filteredRoles.filter((role) => set.has(role.id));
+  }, [filteredRoles, selectedIds]);
+
+  const deletableSelected = useMemo(
+    () => selectedRecords.filter((role) => !role.isSystem),
+    [selectedRecords],
+  );
+
+  const allSelected =
+    filteredRoles.length > 0 &&
+    filteredRoles.every((role) => selectedIds.includes(role.id));
+  const someSelected =
+    filteredRoles.some((role) => selectedIds.includes(role.id)) && !allSelected;
+
   useEffect(() => {
-    if (!isPlatformAdmin) return;
-    let active = true;
-    void getAgencies()
-      .then((values) => {
-        if (active) setAgencies(values as { id: string; name: string }[]);
-      })
-      .catch((cause) =>
-        setError(
-          cause instanceof Error ? cause.message : "Unable to load agencies",
-        ),
-      );
-    return () => {
-      active = false;
-    };
-  }, [isPlatformAdmin]);
-  if (!admin)
-    return (
-      <PageHeader
-        eyebrow="ACCESS CONTROL"
-        title="Advanced access settings"
-        description="Only agency owners can manage advanced access."
-      />
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  const hasAdvancedFilter = Boolean(systemFilter);
+  const hasAnyFilter = Boolean(
+    search.trim() || scopeFilter || hasAdvancedFilter,
+  );
+
+  function toggleSort(columnId: RoleSortId) {
+    setSort((current) => ({
+      id: columnId,
+      direction:
+        current.id === columnId && current.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function renderSortIcon(columnId: RoleSortId) {
+    if (sort.id !== columnId)
+      return <ArrowUpDown size={13} aria-hidden="true" />;
+    return sort.direction === "asc" ? (
+      <ArrowUp size={13} aria-hidden="true" />
+    ) : (
+      <ArrowDown size={13} aria-hidden="true" />
     );
+  }
+
+  function toggleSelectRow(id: string) {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  }
+
+  function toggleSelectAll() {
+    const ids = filteredRoles.map((r) => r.id);
+    if (allSelected) {
+      setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+      return;
+    }
+    setSelectedIds((current) => [...new Set([...current, ...ids])]);
+  }
+
+  function clearAllFilters() {
+    setSearch("");
+    setScopeFilter("");
+    setSystemFilter("");
+  }
+
+  async function buildAndExport(
+    records: WorkspaceRole[],
+    format: ExportFormat,
+    suffix: string,
+  ) {
+    await downloadTable(
+      "Roles",
+      [
+        { header: "Role", values: records.map((r) => r.name) },
+        {
+          header: "Scope",
+          values: records.map((r) => roleScopeLabel(r.scope)),
+        },
+        { header: "Members", values: records.map((r) => String(r.userCount)) },
+        {
+          header: "What they can do",
+          values: records.map((r) => summarizeRoleCapabilities(r).join(", ")),
+        },
+      ],
+      format,
+      suffix,
+    );
+  }
+
+  async function handleExportFiltered(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    setExporting(true);
+    try {
+      await buildAndExport(
+        filteredRoles,
+        format,
+        hasAnyFilter ? "filtered" : "all",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleExportSelected(format: ExportFormat) {
+    setSelectedMenuOpen(false);
+    if (selectedRecords.length === 0) return;
+    setExporting(true);
+    try {
+      await buildAndExport(selectedRecords, format, "selected");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (deletableSelected.length === 0 || bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      for (const role of deletableSelected) {
+        await deleteWorkspaceRole(role.id, user?.agencyId ?? undefined);
+      }
+      setSelectedIds([]);
+      await loadRoles();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete roles",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
-    <>
-      <PageHeader
-        eyebrow="ACCESS CONTROL"
-        title="Advanced access settings"
-        description="Manage team access across your agency."
-      />
-      {isPlatformAdmin && (
-        <label className="roles-agency-picker">
-          {t("Agency")}
-          <select
-            value={agencyId}
-            onChange={(event) => {
-              setAgencyId(event.target.value);
-              setRoles([]);
-              setMembers([]);
-            }}
+    <div className="team-shell">
+      <div className="team-header-row">
+        <div className="team-title-wrap">
+          <Link
+            href="/dashboard/agents"
+            className="team-back-circle"
+            aria-label={t("Back to list")}
           >
-            <option value="">{t("Select agency")}</option>
-            {agencies.map((agency) => (
-              <option key={agency.id} value={agency.id}>
-                {agency.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="team-title-group">
+            <h1>{t("Roles")}</h1>
+            <p className="team-subtitle">{t("Who can do what")}</p>
+          </div>
+        </div>
+
+        {canManageRoles && (
+          <Link href="/dashboard/roles/new" className="team-primary-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New role")}</span>
+          </Link>
+        )}
+      </div>
+
+      <div className="team-toolbar">
+        <div className="team-search-box">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className="team-search-input"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("Search role")}
+            aria-label={t("Search role")}
+          />
+          {search && (
+            <button
+              type="button"
+              className="team-search-clear"
+              aria-label={t("Clear")}
+              onClick={() => setSearch("")}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="team-download-wrap" ref={downloadRef}>
+          <button
+            type="button"
+            className="team-download-btn"
+            disabled={exporting || filteredRoles.length === 0}
+            aria-expanded={downloadMenuOpen}
+            onClick={() => setDownloadMenuOpen((open) => !open)}
+          >
+            {exporting ? (
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+            ) : (
+              <Download size={15} aria-hidden="true" />
+            )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
+          </button>
+          {downloadMenuOpen && (
+            <div className="team-download-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("csv")}
+              >
+                CSV (.csv)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("xlsx")}
+              >
+                Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("pdf")}
+              >
+                PDF (.pdf)
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="team-dropdown-row">
+        <select
+          aria-label={t("Scope")}
+          className={`team-dropdown ${scopeFilter ? "is-active" : ""}`}
+          value={scopeFilter}
+          onChange={(event) => setScopeFilter(event.target.value)}
+        >
+          <option value="">{t("All")}</option>
+          <option value="AGENCY">{t("Whole agency")}</option>
+          <option value="BRANCH">{t("Branch")}</option>
+        </select>
+
+        <button
+          type="button"
+          className={`team-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>{t("More")}</span>
+        </button>
+      </div>
+
+      {moreOpen && (
+        <div className="team-card" style={{ padding: "14px 16px" }}>
+          <div className="team-dropdown-row">
+            <select
+              aria-label={t("Role")}
+              className="team-dropdown"
+              value={systemFilter}
+              onChange={(event) =>
+                setSystemFilter(event.target.value as "" | "SYSTEM" | "CUSTOM")
+              }
+            >
+              <option value="">{t("All")}</option>
+              <option value="SYSTEM">Default roles</option>
+              <option value="CUSTOM">Custom roles</option>
+            </select>
+            {hasAnyFilter && (
+              <button
+                type="button"
+                className="team-reset-btn"
+                onClick={clearAllFilters}
+              >
+                {t("Clear filters")}
+              </button>
+            )}
+          </div>
+        </div>
       )}
+
+      <div
+        className="team-selection-bar"
+        role="region"
+        aria-label={t("Bulk selection actions")}
+      >
+        <span
+          className={`team-selection-count ${selectedIds.length > 0 ? "has-selection" : ""}`}
+        >
+          {selectedIds.length} {t("selected")}
+        </span>
+
+        <div className="team-bulk-actions">
+          <div className="team-bulk-wrap" ref={selectedDownloadRef}>
+            <button
+              type="button"
+              className="team-bulk-btn"
+              disabled={selectedIds.length === 0 || exporting}
+              aria-expanded={selectedMenuOpen}
+              onClick={() => setSelectedMenuOpen((open) => !open)}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>{t("Download selected")}</span>
+            </button>
+            {selectedMenuOpen && selectedIds.length > 0 && (
+              <div className="team-download-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("csv")}
+                >
+                  CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("xlsx")}
+                >
+                  Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("pdf")}
+                >
+                  PDF (.pdf)
+                </button>
+              </div>
+            )}
+          </div>
+
+          {canManageRoles && (
+            <button
+              type="button"
+              className="team-bulk-btn is-danger"
+              disabled={deletableSelected.length === 0 || bulkDeleting}
+              onClick={() => void handleBulkDelete()}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              <span>{t("Delete")}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="team-bulk-btn"
+            disabled={selectedIds.length === 0}
+            onClick={() => setSelectedIds([])}
+          >
+            {t("Clear selection")}
+          </button>
+        </div>
+      </div>
+
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
         </div>
       )}
-      {agencyId ? (
-        <>
-          <Card className="roles-section">
-            <label>Records <select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="active">Active</option><option value="deleted">Deleted</option><option value="all">All</option></select></label>
-            <SectionHeader
-              eyebrow={t("ACCESS CONTROL")}
-              title={t("Agency roles")}
-              description={t("Choose a role to review its permissions.")}
-            />
-            {loading ? (
-              <SkeletonCards count={3} />
-            ) : (
-              <div className="roles-grid">
-                {roles.map((role) => (
-                  <article className="roles-card" key={role.id}>
-                    {role.deletedAt && <RestoreRecordButton deletedAt={role.deletedAt} purgeAt={role.purgeAt} onRestore={async()=>{await restoreWorkspaceRole(role.id,isPlatformAdmin?agencyId:undefined);await load();}} />}
-                    <div className="roles-card-top">
-                      <span className="roles-card-icon">
-                        <Shield size={20} />
-                      </span>
-                      <span className="roles-scope">
-                        {role.scope.toLowerCase()}
-                      </span>
-                    </div>
-                    <h3>
-                      {role.deletedAt ? <span>{role.name}</span> :
-                      <Link
-                        prefetch={false}
-                        className="text-link"
-                        href={`/dashboard/team/roles/${role.id}${query}`}
-                      >
-                        {role.name}
-                      </Link>}
-                    </h3>
-                    <p>
-                      {role.permissions.length} {t("permissions")} ·{" "}
-                      {role.userCount} {t("members")}
-                    </p>
-                    <div className="roles-card-permissions">
-                      {role.permissions.slice(0, 3).map((permission) => (
-                        <span key={permission}>{permission}</span>
-                      ))}
-                    </div>
-                    {admin && !role.isSystem && !role.deletedAt && (
-                      <EditRecordLink
-                        href={`/dashboard/team/roles/${role.id}/edit${query}`}
-                      />
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </Card>
-          <Card className="roles-section">
-            <SectionHeader
-              eyebrow={t("TEAM ACCESS")}
-              title={t("All team members")}
-              description={t(
-                "Open a member to review their access or edit their assigned role.",
-              )}
-            />
-            <DataTable
-              mobileCards
-              title="All team members"
-              data={members}
-              rowKey={(member) => member.id}
-              loading={loading}
-              selectionActions={(selected, clearSelection) => admin && visibility === "active" ? (
-                <BulkDeleteRecordsButton
-                  rows={selected}
-                  getName={(member) => `${member.firstName} ${member.lastName}`.trim() || member.email}
-                  onDelete={(member) => deleteManagementRecord("agents", member.id)}
-                  onComplete={() => { clearSelection(); void load(); }}
-                />
-              ) : null}
-              toolbarActions={
-                admin ? (
-                  <Link
-                    prefetch={false}
-                    className="button button-primary"
-                    href={`/dashboard/team/roles/new${query}`}
-                  >
-                    <Plus size={16} />
-                    {t("Create role")}
-                  </Link>
-                ) : undefined
-              }
-              searchPlaceholder="Search team members"
-              searchText={(member) =>
-                `${member.firstName} ${member.lastName} ${member.email} ${member.branchName ?? ""}`
-              }
-              filters={[
-                {
-                  id: "status",
-                  label: "Status",
-                  options: Array.from(
-                    new Set(members.map((member) => member.status)),
-                  ).map((value) => ({ value, label: value })),
-                  matches: (member, value) => member.status === value,
-                },
-                {
-                  id: "role",
-                  label: "Role",
-                  options: roles.map((role) => ({
-                    value: role.id,
-                    label: role.name,
-                  })),
-                  matches: (member, value) => member.roleId === value,
-                },
-                {
-                  id: "branch",
-                  label: "Branch",
-                  allLabel: "All branches",
-                  options: Array.from(
-                    new Set(
-                      members.map(
-                        (member) => member.branchName ?? "Agency wide",
-                      ),
-                    ),
-                  ).map((value) => ({ value, label: value })),
-                  matches: (member, value) =>
-                    (member.branchName ?? "Agency wide") === value,
-                },
-                {
-                  id: "employee",
-                  label: "Employee",
-                  allLabel: "All employees",
-                  options: Array.from(
-                    new Set(
-                      members
-                        .map(
-                          (member) =>
-                            `${member.firstName} ${member.lastName}`.trim(),
-                        )
-                        .filter(Boolean),
-                    ),
-                  )
-                    .sort()
-                    .map((value) => ({ value, label: value })),
-                  matches: (member, value) =>
-                    `${member.firstName} ${member.lastName}`.trim() === value,
-                },
-              ]}
-              columns={[
-                {
-                  id: "name",
-                  header: "Team member",
-                  render: (member) => (
-                    <div className="roles-member">
-                      <span className="roles-avatar">
-                        {member.firstName[0]}
-                        {member.lastName[0]}
-                      </span>
-                      <span>
-                        <Link
-                          prefetch={false}
-                          className="text-link"
-                          href={`/dashboard/team/${member.id}`}
-                        >
-                          <strong>
-                            {member.firstName} {member.lastName}
-                          </strong>
-                        </Link>
-                        <small>{member.email}</small>
-                      </span>
-                    </div>
-                  ),
-                },
-                {
-                  id: "branch",
-                  header: "Branch",
-                  render: (member) => member.branchName ?? t("Agency wide"),
-                },
-                {
-                  id: "status",
-                  header: "Status",
-                  render: (member) => <Badge>{member.status}</Badge>,
-                },
-                {
-                  id: "role",
-                  header: "Role",
-                  render: (member) => {
-                    const role = roles.find(
-                      (candidate) => candidate.id === member.roleId,
-                    );
-                    return role ? (
-                      <Link
-                        prefetch={false}
-                        className="text-link"
-                        href={`/dashboard/team/roles/${role.id}${query}`}
-                      >
-                        {role.name}
-                      </Link>
-                    ) : (
-                      "—"
-                    );
-                  },
-                },
-                {
-                  id: "actions",
-                  header: "Actions",
-                  render: (member) =>
-                    member.id !== user?.id &&
-                    roles.find((role) => role.id === member.roleId)?.code !==
-                      "SUPER_ADMIN" &&
-                    (isPlatformAdmin ||
-                      user?.permissions.includes("agent:update")) ? (
-                      <EditRecordLink
-                        href={`/dashboard/team/roles/members/${member.id}/edit${query}`}
-                      />
-                    ) : (
-                      "—"
-                    ),
-                },
-              ]}
-            />
-          </Card>
-        </>
-      ) : (
-        <Card>{t("Select an agency to manage its team and roles.")}</Card>
-      )}
-    </>
+
+      <div className="team-table-card">
+        {loading ? (
+          <div className="team-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t("Loading…")}</span>
+          </div>
+        ) : filteredRoles.length === 0 ? (
+          <div className="team-empty">
+            <Shield size={24} aria-hidden="true" />
+            <strong>No roles found</strong>
+          </div>
+        ) : (
+          <div className="team-table-scroll">
+            <table className="team-table">
+              <thead>
+                <tr>
+                  <th className="team-checkbox-col">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className="team-checkbox"
+                      checked={allSelected}
+                      aria-label={t("Select all")}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
+                  <th>
+                    <button
+                      type="button"
+                      className={`team-sort-btn ${sort.id === "name" ? "is-sorted" : ""}`}
+                      onClick={() => toggleSort("name")}
+                    >
+                      <span>{t("Role")}</span>
+                      {renderSortIcon("name")}
+                    </button>
+                  </th>
+                  <th>
+                    <button
+                      type="button"
+                      className={`team-sort-btn ${sort.id === "scope" ? "is-sorted" : ""}`}
+                      onClick={() => toggleSort("scope")}
+                    >
+                      <span>{t("Scope")}</span>
+                      {renderSortIcon("scope")}
+                    </button>
+                  </th>
+                  <th>
+                    <button
+                      type="button"
+                      className={`team-sort-btn ${sort.id === "userCount" ? "is-sorted" : ""}`}
+                      onClick={() => toggleSort("userCount")}
+                    >
+                      <span>{t("members")}</span>
+                      {renderSortIcon("userCount")}
+                    </button>
+                  </th>
+                  <th>{t("What they can do")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRoles.map((role) => {
+                  const checked = selectedIds.includes(role.id);
+                  const capabilities = summarizeRoleCapabilities(role)
+                    .map((item) => t(item))
+                    .join(", ");
+                  return (
+                    <tr
+                      key={role.id}
+                      className={checked ? "is-selected-row" : undefined}
+                    >
+                      <td className="team-checkbox-col">
+                        <input
+                          type="checkbox"
+                          className="team-checkbox"
+                          checked={checked}
+                          aria-label={`${t("Select")} ${role.name}`}
+                          onChange={() => toggleSelectRow(role.id)}
+                        />
+                      </td>
+                      <td>
+                        <strong>{role.name}</strong>
+                      </td>
+                      <td>{t(roleScopeLabel(role.scope))}</td>
+                      <td>
+                        {role.userCount.toLocaleString(
+                          locale === "en" ? "en-IN" : `${locale}-IN`,
+                        )}{" "}
+                        {role.userCount === 1 ? t("member") : t("members")}
+                      </td>
+                      <td>{capabilities}</td>
+                      <td>
+                        <div className="team-row-actions">
+                          <Link
+                            href={`/dashboard/roles/${encodeURIComponent(role.id)}`}
+                            className="team-soft-pink-pill"
+                          >
+                            {t("Open")}
+                          </Link>
+                          {canManageRoles && (
+                            <Link
+                              href={`/dashboard/roles/${encodeURIComponent(role.id)}/edit`}
+                              className="team-small-neutral-pill"
+                            >
+                              {t("Edit")}
+                            </Link>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
