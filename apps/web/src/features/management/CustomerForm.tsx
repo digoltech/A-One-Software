@@ -1,24 +1,28 @@
 "use client";
+
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Save, Route, UserRound, Megaphone } from "lucide-react";
+import { ArrowLeft, Check, Info, Mail, MapPin } from "lucide-react";
 import {
   addCustomer,
   getCustomer,
-  updateCustomer,
+  getCustomers,
   getTrips,
+  updateCustomer,
+  type CustomerRecord,
   type Trip,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
-import { RecordPage, RecordSection } from "../../ui/RecordPage";
-import { Input } from "../../ui/Input";
-import { Button } from "../../ui/Button";
-import { ValidatedForm } from "../../ui/ValidatedForm";
-import { RequiredMark } from "../../ui/RequiredMark";
-import { QuickAddOption } from "../../ui/QuickAddOption";
+import { useTranslations } from "../../i18n/LocaleProvider";
 import { QuickTripCreateModal } from "../transport/QuickTripCreateModal";
-import "../../styles/customer-form.css";
+import {
+  formatPhoneForSubmit,
+  fullNameOf,
+  splitFullName,
+  stripIndiaPrefix,
+} from "./customer-formatters";
+import "../../styles/customers-hub.css";
 
 export const leadSources = [
   { value: "WEBSITE", label: "Website" },
@@ -28,409 +32,472 @@ export const leadSources = [
   { value: "SOCIAL_MEDIA", label: "Social media" },
   { value: "OTHER", label: "Other" },
 ];
+
 export function CustomerForm({ customerId }: { customerId?: string }) {
   const router = useRouter();
+  const t = useTranslations();
   const { user } = useAuth();
-  const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    phone: "",
-    email: "",
-    leadSource: "",
-    leadDetails: "",
-    address: "",
-    notes: "",
-  });
-  const [linkTrip, setLinkTrip] = useState(false);
+
+  const [customerType, setCustomerType] = useState<"INDIVIDUAL" | "COMPANY">(
+    "INDIVIDUAL",
+  );
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
+  const [gstNumber, setGstNumber] = useState("");
+  const [leadSource, setLeadSource] = useState("REFERRAL");
   const [tripId, setTripId] = useState("");
-  const [tripSearch, setTripSearch] = useState("");
+
+  const [existingNotes, setExistingNotes] = useState("");
+  const [existingLeadDetails, setExistingLeadDetails] = useState("");
+  const [identityLocked, setIdentityLocked] = useState(false);
+
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripLoading, setTripLoading] = useState(false);
-  const [tripError, setTripError] = useState("");
-  const [quickTripType, setQuickTripType] = useState<
-    "TRANSPORT" | "TOUR" | null
-  >(null);
-  const [docType, setDocType] = useState("");
-  const [docRef, setDocRef] = useState("");
-  const [docFileName, setDocFileName] = useState("");
+  const [quickTripOpen, setQuickTripOpen] = useState(false);
+
+  const [matchedCustomer, setMatchedCustomer] = useState<CustomerRecord | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [identityLocked, setIdentityLocked] = useState(false);
-  const canLinkTrip = user?.permissions.includes("trip:read");
+
+  const canLinkTrip = Boolean(user?.permissions.includes("trip:read"));
+  const canCreateTrip = Boolean(
+    user?.role === "SUPER_ADMIN" || user?.permissions.includes("trip:create"),
+  );
+
   useEffect(() => {
     if (!customerId) return;
     let active = true;
     void getCustomer(customerId)
       .then((customer) => {
         if (!active) return;
+        setCustomerType(customer.customerType ?? "INDIVIDUAL");
+        setName(fullNameOf(customer));
+        setPhone(stripIndiaPrefix(customer.phone));
+        setEmail(customer.email ?? "");
+        setCity(customer.address ?? customer.city ?? "");
+        setGstNumber(customer.gstNumber ?? "");
+        setLeadSource(
+          !customer.leadSource || customer.leadSource === "BOOKING"
+            ? "OTHER"
+            : customer.leadSource,
+        );
+        setTripId(customer.trip?.id ?? "");
+        setExistingNotes(customer.notes ?? "");
+        setExistingLeadDetails(customer.leadDetails ?? "");
         setIdentityLocked(customer.bookings > 0);
-        setForm({
-          firstName: customer.firstName,
-          lastName: customer.lastName,
-          phone: customer.phone,
-          email: customer.email ?? "",
-          leadSource:
-            !customer.leadSource || customer.leadSource === "BOOKING"
-              ? "OTHER"
-              : customer.leadSource,
-          leadDetails: customer.leadDetails ?? "",
-          address: customer.address ?? "",
-          notes: customer.notes ?? "",
-        });
-        if (customer.trip) {
-          setLinkTrip(true);
-          setTripId(customer.trip.id);
-        }
       })
       .catch((cause) => {
-        if (active)
+        if (active) {
           setError(
             cause instanceof Error ? cause.message : "Unable to load customer",
           );
+        }
       });
     return () => {
       active = false;
     };
   }, [customerId]);
+
   useEffect(() => {
-    if (!linkTrip) return;
+    if (!canLinkTrip) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setTripLoading(true);
-      setTripError("");
-      getTrips({ search: tripSearch, limit: "20", status: "SCHEDULED" })
-        .then((result) => {
-          if (active) setTrips(result.data);
+      void getTrips({ limit: "50", status: "SCHEDULED" })
+        .then((res) => {
+          if (active) setTrips(res.data);
         })
-        .catch((cause) => {
-          if (active) setTripError(cause.message);
+        .catch(() => {
+          // Non-fatal: saving customer still works without linked tour package.
         })
         .finally(() => {
           if (active) setTripLoading(false);
         });
-    }, 200);
+    }, 0);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [linkTrip, tripSearch]);
-  function field(key: keyof typeof form, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
+  }, [canLinkTrip]);
+
+  useEffect(() => {
+    if (customerId) return;
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      const clearTimer = window.setTimeout(() => setMatchedCustomer(null), 0);
+      return () => window.clearTimeout(clearTimer);
+    }
+    const last10 = digits.slice(-10);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void getCustomers({ search: last10, limit: 5 })
+        .then((res) => {
+          if (!active) return;
+          const exact = res.data.find(
+            (item) => item.phone.replace(/\D/g, "").slice(-10) === last10,
+          );
+          setMatchedCustomer(exact ?? null);
+        })
+        .catch(() => {
+          if (active) setMatchedCustomer(null);
+        });
+    }, 260);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [customerId, phone]);
+
+  const nameValid = name.trim().length >= 2;
+  const backHref = customerId
+    ? `/dashboard/customers/${encodeURIComponent(customerId)}`
+    : "/dashboard/customers";
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (
-      !/^[+0-9() .-]{7,25}$/.test(form.phone.trim()) ||
-      form.phone.replace(/\D/g, "").length < 7
-    ) {
-      setError("Enter a valid phone number with at least 7 digits.");
+    if (!name.trim()) {
+      setError(t("Enter customer name."));
       return;
     }
+    const normalizedPhone = formatPhoneForSubmit(phone);
+    if (
+      !/^[+0-9() .-]{7,25}$/.test(normalizedPhone) ||
+      normalizedPhone.replace(/\D/g, "").length < 7
+    ) {
+      setError(t("Enter a valid phone number with at least 7 digits."));
+      return;
+    }
+
+    const nameParts =
+      customerType === "COMPANY" && name.trim().length <= 80
+        ? { firstName: name.trim(), lastName: "" }
+        : splitFullName(name);
+
     setBusy(true);
     setError("");
     try {
       const payload = {
-        ...form,
-        notes: [
-          form.notes,
-          docType ? `Document: ${docType}${docRef ? ` (${docRef})` : ""}` : "",
-          docFileName ? `Attachment: ${docFileName}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        ...(linkTrip && tripId ? { tripId } : {}),
+        ...(!identityLocked ? nameParts : {}),
+        ...(!identityLocked ? { phone: normalizedPhone } : {}),
+        email: email.trim(),
+        address: city.trim(),
+        customerType,
+        gstNumber: gstNumber.trim().toUpperCase(),
+        leadSource: leadSource || "OTHER",
+        leadDetails: existingLeadDetails,
+        notes: existingNotes,
+        ...(tripId ? { tripId } : customerId ? { tripId: "" } : {}),
       };
+
       const result = customerId
         ? await updateCustomer(customerId, payload)
-        : await addCustomer(payload);
+        : await addCustomer({
+            firstName: nameParts.firstName,
+            lastName: nameParts.lastName,
+            phone: normalizedPhone,
+            email: email.trim(),
+            address: city.trim(),
+            customerType,
+            gstNumber: gstNumber.trim().toUpperCase(),
+            leadSource: leadSource || "OTHER",
+            ...(tripId ? { tripId } : {}),
+          });
+
       router.push(
         `/dashboard/customers/${encodeURIComponent(result.id)}?created=1`,
       );
+      router.refresh();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to add customer",
-      );
+      const message =
+        cause instanceof Error ? cause.message : "Unable to save customer";
+      if (!customerId && message.toLowerCase().includes("already exists")) {
+        const last10 = normalizedPhone.replace(/\D/g, "").slice(-10);
+        const existing =
+          matchedCustomer ??
+          (await getCustomers({ search: last10, limit: 5 })
+            .then((res) =>
+              res.data.find(
+                (item) => item.phone.replace(/\D/g, "").slice(-10) === last10,
+              ),
+            )
+            .catch(() => null));
+        if (existing) {
+          router.push(
+            `/dashboard/customers/${encodeURIComponent(existing.id)}`,
+          );
+          return;
+        }
+      }
+      setError(message);
       setBusy(false);
     }
   }
+
   return (
-    <RecordPage
-      title={customerId ? "Edit customer" : "Add customer"}
-      eyebrow="CUSTOMERS"
-      description="Save a customer or enquiry before they book. A trip connection is optional."
-      backHref={
-        customerId
-          ? `/dashboard/customers/${encodeURIComponent(customerId)}`
-          : "/dashboard/customers"
-      }
-    >
-      <ValidatedForm onSubmit={submit} className="customer-form">
+    <div className="customer-editor-shell">
+      <div className="customer-back-header">
+        <div className="customer-back-left">
+          <Link
+            href={backHref}
+            className="customer-back-circle"
+            aria-label={t("Back to list")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="customer-back-titles">
+            <h1>{customerId ? t("Edit customer") : t("New customer")}</h1>
+            <p>{t("Only name and phone required")}</p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="customer-editor-card">
         {error && (
-          <p className="state-message state-error" role="alert">
+          <div className="state-message state-error" role="alert">
             {error}
-          </p>
+          </div>
         )}
-        <fieldset disabled={busy} className="customer-form-fields">
-          <legend className="visually-hidden">Customer details</legend>
-          <RecordSection title="Contact details">
-            <p className="customer-form-help">
-              <UserRound size={16} aria-hidden="true" /> First name and phone
-              number are required. Add other details when available.
-            </p>
+
+        <div className="customer-type-group">
+          <span className="customer-field-caption">{t("Type")}</span>
+          <div
+            className="customer-type-pills"
+            role="radiogroup"
+            aria-label={t("Type")}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={customerType === "INDIVIDUAL"}
+              className={`customer-type-pill ${customerType === "INDIVIDUAL" ? "is-active" : ""}`}
+              onClick={() => setCustomerType("INDIVIDUAL")}
+            >
+              {t("Individual")}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={customerType === "COMPANY"}
+              className={`customer-type-pill ${customerType === "COMPANY" ? "is-active" : ""}`}
+              onClick={() => setCustomerType("COMPANY")}
+            >
+              {t("Company / Group")}
+            </button>
+          </div>
+        </div>
+
+        <div className="customer-editor-grid">
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">{t("Name")}</span>
+            <div
+              className={`customer-input-shell ${nameValid ? "is-valid" : ""} ${identityLocked ? "is-disabled" : ""}`}
+            >
+              <input
+                type="text"
+                value={name}
+                disabled={identityLocked}
+                onChange={(event) => setName(event.target.value)}
+                required
+                maxLength={160}
+                autoComplete="name"
+                placeholder={
+                  customerType === "COMPANY" ? "Patel Tours" : "Meera Shah"
+                }
+              />
+              {nameValid && (
+                <Check
+                  size={16}
+                  className="customer-valid-check"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
             {identityLocked && (
-              <p className="customer-form-help">
-                Name and phone are locked because existing bookings use them to
-                identify this customer.
-              </p>
+              <span className="customer-field-hint">
+                {t("Name and phone cannot change after bookings exist")}
+              </span>
             )}
-            <div className="customer-field-grid">
-              <Input
-                label="First name"
-                value={form.firstName}
-                disabled={identityLocked}
-                onChange={(e) => field("firstName", e.target.value)}
-                required
-                maxLength={80}
-                autoComplete="given-name"
-              />
-              <Input
-                label="Last name"
-                value={form.lastName}
-                disabled={identityLocked}
-                onChange={(e) => field("lastName", e.target.value)}
-                maxLength={80}
-                autoComplete="family-name"
-              />
-              <Input
-                label="Phone number"
+          </label>
+
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">{t("Phone")}</span>
+            <div
+              className={`customer-input-shell ${identityLocked ? "is-disabled" : ""}`}
+            >
+              <span className="customer-phone-prefix">+91</span>
+              <input
                 type="tel"
-                value={form.phone}
+                value={phone}
                 disabled={identityLocked}
-                onChange={(e) => field("phone", e.target.value)}
+                onChange={(event) => setPhone(event.target.value)}
                 required
-                minLength={7}
                 maxLength={25}
                 autoComplete="tel"
+                placeholder="98980 22610"
               />
-              <Input
-                label="Email address"
+            </div>
+          </label>
+
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">
+              {t("Email (optional)")}
+            </span>
+            <div className="customer-input-shell">
+              <Mail
+                size={16}
+                className="customer-input-icon"
+                aria-hidden="true"
+              />
+              <input
                 type="email"
-                value={form.email}
-                onChange={(e) => field("email", e.target.value)}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
+                placeholder="meera@gmail.com"
               />
-              <label className="field-label customer-field-full">
-                Address{" "}
-                <textarea
-                  value={form.address}
-                  onChange={(e) => field("address", e.target.value)}
-                  maxLength={500}
-                  rows={2}
-                  autoComplete="street-address"
-                />
-              </label>
             </div>
-          </RecordSection>
-          <RecordSection title="Lead information">
-            <p className="customer-form-help">
-              <Megaphone size={16} aria-hidden="true" /> Record how the customer
-              found your agency.
-            </p>
-            <div className="customer-field-grid">
-              <label className="field-label">
-                <span>
-                  Lead source <RequiredMark required />
-                </span>
-                <select
-                  value={form.leadSource}
-                  onChange={(e) => field("leadSource", e.target.value)}
-                  required
-                >
-                  <option value="">Select a source</option>
-                  {leadSources.map((source) => (
-                    <option key={source.value} value={source.value}>
-                      {source.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Input
-                label="Lead details"
-                placeholder="Referrer name, campaign or enquiry details"
-                value={form.leadDetails}
-                onChange={(e) => field("leadDetails", e.target.value)}
-                maxLength={250}
+          </label>
+
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">{t("City")}</span>
+            <div className="customer-input-shell">
+              <MapPin
+                size={16}
+                className="customer-input-icon"
+                aria-hidden="true"
               />
-              <label className="field-label customer-field-full">
-                Notes{" "}
-                <textarea
-                  value={form.notes}
-                  onChange={(e) => field("notes", e.target.value)}
-                  maxLength={2000}
-                  rows={4}
-                  placeholder="Travel preferences, follow-up details or other relevant notes"
-                />
-              </label>
-            </div>
-          </RecordSection>
-          <RecordSection title="Customer identity documents · optional">
-            <p className="customer-form-help">
-              Upload customer identification like Aadhaar Card, PAN Card, or
-              Passport. All documents are optional.
-            </p>
-            <div className="customer-field-grid">
-              <label className="field-label">
-                Document type
-                <select
-                  value={docType}
-                  onChange={(e) => setDocType(e.target.value)}
-                >
-                  <option value="">No document</option>
-                  <option value="Aadhaar Card">Aadhaar Card</option>
-                  <option value="PAN Card">PAN Card</option>
-                  <option value="Passport">Passport</option>
-                  <option value="Voter ID">Voter ID</option>
-                  <option value="Driving Licence">Driving Licence</option>
-                  <option value="Other">Other</option>
-                </select>
-              </label>
-              <Input
-                label="Document number (Optional)"
-                placeholder="e.g. 12-digit Aadhaar / 10-char PAN"
-                value={docRef}
-                onChange={(e) => setDocRef(e.target.value)}
+              <input
+                type="text"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                maxLength={500}
+                autoComplete="address-level2"
+                placeholder="Anand"
               />
-              <label className="field-label customer-field-full">
-                Upload document photo / scan (Optional)
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setDocFileName(file.name);
-                      if (!docType) setDocType("Aadhaar Card");
-                      if (!docRef) setDocRef(file.name);
-                    }
-                  }}
-                />
-                {docFileName && (
-                  <small
-                    style={{
-                      color: "#16a34a",
-                      marginTop: "4px",
-                      display: "block",
-                    }}
-                  >
-                    Selected file: {docFileName}
-                  </small>
-                )}
-              </label>
             </div>
-          </RecordSection>
+          </label>
+
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">
+              {t("GST (if company)")}
+            </span>
+            <div className="customer-input-shell">
+              <input
+                type="text"
+                value={gstNumber}
+                onChange={(event) =>
+                  setGstNumber(event.target.value.toUpperCase())
+                }
+                maxLength={30}
+                placeholder="24ABCDE1234F1Z5"
+              />
+            </div>
+            <span className="customer-field-hint">{t("optional")}</span>
+          </label>
+
+          <label className="customer-editor-field">
+            <span className="customer-field-caption">
+              {t("How did they find us?")}
+            </span>
+            <select
+              className="customer-editor-select"
+              value={leadSource}
+              onChange={(event) => setLeadSource(event.target.value)}
+              required
+            >
+              <option value="">{t("Select a source")}</option>
+              {leadSources.map((source) => (
+                <option key={source.value} value={source.value}>
+                  {t(source.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {canLinkTrip && (
-            <RecordSection title="Trip interest · optional">
-              <p className="customer-form-help">
-                <Route size={16} aria-hidden="true" /> Link a trip they are
-                interested in. This does not create a booking or reserve seats.
-              </p>
-              <label className="customer-trip-toggle">
-                <input
-                  type="checkbox"
-                  checked={linkTrip}
-                  onChange={(e) => {
-                    setLinkTrip(e.target.checked);
-                    setTripId("");
-                  }}
-                />{" "}
-                Link this customer to a trip
-              </label>
-              {linkTrip && (
-                <div className="customer-field-grid">
-                  <Input
-                    label="Find a trip"
-                    value={tripSearch}
-                    onChange={(e) => {
-                      setTripSearch(e.target.value);
-                      setTripId("");
-                    }}
-                    placeholder="Search trip code or route"
-                  />
-                  <label className="field-label">
-                    Interested normal trip or tour package
-                    <select
-                      value={tripId}
-                      onChange={(e) => {
-                        if (
-                          e.target.value === "__add_trip__" ||
-                          e.target.value === "__add_tour__"
-                        ) {
-                          setQuickTripType(
-                            e.target.value === "__add_tour__"
-                              ? "TOUR"
-                              : "TRANSPORT",
-                          );
-                          return;
-                        }
-                        setTripId(e.target.value);
-                      }}
-                      disabled={tripLoading}
-                    >
-                      <option value="">
-                        {tripLoading
-                          ? "Loading tour packages…"
-                          : "None selected"}
-                      </option>
-                      {trips.map((trip) => (
-                        <option key={trip.id} value={trip.id}>
-                          Tour package · {trip.tripCode} · {trip.route.source} →{" "}
-                          {trip.route.destination} ·{" "}
-                          {trip.travelDate.slice(0, 10)}
-                        </option>
-                      ))}
-                      {(user?.role === "SUPER_ADMIN" ||
-                        user?.permissions.includes("trip:create")) && (
-                        <QuickAddOption resource="tour" />
-                      )}
-                    </select>
-                  </label>
-                  {tripError && (
-                    <p role="alert" className="state-message state-error">
-                      {tripError} You can save this customer without linking a
-                      trip.
-                    </p>
-                  )}
-                </div>
-              )}
-            </RecordSection>
+            <label className="customer-editor-field is-full">
+              <span className="customer-field-caption">
+                {t("Interested tour package (optional)")}
+              </span>
+              <select
+                className="customer-editor-select"
+                value={tripId}
+                disabled={tripLoading}
+                onChange={(event) => {
+                  if (event.target.value === "__add_tour__") {
+                    setQuickTripOpen(true);
+                    return;
+                  }
+                  setTripId(event.target.value);
+                }}
+              >
+                <option value="">
+                  {tripLoading ? t("Loading…") : t("None selected")}
+                </option>
+                {trips.map((trip) => (
+                  <option key={trip.id} value={trip.id}>
+                    {trip.route.source} → {trip.route.destination} ·{" "}
+                    {trip.tripCode} ({trip.travelDate.slice(0, 10)})
+                  </option>
+                ))}
+                {canCreateTrip && (
+                  <option value="__add_tour__">
+                    + {t("Add tour package")}
+                  </option>
+                )}
+              </select>
+            </label>
           )}
-        </fieldset>
-        <div className="customer-form-actions">
-          <Link
-            className="button button-secondary"
-            href={
-              customerId
-                ? `/dashboard/customers/${encodeURIComponent(customerId)}`
-                : "/dashboard/customers"
-            }
-          >
-            Cancel
-          </Link>
-          <Button type="submit" loading={busy} loadingLabel="Saving customer…">
-            <Save size={16} aria-hidden="true" /> Save customer
-          </Button>
         </div>
-      </ValidatedForm>
-      {quickTripType && (
+
+        <div className="customer-duplicate-banner" role="status">
+          <div className="customer-duplicate-left">
+            <Info size={16} aria-hidden="true" />
+            <span>
+              {t(
+                "Same phone number already exists? Existing customer will open",
+              )}
+            </span>
+          </div>
+          {matchedCustomer && (
+            <Link
+              href={`/dashboard/customers/${encodeURIComponent(matchedCustomer.id)}`}
+              className="customer-duplicate-link"
+            >
+              {t("Open existing")}: {fullNameOf(matchedCustomer)} →
+            </Link>
+          )}
+        </div>
+
+        <div className="customer-editor-actions">
+          <button
+            type="submit"
+            className="customers-primary-btn"
+            disabled={busy}
+          >
+            <Check size={16} aria-hidden="true" />
+            <span>{busy ? t("Loading…") : t("Save")}</span>
+          </button>
+          <Link href={backHref} className="customer-cancel-pill">
+            {t("Cancel")}
+          </Link>
+        </div>
+      </form>
+
+      {quickTripOpen && (
         <QuickTripCreateModal
-          onClose={() => setQuickTripType(null)}
-          onCreated={(trip) => {
-            setTrips((rows) => [trip, ...rows]);
-            setTripId(trip.id);
-            setQuickTripType(null);
+          onClose={() => setQuickTripOpen(false)}
+          onCreated={(createdTrip) => {
+            setTrips((current) => [createdTrip, ...current]);
+            setTripId(createdTrip.id);
+            setQuickTripOpen(false);
           }}
         />
       )}
-    </RecordPage>
+    </div>
   );
 }
