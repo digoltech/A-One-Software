@@ -355,6 +355,9 @@ export async function listBranches(
     page?: number;
     limit?: number;
     search?: string;
+    city?: string;
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
     branchStatus?: RecordStatus | "ALL";
     status?: RecordStatus | "ALL";
   },
@@ -371,6 +374,7 @@ export async function listBranches(
         OR: [
           { name: { contains: search, mode: "insensitive" } },
           { code: { contains: search, mode: "insensitive" } },
+          { city: { contains: search, mode: "insensitive" } },
           { email: { contains: search, mode: "insensitive" } },
         ],
       }
@@ -388,8 +392,25 @@ export async function listBranches(
         }
       : {}),
     ...(status && status !== "ALL" ? { status } : {}),
+    ...(query.city?.trim()
+      ? { city: { contains: query.city.trim(), mode: "insensitive" } }
+      : {}),
     ...searchClause,
   };
+
+  const dir: Prisma.SortOrder = query.sortDirection === "asc" ? "asc" : "desc";
+  const orderBy: Prisma.BranchOrderByWithRelationInput[] =
+    query.sortBy === "name"
+      ? [{ name: dir }]
+      : query.sortBy === "code"
+        ? [{ code: dir }]
+        : query.sortBy === "city"
+          ? [{ city: dir }, { name: "asc" }]
+          : query.sortBy === "team"
+            ? [{ users: { _count: dir } }, { name: "asc" }]
+            : query.sortBy === "status"
+              ? [{ status: dir }, { name: "asc" }]
+              : [{ updatedAt: "desc" }];
 
   const [total, branches] = await Promise.all([
     prisma.branch.count({ where }),
@@ -397,7 +418,7 @@ export async function listBranches(
       where,
       skip: (page - 1) * limit,
       take: limit,
-      orderBy: { updatedAt: "desc" },
+      orderBy,
       include: {
         _count: { select: { users: true } },
         users: {

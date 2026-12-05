@@ -1,4 +1,5 @@
-import { ManagementPage } from "../../../../src/features/management/ManagementPage";
+import { BranchesHubView } from "../../../../src/features/management/BranchesHubView";
+
 export default function Page() {
-  return <ManagementPage resource="branches" />;
+  return <BranchesHubView />;
 }
