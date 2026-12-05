@@ -160,11 +160,7 @@ const list = z.object({
   travelDate: z.string().optional(),
   period: z.enum(["week", "month", "upcoming"]).optional(),
   departureAfter: z.string().datetime().optional(),
-  sortBy: z.string().optional(),
-  sortDirection: z.enum(["asc", "desc"]).optional(),
   city: z.string().optional(),
-  sortBy: z.string().optional(),
-  sortDirection: z.enum(["asc", "desc"]).optional(),
   employee: z.string().optional(),
 });
 const agency = z.string().min(1).optional();

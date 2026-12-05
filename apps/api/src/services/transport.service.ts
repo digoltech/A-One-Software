@@ -43,8 +43,6 @@ export type ListQuery = {
   sortBy?: string;
   sortDirection?: "asc" | "desc";
   city?: string;
-  sortBy?: string;
-  sortDirection?: "asc" | "desc";
   employee?: string;
 };
 

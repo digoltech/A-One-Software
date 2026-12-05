@@ -962,7 +962,6 @@ export type ManagementRecord = Record<string, unknown> & {
   firstName?: string;
   lastName?: string;
   email?: string;
-  phone?: string | null;
   roleId?: string;
   roleName?: string;
   roleCode?: string;
