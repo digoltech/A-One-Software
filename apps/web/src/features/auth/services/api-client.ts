@@ -1148,6 +1148,7 @@ export type Bus = {
   description?: string | null;
   amenities?: string[];
   photos?: string[];
+  assignedDriver?: { id: string; name: string } | null;
   status: string;
   branch: Branch;
 };
@@ -1190,6 +1191,7 @@ export type Driver = {
   email?: string | null;
   licenseNumber: string;
   licenseExpiryDate?: string | null;
+  assignedBus?: { id: string; busNumber: string } | null;
   status: string;
   branch: Branch;
 };
