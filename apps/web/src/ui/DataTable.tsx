@@ -23,6 +23,7 @@ import { SkeletonTableRows } from "./Skeleton";
 import "../styles/data-table.css";
 import { SortHeader } from "./SortableTable";
 import { compareSortValues, tableText } from "./table-sort";
+import { CustomSelect } from "./CustomSelect";
 import { BulkDeleteButton } from "./BulkDeleteButton";
 import { downloadTable, type ExportFormat } from "./table-export";
 import type { DeletionResource } from "../features/auth/services/api-client";
@@ -144,7 +145,8 @@ function getRowEmployeeNames(row: unknown): string[] {
     if (typeof val === "string" && val.trim()) names.push(val.trim());
     else if (val && typeof val === "object") {
       const o = val as Record<string, unknown>;
-      if (typeof o.name === "string" && o.name.trim()) names.push(o.name.trim());
+      if (typeof o.name === "string" && o.name.trim())
+        names.push(o.name.trim());
       else if (typeof o.firstName === "string") {
         const full = `${o.firstName} ${o.lastName ?? ""}`.trim();
         if (full) names.push(full);
@@ -279,8 +281,14 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const t = useTranslations();
   const phone = useMobileViewport();
-  const compact = useSyncExternalStore(subscribeCompact, compactSnapshot, compactServerSnapshot);
-  const showCards = (phone || (compactCards && compact)) && (mobileCards || Boolean(renderMobileCard));
+  const compact = useSyncExternalStore(
+    subscribeCompact,
+    compactSnapshot,
+    compactServerSnapshot,
+  );
+  const showCards =
+    (phone || (compactCards && compact)) &&
+    (mobileCards || Boolean(renderMobileCard));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersRef = useRef<HTMLElement>(null);
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
@@ -292,13 +300,7 @@ export function DataTable<T>({
   }, [phone, closeFilters]);
   const [searchInput, setSearchInput] = useState(searchValue ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(searchValue ?? "");
-
-  useEffect(() => {
-    if (searchValue !== undefined) {
-      setSearchInput(searchValue);
-      setDebouncedSearch(searchValue);
-    }
-  }, [searchValue]);
+  const activeSearchInput = searchValue ?? searchInput;
 
   useEffect(() => {
     if (searchValue !== undefined) return;
@@ -493,7 +495,9 @@ export function DataTable<T>({
               ...new Set(
                 data
                   .map((row) =>
-                    String(column.filterValue?.(row) ?? columnValue(row, column)),
+                    String(
+                      column.filterValue?.(row) ?? columnValue(row, column),
+                    ),
                   )
                   .filter(Boolean),
               ),
@@ -505,7 +509,16 @@ export function DataTable<T>({
               value,
           }) satisfies TableFilter<T>,
       );
-  }, [pagination, manualFiltering, columns, filters, autoBranchFilter, autoEmployeeFilter, data, columnValue]);
+  }, [
+    pagination,
+    manualFiltering,
+    columns,
+    filters,
+    autoBranchFilter,
+    autoEmployeeFilter,
+    data,
+    columnValue,
+  ]);
 
   const allFilters = useMemo(
     () => [
@@ -530,8 +543,7 @@ export function DataTable<T>({
   const isAppliedFilter = (filter: (typeof activeFilters)[number]) =>
     Boolean(filter.current) &&
     (filter.id !== "visibility" || filter.current !== "active");
-  const showSortingControls =
-    sortableColumns.length > 0 || Boolean(sortId);
+  const showSortingControls = sortableColumns.length > 0 || Boolean(sortId);
   const scope = useMemo(
     () =>
       JSON.stringify([
@@ -575,7 +587,16 @@ export function DataTable<T>({
         return !value || !filter.matches || filter.matches(row, value);
       });
     });
-  }, [data, pagination, manualFiltering, search, rowSearchCache, allFilters, localFilters, searchText]);
+  }, [
+    data,
+    pagination,
+    manualFiltering,
+    search,
+    rowSearchCache,
+    allFilters,
+    localFilters,
+    searchText,
+  ]);
 
   const size = pagination?.pageSize ?? pageSize;
   const total = pagination?.total ?? filtered.length;
@@ -597,9 +618,7 @@ export function DataTable<T>({
   }, [filtered, sortId, onSortChange, columns, columnValue, sortDirection]);
 
   const visible = useMemo(() => {
-    return pagination
-      ? sorted
-      : sorted.slice((page - 1) * size, page * size);
+    return pagination ? sorted : sorted.slice((page - 1) * size, page * size);
   }, [pagination, sorted, page, size]);
 
   const start = total && visible.length ? (page - 1) * size + 1 : 0;
@@ -645,25 +664,28 @@ export function DataTable<T>({
     selectableVisibleIds.length > 0 &&
     selectableVisibleIds.every((id) => selectedIds.includes(id));
 
-  const toggleSelected = useCallback((id: string, checked: boolean) => {
-    if (canSelectRow) {
-      const targetRow = data.find((r) => String(rowKey(r)) === id);
-      if (targetRow && !canSelectRow(targetRow)) return;
-    }
-    setSelection((current) => {
-      const ids =
-        current.scope === scope && current.page === page ? current.ids : [];
-      return {
-        scope,
-        page,
-        ids: checked
-          ? ids.includes(id)
-            ? ids
-            : [...ids, id]
-          : ids.filter((item) => item !== id),
-      };
-    });
-  }, [canSelectRow, data, rowKey, scope, page]);
+  const toggleSelected = useCallback(
+    (id: string, checked: boolean) => {
+      if (canSelectRow) {
+        const targetRow = data.find((r) => String(rowKey(r)) === id);
+        if (targetRow && !canSelectRow(targetRow)) return;
+      }
+      setSelection((current) => {
+        const ids =
+          current.scope === scope && current.page === page ? current.ids : [];
+        return {
+          scope,
+          page,
+          ids: checked
+            ? ids.includes(id)
+              ? ids
+              : [...ids, id]
+            : ids.filter((item) => item !== id),
+        };
+      });
+    },
+    [canSelectRow, data, rowKey, scope, page],
+  );
   function toggleVisible(checked: boolean) {
     setSelection((current) => {
       const ids =
@@ -810,7 +832,7 @@ export function DataTable<T>({
             <label key={filter.id}>
               <span>{t(filter.label)}</span>
               {filter.options ? (
-                <select
+                <CustomSelect
                   value={filter.current}
                   onChange={(event) => changeFilter(filter, event.target.value)}
                 >
@@ -827,7 +849,7 @@ export function DataTable<T>({
                       {t(option.label)}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               ) : (
                 <input
                   type={filter.type ?? "text"}
@@ -858,7 +880,7 @@ export function DataTable<T>({
               <span className="data-table-filter-label">{t("Sorting")}</span>
               <label>
                 <span>{t("Sort by")}</span>
-                <select
+                <CustomSelect
                   value={sortId}
                   onChange={(event) => setSortId(event.target.value)}
                 >
@@ -868,11 +890,11 @@ export function DataTable<T>({
                       {t(column.header)}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>{t("Order by")}</span>
-                <select
+                <CustomSelect
                   value={sortDirection}
                   onChange={(event) =>
                     setSortDirection(event.target.value as "asc" | "desc")
@@ -880,16 +902,14 @@ export function DataTable<T>({
                 >
                   <option value="asc">{t("Ascending")}</option>
                   <option value="desc">{t("Descending")}</option>
-                </select>
+                </CustomSelect>
               </label>
             </div>
           ) : (
             <div className="data-table-sorting-left" />
           )}
           {!showCards && (
-            <div className="data-table-sorting-right">
-              {selectionBar}
-            </div>
+            <div className="data-table-sorting-right">{selectionBar}</div>
           )}
         </div>
       )}
@@ -897,7 +917,10 @@ export function DataTable<T>({
   );
   const firstPage = Math.max(1, Math.min(page - 2, pages - 4));
   return (
-    <div className={`data-table${className ? ` ${className}` : ""}`} aria-busy={loading}>
+    <div
+      className={`data-table${className ? ` ${className}` : ""}`}
+      aria-busy={loading}
+    >
       <div className="data-table-top">
         <div className="data-table-toolbar">
           {!hideSearch ? (
@@ -905,12 +928,12 @@ export function DataTable<T>({
               <Search size={19} aria-hidden="true" />
               <input
                 type="search"
-                value={searchInput}
+                value={activeSearchInput}
                 onChange={(event) => changeSearch(event.target.value)}
                 placeholder={t(searchPlaceholder)}
                 aria-label={`${t("Search")} ${t(title)}`}
               />
-              {searchInput && (
+              {activeSearchInput && (
                 <button
                   type="button"
                   onClick={() => changeSearch("")}
@@ -925,14 +948,16 @@ export function DataTable<T>({
             {toolbarActions && (
               <div className="data-table-toolbar-actions">{toolbarActions}</div>
             )}
-            {!downloadInFilters && <button
-              type="button"
-              className="data-table-download"
-              onClick={() => openExport()}
-              disabled={loading}
-            >
-              <Download size={16} /> {t("Download data")}
-            </button>}
+            {!downloadInFilters && (
+              <button
+                type="button"
+                className="data-table-download"
+                onClick={() => openExport()}
+                disabled={loading}
+              >
+                <Download size={16} /> {t("Download data")}
+              </button>
+            )}
           </div>
         </div>
         {(visibleFilters.length > 0 ||
@@ -1007,27 +1032,30 @@ export function DataTable<T>({
                 <X size={13} />
               </button>
             )}
-            {visibleFilters
-              .filter(isAppliedFilter)
-              .map((filter) => (
-                <button
-                  type="button"
-                  key={filter.id}
-                  className="data-table-capsule"
-                  onClick={() => changeFilter(filter, filter.id === "visibility" ? "active" : "")}
-                  aria-label={`${t("Clear")} ${t(filter.label)}`}
-                >
-                  <span>
-                    {t(filter.label)}:{" "}
-                    {t(
-                      filter.options?.find(
-                        (option) => option.value === filter.current,
-                      )?.label ?? filter.current,
-                    )}
-                  </span>
-                  <X size={13} />
-                </button>
-              ))}
+            {visibleFilters.filter(isAppliedFilter).map((filter) => (
+              <button
+                type="button"
+                key={filter.id}
+                className="data-table-capsule"
+                onClick={() =>
+                  changeFilter(
+                    filter,
+                    filter.id === "visibility" ? "active" : "",
+                  )
+                }
+                aria-label={`${t("Clear")} ${t(filter.label)}`}
+              >
+                <span>
+                  {t(filter.label)}:{" "}
+                  {t(
+                    filter.options?.find(
+                      (option) => option.value === filter.current,
+                    )?.label ?? filter.current,
+                  )}
+                </span>
+                <X size={13} />
+              </button>
+            ))}
             <button type="button" className="data-table-clear" onClick={clear}>
               {t("Clear all")}
             </button>
@@ -1244,7 +1272,7 @@ export function DataTable<T>({
           {!pagination && (
             <label>
               {t("Rows per page")}
-              <select
+              <CustomSelect
                 value={pageSize}
                 onChange={(event) => {
                   setPosition({ scope, page: 1 });
@@ -1258,7 +1286,7 @@ export function DataTable<T>({
                       {value}
                     </option>
                   ))}
-              </select>
+              </CustomSelect>
             </label>
           )}
           <nav aria-label={`${t(title)} ${t("pagination")}`}>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import {
   Building2,
   UserCheck,
@@ -14,6 +13,7 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { CustomSelect } from "../../src/ui/CustomSelect";
 
 type SetupStep = 1 | 2 | 3 | 4;
 
@@ -66,7 +66,9 @@ export default function SetupPage() {
       });
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
     setError(null);
@@ -106,7 +108,9 @@ export default function SetupPage() {
       return false;
     }
     if (!form.branchCode.trim()) {
-      setError("Please provide a unique code for the primary branch (e.g. HQ).");
+      setError(
+        "Please provide a unique code for the primary branch (e.g. HQ).",
+      );
       return false;
     }
     return true;
@@ -157,7 +161,11 @@ export default function SetupPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error?.message || result.message || "Failed to initialize setup.");
+        throw new Error(
+          result.error?.message ||
+            result.message ||
+            "Failed to initialize setup.",
+        );
       }
 
       setStep(4);
@@ -173,7 +181,9 @@ export default function SetupPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-slate-100">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-red-500" />
-          <p className="text-sm font-medium">Checking system installation state...</p>
+          <p className="text-sm font-medium">
+            Checking system installation state...
+          </p>
         </div>
       </div>
     );
@@ -184,9 +194,12 @@ export default function SetupPage() {
       <div className="min-h-screen flex items-center justify-center bg-slate-900 px-4">
         <div className="max-w-md w-full bg-slate-800 border border-slate-700 rounded-xl p-8 text-center shadow-2xl">
           <ShieldCheck className="w-16 h-16 text-emerald-400 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-slate-100 mb-2">System Already Initialized</h1>
+          <h1 className="text-2xl font-bold text-slate-100 mb-2">
+            System Already Initialized
+          </h1>
           <p className="text-slate-400 mb-6 text-sm">
-            A-One is already configured and the first-run installation is permanently locked.
+            A-One is already configured and the first-run installation is
+            permanently locked.
           </p>
           <button
             onClick={() => router.push("/auth/login")}
@@ -208,7 +221,10 @@ export default function SetupPage() {
             A1
           </div>
           <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-100">
-            A-One <span className="text-red-500 font-semibold text-sm sm:text-base ml-1">Setup</span>
+            A-One{" "}
+            <span className="text-red-500 font-semibold text-sm sm:text-base ml-1">
+              Setup
+            </span>
           </span>
         </div>
 
@@ -218,19 +234,35 @@ export default function SetupPage() {
             <>
               {/* Stepper Header */}
               <div className="flex items-center justify-between mb-6 sm:mb-8 pb-4 sm:pb-6 border-b border-slate-800 gap-2">
-                <div className={`flex items-center gap-1.5 sm:gap-2 ${step >= 1 ? "text-red-400 font-semibold" : "text-slate-500"}`}>
+                <div
+                  className={`flex items-center gap-1.5 sm:gap-2 ${step >= 1 ? "text-red-400 font-semibold" : "text-slate-500"}`}
+                >
                   <Building2 className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium">1. Company</span>
+                  <span className="text-xs sm:text-sm font-medium">
+                    1. Company
+                  </span>
                 </div>
-                <div className={`h-0.5 flex-1 max-w-[48px] min-w-[12px] ${step >= 2 ? "bg-red-500" : "bg-slate-800"}`} />
-                <div className={`flex items-center gap-1.5 sm:gap-2 ${step >= 2 ? "text-red-400 font-semibold" : "text-slate-500"}`}>
+                <div
+                  className={`h-0.5 flex-1 max-w-[48px] min-w-[12px] ${step >= 2 ? "bg-red-500" : "bg-slate-800"}`}
+                />
+                <div
+                  className={`flex items-center gap-1.5 sm:gap-2 ${step >= 2 ? "text-red-400 font-semibold" : "text-slate-500"}`}
+                >
                   <UserCheck className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium">2. Admin</span>
+                  <span className="text-xs sm:text-sm font-medium">
+                    2. Admin
+                  </span>
                 </div>
-                <div className={`h-0.5 flex-1 max-w-[48px] min-w-[12px] ${step >= 3 ? "bg-red-500" : "bg-slate-800"}`} />
-                <div className={`flex items-center gap-1.5 sm:gap-2 ${step >= 3 ? "text-red-400 font-semibold" : "text-slate-500"}`}>
+                <div
+                  className={`h-0.5 flex-1 max-w-[48px] min-w-[12px] ${step >= 3 ? "bg-red-500" : "bg-slate-800"}`}
+                />
+                <div
+                  className={`flex items-center gap-1.5 sm:gap-2 ${step >= 3 ? "text-red-400 font-semibold" : "text-slate-500"}`}
+                >
                   <MapPin className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium">3. Terminal</span>
+                  <span className="text-xs sm:text-sm font-medium">
+                    3. Terminal
+                  </span>
                 </div>
               </div>
 
@@ -246,7 +278,9 @@ export default function SetupPage() {
           {/* STEP 1: Company Profile */}
           {step === 1 && (
             <div>
-              <h2 className="text-xl font-bold text-slate-100 mb-1">Company Profile</h2>
+              <h2 className="text-xl font-bold text-slate-100 mb-1">
+                Company Profile
+              </h2>
               <p className="text-sm text-slate-400 mb-6">
                 Configure your transport operator company details.
               </p>
@@ -328,7 +362,7 @@ export default function SetupPage() {
                   <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
                     Operating Currency
                   </label>
-                  <select
+                  <CustomSelect
                     name="currency"
                     value={form.currency}
                     onChange={handleChange}
@@ -339,7 +373,7 @@ export default function SetupPage() {
                     <option value="EUR">EUR (€) - Euro</option>
                     <option value="GBP">GBP (£) - British Pound</option>
                     <option value="AED">AED (د.إ) - UAE Dirham</option>
-                  </select>
+                  </CustomSelect>
                 </div>
 
                 <div>
@@ -402,9 +436,12 @@ export default function SetupPage() {
           {/* STEP 2: Master Administrator */}
           {step === 2 && (
             <div>
-              <h2 className="text-xl font-bold text-slate-100 mb-1">Master Administrator</h2>
+              <h2 className="text-xl font-bold text-slate-100 mb-1">
+                Master Administrator
+              </h2>
               <p className="text-sm text-slate-400 mb-6">
-                Create your root administrator account with full control over A-One.
+                Create your root administrator account with full control over
+                A-One.
               </p>
 
               <div className="space-y-4">
@@ -508,9 +545,12 @@ export default function SetupPage() {
           {/* STEP 3: Central Terminal */}
           {step === 3 && (
             <form onSubmit={handleSubmit}>
-              <h2 className="text-xl font-bold text-slate-100 mb-1">Central Terminal / Depot</h2>
+              <h2 className="text-xl font-bold text-slate-100 mb-1">
+                Central Terminal / Depot
+              </h2>
               <p className="text-sm text-slate-400 mb-6">
-                Every fleet booking and ticket is associated with a counter or station. Set up your main hub.
+                Every fleet booking and ticket is associated with a counter or
+                station. Set up your main hub.
               </p>
 
               <div className="space-y-4">
@@ -541,7 +581,8 @@ export default function SetupPage() {
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-red-500 text-sm uppercase"
                   />
                   <p className="text-xs text-slate-500 mt-1">
-                    A short 2-6 character code used on booking tickets and reference codes.
+                    A short 2-6 character code used on booking tickets and
+                    reference codes.
                   </p>
                 </div>
               </div>
@@ -581,14 +622,26 @@ export default function SetupPage() {
           {step === 4 && (
             <div className="text-center py-6">
               <CheckCircle2 className="w-16 h-16 text-emerald-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-slate-100 mb-2">Installation Complete!</h2>
+              <h2 className="text-2xl font-bold text-slate-100 mb-2">
+                Installation Complete!
+              </h2>
               <p className="text-slate-400 mb-6 text-sm max-w-md mx-auto">
-                A-One transport operating system is successfully configured. You can now log into the administrative control desk.
+                A-One transport operating system is successfully configured. You
+                can now log into the administrative control desk.
               </p>
               <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-6 text-left max-w-sm mx-auto text-xs space-y-1.5 text-slate-300">
-                <div><span className="text-slate-500">Company:</span> {form.companyName}</div>
-                <div><span className="text-slate-500">Admin Email:</span> {form.adminEmail}</div>
-                <div><span className="text-slate-500">Main Terminal:</span> {form.branchName} ({form.branchCode.toUpperCase()})</div>
+                <div>
+                  <span className="text-slate-500">Company:</span>{" "}
+                  {form.companyName}
+                </div>
+                <div>
+                  <span className="text-slate-500">Admin Email:</span>{" "}
+                  {form.adminEmail}
+                </div>
+                <div>
+                  <span className="text-slate-500">Main Terminal:</span>{" "}
+                  {form.branchName} ({form.branchCode.toUpperCase()})
+                </div>
               </div>
               <button
                 onClick={() => router.push("/auth/login")}
@@ -602,7 +655,8 @@ export default function SetupPage() {
 
         {/* Footer */}
         <p className="text-center text-xs text-slate-600 mt-8">
-          A-One Fleet & Booking Operating System • Standalone Single-Tenant Edition
+          A-One Fleet & Booking Operating System • Standalone Single-Tenant
+          Edition
         </p>
       </div>
     </div>

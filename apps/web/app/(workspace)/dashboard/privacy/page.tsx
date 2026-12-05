@@ -21,6 +21,7 @@ import { ExtraTabs } from "../../../../src/ui/ExtraTabs";
 import { PageHeader } from "../../../../src/ui/PageHeader";
 import { SectionHeader } from "../../../../src/ui/SectionHeader";
 import { SkeletonList } from "../../../../src/ui/Skeleton";
+import { CustomSelect } from "../../../../src/ui/CustomSelect";
 
 export default function PrivacyWorkspacePage() {
   const { user } = useAuth();
@@ -194,7 +195,7 @@ export default function PrivacyWorkspacePage() {
           <form className="privacy-form" onSubmit={submit}>
             <label>
               <Translate text={"Request type"} />
-              <select
+              <CustomSelect
                 value={type}
                 disabled={busy !== null}
                 onChange={(event) =>
@@ -207,7 +208,7 @@ export default function PrivacyWorkspacePage() {
                 <option value="ERASURE">
                   <Translate text={"Request deletion review"} />
                 </option>
-              </select>
+              </CustomSelect>
             </label>
             <label>
               <Translate text={"Details"} />
