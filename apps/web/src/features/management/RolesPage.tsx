@@ -24,6 +24,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import {
   roleScopeLabel,
   summarizeRoleCapabilities,
@@ -35,6 +36,7 @@ type RoleSortId = "name" | "scope" | "userCount";
 export function RolesPage() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
 
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
@@ -265,7 +267,15 @@ export function RolesPage() {
 
   async function handleBulkDelete() {
     if (deletableSelected.length === 0 || bulkDeleting) return;
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: `${t("Yes, remove")} (${deletableSelected.length})`,
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const role of deletableSelected) {
         await deleteWorkspaceRole(role.id, user?.agencyId ?? undefined);
@@ -276,6 +286,32 @@ export function RolesPage() {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete roles",
       );
+      await loadRoles();
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  async function handleDeleteSingleRole(role: WorkspaceRole) {
+    if (role.isSystem || bulkDeleting) return;
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: role.name,
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      await deleteWorkspaceRole(role.id, user?.agencyId ?? undefined);
+      setSelectedIds((prev) => prev.filter((id) => id !== role.id));
+      await loadRoles();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete role",
+      );
+      await loadRoles();
     } finally {
       setBulkDeleting(false);
     }
@@ -286,7 +322,7 @@ export function RolesPage() {
       <div className="team-header-row">
         <div className="team-title-wrap">
           <Link
-            href="/dashboard/agents"
+            href="/dashboard/team"
             className="team-back-circle"
             aria-label={t("Back to list")}
           >
@@ -608,6 +644,18 @@ export function RolesPage() {
                             >
                               {t("Edit")}
                             </Link>
+                          )}
+                          {canManageRoles && !role.isSystem && (
+                            <button
+                              type="button"
+                              className="team-small-danger-pill"
+                              disabled={bulkDeleting}
+                              aria-label={`${t("Delete")} ${role.name}`}
+                              title={t("Delete")}
+                              onClick={() => void handleDeleteSingleRole(role)}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
                           )}
                         </div>
                       </td>

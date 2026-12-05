@@ -313,13 +313,13 @@ export function OperatorsPage() {
   async function confirmBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const item of selectedRecords) {
         const preview = await getDeletionPreview("operators", item.id);
         await deleteTransportRecord("operators", item.id, preview.version);
       }
       setSelectedIds([]);
-      setConfirmBulkOpen(false);
       await loadOperators();
     } catch (cause) {
       setError(
@@ -327,7 +327,9 @@ export function OperatorsPage() {
           ? cause.message
           : "Unable to remove selected operators",
       );
+      await loadOperators();
     } finally {
+      setConfirmBulkOpen(false);
       setBulkDeleting(false);
     }
   }

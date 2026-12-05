@@ -27,6 +27,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import { getInitials } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
 
@@ -37,6 +38,7 @@ const PAGE_SIZE = 15;
 export function TeamHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
 
@@ -81,9 +83,11 @@ export function TeamHubView() {
     Boolean(user?.permissions.includes("agent:update"));
   const canCreateMember =
     user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
     Boolean(user?.permissions.includes("agent:create"));
   const canDeleteMember =
     user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
     Boolean(user?.permissions.includes("agent:delete"));
 
   useEffect(() => {
@@ -329,7 +333,15 @@ export function TeamHubView() {
 
   async function handleBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: `${t("Yes, remove")} (${selectedRecords.length})`,
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const member of selectedRecords) {
         await deleteAgent(member.id);
@@ -340,6 +352,7 @@ export function TeamHubView() {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove members",
       );
+      await loadMembers();
     } finally {
       setBulkDeleting(false);
     }
@@ -373,7 +386,7 @@ export function TeamHubView() {
             </Link>
           )}
           {canCreateMember && (
-            <Link href="/dashboard/agents/new" className="team-primary-pill">
+            <Link href="/dashboard/team/new" className="team-primary-pill">
               <Plus size={16} aria-hidden="true" />
               <span>{t("Add member")}</span>
             </Link>
@@ -707,7 +720,7 @@ export function TeamHubView() {
                       </td>
                       <td>
                         <Link
-                          href={`/dashboard/agents/${encodeURIComponent(member.id)}`}
+                          href={`/dashboard/team/${encodeURIComponent(member.id)}`}
                           className="team-member-cell"
                         >
                           <span className="team-avatar-circle">
@@ -727,7 +740,7 @@ export function TeamHubView() {
                       </td>
                       <td>
                         <Link
-                          href={`/dashboard/agents/${encodeURIComponent(member.id)}`}
+                          href={`/dashboard/team/${encodeURIComponent(member.id)}`}
                           className="team-soft-pink-pill"
                         >
                           {t("Open")}

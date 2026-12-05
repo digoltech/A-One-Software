@@ -398,7 +398,11 @@ export function NotificationsPage({
         );
         setSelectedIds([]);
       }
-      setConfirmDelete(null);
+      setSelectedIds((prev) =>
+        confirmDelete.mode === "single"
+          ? prev.filter((id) => id !== confirmDelete.item.id)
+          : [],
+      );
       await load();
       announceNotificationsChanged();
     } catch (cause) {
@@ -408,6 +412,7 @@ export function NotificationsPage({
           : "Unable to remove notification.",
       );
     } finally {
+      setConfirmDelete(null);
       setBusy("");
     }
   }

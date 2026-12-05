@@ -126,7 +126,7 @@ export function MemberProfile({ id }: { id: string }) {
       <div className="team-header-row">
         <div className="team-title-wrap">
           <Link
-            href="/dashboard/agents"
+            href="/dashboard/team"
             className="team-back-circle"
             aria-label={t("Back to list")}
           >
@@ -227,7 +227,7 @@ export function MemberProfile({ id }: { id: string }) {
               {canEdit && (
                 <div className="member-actions-row">
                   <Link
-                    href={`/dashboard/agents/${encodeURIComponent(member.id)}/edit`}
+                    href={`/dashboard/team/${encodeURIComponent(member.id)}/edit`}
                     className="team-small-neutral-pill"
                   >
                     <Pencil size={14} aria-hidden="true" />

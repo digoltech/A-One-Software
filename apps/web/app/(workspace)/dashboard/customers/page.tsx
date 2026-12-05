@@ -335,10 +335,10 @@ export default function CustomersPage() {
   async function confirmBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
+    setError("");
     try {
       await Promise.all(selectedRecords.map((item) => deleteCustomer(item.id)));
       setSelectedIds([]);
-      setConfirmBulkOpen(false);
       await loadCustomers();
     } catch (cause) {
       setError(
@@ -346,7 +346,9 @@ export default function CustomersPage() {
           ? cause.message
           : "Unable to remove selected customers",
       );
+      await loadCustomers();
     } finally {
+      setConfirmBulkOpen(false);
       setBulkDeleting(false);
     }
   }

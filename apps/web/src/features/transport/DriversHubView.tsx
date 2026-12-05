@@ -331,13 +331,13 @@ export function DriversHubView() {
   async function confirmBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const item of selectedRecords) {
         const preview = await getDeletionPreview("drivers", item.id);
         await deleteTransportRecord("drivers", item.id, preview.version);
       }
       setSelectedIds([]);
-      setConfirmBulkOpen(false);
       await loadDrivers();
     } catch (cause) {
       setError(
@@ -345,7 +345,9 @@ export function DriversHubView() {
           ? cause.message
           : "Unable to remove selected drivers",
       );
+      await loadDrivers();
     } finally {
+      setConfirmBulkOpen(false);
       setBulkDeleting(false);
     }
   }

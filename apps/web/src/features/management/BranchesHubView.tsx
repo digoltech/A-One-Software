@@ -292,12 +292,12 @@ export function BranchesHubView() {
   async function confirmBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const item of selectedRecords) {
         await deleteManagementRecord("branches", item.id);
       }
       setSelectedIds([]);
-      setConfirmBulkOpen(false);
       await loadBranches();
     } catch (cause) {
       setError(
@@ -305,7 +305,9 @@ export function BranchesHubView() {
           ? cause.message
           : "Unable to remove selected branches",
       );
+      await loadBranches();
     } finally {
+      setConfirmBulkOpen(false);
       setBulkDeleting(false);
     }
   }

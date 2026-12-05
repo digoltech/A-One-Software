@@ -229,7 +229,7 @@ export function AccessRecordPage({
           scope,
           permissions: filteredPerms,
         });
-        router.push(`/dashboard/agents/${encodeURIComponent(id)}`);
+        router.push(`/dashboard/team/${encodeURIComponent(id)}`);
       } else {
         const saved = await saveWorkspaceRole({
           ...(mode === "edit" && id ? { id } : {}),
@@ -283,7 +283,7 @@ export function AccessRecordPage({
 
   const backHref =
     kind === "member" && id
-      ? `/dashboard/agents/${encodeURIComponent(id)}`
+      ? `/dashboard/team/${encodeURIComponent(id)}`
       : mode === "edit" && id
         ? `/dashboard/roles/${encodeURIComponent(id)}`
         : "/dashboard/roles";
@@ -318,7 +318,7 @@ export function AccessRecordPage({
                 <span>{t("Edit")}</span>
               </Link>
               <Link
-                href={`/dashboard/agents/new?roleId=${encodeURIComponent(currentRole.id)}`}
+                href={`/dashboard/team/new?roleId=${encodeURIComponent(currentRole.id)}`}
                 className="team-primary-pill"
               >
                 <Plus size={16} aria-hidden="true" />
@@ -473,7 +473,7 @@ export function AccessRecordPage({
                           <tr key={member.id}>
                             <td>
                               <Link
-                                href={`/dashboard/agents/${encodeURIComponent(member.id)}`}
+                                href={`/dashboard/team/${encodeURIComponent(member.id)}`}
                                 className="team-member-cell"
                               >
                                 <span className="team-avatar-circle">

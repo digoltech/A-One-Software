@@ -99,7 +99,7 @@ export function MemberEditForm({ id }: { id: string }) {
         branchIds: selectedBranchIds,
         status,
       });
-      router.push(`/dashboard/agents/${encodeURIComponent(id)}`);
+      router.push(`/dashboard/team/${encodeURIComponent(id)}`);
       router.refresh();
     } catch (cause) {
       setError(
@@ -109,7 +109,7 @@ export function MemberEditForm({ id }: { id: string }) {
     }
   }
 
-  const backHref = `/dashboard/agents/${encodeURIComponent(id)}`;
+  const backHref = `/dashboard/team/${encodeURIComponent(id)}`;
 
   return (
     <div className="team-shell" style={{ maxWidth: 1060 }}>

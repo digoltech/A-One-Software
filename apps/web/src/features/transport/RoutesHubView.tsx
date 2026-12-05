@@ -291,13 +291,13 @@ export function RoutesHubView() {
   async function confirmBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
+    setError("");
     try {
       for (const item of selectedRecords) {
         const preview = await getDeletionPreview("routes", item.id);
         await deleteTransportRecord("routes", item.id, preview.version);
       }
       setSelectedIds([]);
-      setConfirmBulkOpen(false);
       await loadRoutes();
     } catch (cause) {
       setError(
@@ -305,7 +305,9 @@ export function RoutesHubView() {
           ? cause.message
           : "Unable to remove selected routes",
       );
+      await loadRoutes();
     } finally {
+      setConfirmBulkOpen(false);
       setBulkDeleting(false);
     }
   }

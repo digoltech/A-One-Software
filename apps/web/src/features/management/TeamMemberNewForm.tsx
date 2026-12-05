@@ -113,7 +113,7 @@ export function TeamMemberNewForm({
           : {}),
         ...(roleId ? { roleId } : {}),
       });
-      router.push(`/dashboard/agents/${encodeURIComponent(created.id)}`);
+      router.push(`/dashboard/team/${encodeURIComponent(created.id)}`);
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to add member");
@@ -126,7 +126,7 @@ export function TeamMemberNewForm({
       <div className="team-header-row">
         <div className="team-title-wrap">
           <Link
-            href="/dashboard/agents"
+            href="/dashboard/team"
             className="team-back-circle"
             aria-label={t("Back to list")}
           >
@@ -290,7 +290,7 @@ export function TeamMemberNewForm({
             <Check size={16} aria-hidden="true" />
             <span>{busy ? t("Loading…") : t("Save")}</span>
           </button>
-          <Link href="/dashboard/agents" className="team-cancel-pill">
+          <Link href="/dashboard/team" className="team-cancel-pill">
             {t("Cancel")}
           </Link>
         </div>
