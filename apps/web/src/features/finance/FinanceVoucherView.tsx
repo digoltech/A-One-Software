@@ -216,68 +216,66 @@ export function FinanceVoucherView({
             </div>
 
             <div className="finance-voucher-actions-card">
-              <button
-                type="button"
-                className="finance-primary-pill"
-                disabled={downloadingPdf}
-                onClick={() => void handleDownloadPdf()}
+              <div
+                className="icon-actions-group"
+                style={{ justifyContent: "flex-start" }}
               >
-                <Download size={16} aria-hidden="true" />
-                <span>
-                  <Translate
-                    text={downloadingPdf ? "Preparing PDF…" : "Download PDF"}
-                  />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="finance-secondary-pill"
-                onClick={() => window.print()}
-              >
-                <Printer size={16} aria-hidden="true" />
-                <span>
-                  <Translate text="Print" />
-                </span>
-              </button>
-
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="finance-whatsapp-pill"
-              >
-                <WhatsAppIcon size={17} />
-                <span>
-                  <Translate text="Send on WhatsApp" />
-                </span>
-              </a>
-
-              {voucher.pnr ? (
-                <Link
-                  prefetch={false}
-                  href={`/dashboard/bookings/${encodeURIComponent(voucher.pnr)}`}
-                  className="finance-soft-pink-btn"
-                  style={{ justifyContent: "center" }}
+                <button
+                  type="button"
+                  className="icon-action-btn is-lg is-soft-brand"
+                  disabled={downloadingPdf}
+                  title={downloadingPdf ? "Preparing PDF…" : "Download PDF"}
+                  aria-label={
+                    downloadingPdf ? "Preparing PDF…" : "Download PDF"
+                  }
+                  onClick={() => void handleDownloadPdf()}
                 >
-                  <Ticket size={16} aria-hidden="true" />
-                  <span>
-                    <Translate text="Open booking" />
-                  </span>
-                </Link>
-              ) : (
-                <Link
-                  prefetch={false}
-                  href="/dashboard/finance?tab=ledger"
-                  className="finance-soft-pink-btn"
-                  style={{ justifyContent: "center" }}
+                  <Download size={17} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className="icon-action-btn is-lg"
+                  title="Print"
+                  aria-label="Print"
+                  onClick={() => window.print()}
                 >
-                  <Ticket size={16} aria-hidden="true" />
-                  <span>
-                    <Translate text="Back to ledger" />
-                  </span>
-                </Link>
-              )}
+                  <Printer size={17} aria-hidden="true" />
+                </button>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="icon-action-btn is-lg is-whatsapp"
+                  title="Send on WhatsApp"
+                  aria-label="Send on WhatsApp"
+                >
+                  <WhatsAppIcon size={18} />
+                </a>
+
+                {voucher.pnr ? (
+                  <Link
+                    prefetch={false}
+                    href={`/dashboard/bookings/${encodeURIComponent(voucher.pnr)}`}
+                    className="icon-action-btn is-lg is-view"
+                    title="Open booking"
+                    aria-label="Open booking"
+                  >
+                    <Ticket size={17} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <Link
+                    prefetch={false}
+                    href="/dashboard/finance?tab=ledger"
+                    className="icon-action-btn is-lg is-view"
+                    title="Back to ledger"
+                    aria-label="Back to ledger"
+                  >
+                    <Ticket size={17} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         )
