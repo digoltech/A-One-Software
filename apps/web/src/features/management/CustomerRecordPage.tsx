@@ -1,62 +1,105 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  Download,
+  LoaderCircle,
   Pencil,
-  Trash2,
-  UserRound,
+  Search,
   Ticket,
-  BarChart3,
-  Phone,
-  Mail,
-  MapPin,
-  Compass,
-  FileText,
-  ArrowUpRight,
-  Bus,
+  Trash2,
 } from "lucide-react";
-import { deleteCustomer, getCustomer, type CustomerRecord } from "../auth/services/api-client";
-import { RecordPage } from "../../ui/RecordPage";
-import { useTranslations } from "../../i18n/LocaleProvider";
-import { RecordSkeleton } from "../../ui/Skeleton";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import {
+  deleteCustomer,
+  getCustomer,
+  getCustomerBookings,
+  type CustomerBooking,
+  type CustomerRecord,
+} from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
-import { CustomerBookingsTab, CustomerStatsTab } from "./CustomerDetailTabs";
-import "../../styles/customer-detail.css";
-
-function formatLeadSource(source?: string | null): string {
-  if (!source) return "Booking";
-  const cleaned = source.replaceAll("_", " ").toLowerCase();
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-}
+import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
+import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import {
+  formatCompactRupees,
+  formatExactRupees,
+  formatPhoneDisplay,
+  fullNameOf,
+  getCityLabel,
+  toWhatsAppDigits,
+} from "./customer-formatters";
+import "../../styles/customers-hub.css";
 
 export function CustomerRecordPage({ id }: { id: string }) {
   let customerId = id;
-  if (id.includes("%")) { try { customerId = decodeURIComponent(id); } catch { /* Keep literal ID. */ } }
-  const t = useTranslations();
+  if (id.includes("%")) {
+    try {
+      customerId = decodeURIComponent(id);
+    } catch {
+      // Keep literal ID.
+    }
+  }
+
   const router = useRouter();
-  const confirm = useConfirmation();
+  const t = useTranslations();
+  const locale = useLocale();
   const { user } = useAuth();
-  const canManage = Boolean(user?.agencyId && user.permissions.includes("booking:create"));
-  const [tab, setTab] = useState<"info" | "bookings" | "stats">("info");
-  const [deleting, setDeleting] = useState(false);
+  const canManage = Boolean(
+    user?.agencyId && user.permissions.includes("booking:create"),
+  );
+
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
+  const [bookings, setBookings] = useState<CustomerBooking[]>([]);
+  const [bookingsTotal, setBookingsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [bookingSearchOpen, setBookingSearchOpen] = useState(false);
+  const [bookingSearch, setBookingSearch] = useState("");
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const downloadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        downloadMenuOpen &&
+        downloadRef.current &&
+        !downloadRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [downloadMenuOpen]);
+
   useEffect(() => {
     let active = true;
-    async function load() {
-      const result = await getCustomer(customerId);
-      if (active) setCustomer(result);
-    }
-    void load()
+    void Promise.all([
+      getCustomer(customerId),
+      getCustomerBookings(customerId, { page: 1, limit: 50 }),
+    ])
+      .then(([customerRes, bookingsRes]) => {
+        if (!active) return;
+        setCustomer(customerRes);
+        setBookings(bookingsRes.data);
+        setBookingsTotal(bookingsRes.meta.total);
+        setError("");
+      })
       .catch((cause) => {
-        if (active)
+        if (active) {
           setError(
             cause instanceof Error ? cause.message : "Unable to load customer",
           );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -65,354 +108,409 @@ export function CustomerRecordPage({ id }: { id: string }) {
       active = false;
     };
   }, [customerId]);
-  async function remove() {
-    if (!customer || deleting) return;
-    const approved = await confirm({ title: "Delete customer profile?", description: `Remove ${customer.firstName} ${customer.lastName} from the customer list? Existing bookings will remain intact.`, confirmLabel: "Delete customer", destructive: true });
-    if (!approved) return;
-    setDeleting(true);
-    try { await deleteCustomer(customer.id); router.push("/dashboard/customers"); router.refresh(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete customer"); setDeleting(false); }
+
+  const filteredBookings = useMemo(() => {
+    const q = bookingSearch.trim().toLowerCase();
+    if (!q) return bookings;
+    return bookings.filter((row) => {
+      const route = `${row.trip.route.source} ${row.trip.route.destination} ${row.trip.tripCode}`;
+      return (
+        row.pnr.toLowerCase().includes(q) || route.toLowerCase().includes(q)
+      );
+    });
+  }, [bookings, bookingSearch]);
+
+  async function handleExportBookings(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    if (!customer) return;
+    setExporting(true);
+    try {
+      await downloadTable(
+        `${fullNameOf(customer)} Bookings`,
+        [
+          { header: "PNR", values: filteredBookings.map((b) => b.pnr) },
+          {
+            header: "Tour package",
+            values: filteredBookings.map(
+              (b) => `${b.trip.route.source} → ${b.trip.route.destination}`,
+            ),
+          },
+          {
+            header: "Travel date",
+            values: filteredBookings.map((b) => b.trip.travelDate.slice(0, 10)),
+          },
+          { header: "Status", values: filteredBookings.map((b) => b.status) },
+          {
+            header: "Amount",
+            values: filteredBookings.map((b) =>
+              formatExactRupees(b.totalAmount),
+            ),
+          },
+        ],
+        format,
+        customer.id.slice(0, 12),
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to export bookings",
+      );
+    } finally {
+      setExporting(false);
+    }
   }
+
+  async function confirmRemove() {
+    if (!customer || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteCustomer(customer.id);
+      router.push("/dashboard/customers");
+      router.refresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove customer",
+      );
+      setDeleting(false);
+      setConfirmRemoveOpen(false);
+    }
+  }
+
+  const displayName = customer ? fullNameOf(customer) : t("Customers");
+  const cityLabel = customer ? getCityLabel(customer) : "—";
+  const sinceYear = customer?.createdAt
+    ? new Date(customer.createdAt).getFullYear()
+    : null;
+  const statusLabel = !customer
+    ? ""
+    : customer.bookings > 1
+      ? t("Repeat customer")
+      : customer.bookings === 1
+        ? t("Active customer")
+        : t("New enquiry");
+
+  const waDigits = customer ? toWhatsAppDigits(customer.phone) : null;
+  const waHref = waDigits ? `https://wa.me/${waDigits}` : undefined;
+
   return (
-    <RecordPage
-      title={
-        customer
-          ? `${customer.firstName} ${customer.lastName}`
-          : "Customer details"
-      }
-      description="Customer contact details, lead information and booking history."
-      backHref="/dashboard/customers"
-      backLabel="Back to list"
-      eyebrow="CUSTOMER DETAILS"
-      actions={canManage ? <div className="customer-detail-actions">
-        {customer && <Link className="button button-secondary" href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}><Pencil size={15} /> Edit</Link>}
-        {customer && <button type="button" className="button button-secondary" disabled={deleting} onClick={() => void remove()}><Trash2 size={15} /> {deleting ? "Deleting…" : "Delete"}</button>}
-      </div> : undefined}
-      summary={
-        customer
-          ? [
-              { label: "Bookings", value: customer.bookings },
-              { label: "Phone", value: customer.phone || "—" },
-              {
-                label: "Latest booking",
-                value: customer.latestBooking?.pnr ?? "—",
-                ...(customer.latestBooking
-                  ? {
-                      href: `/dashboard/bookings/${encodeURIComponent(customer.latestBooking.pnr)}`,
-                    }
-                  : {}),
-              },
-            ]
-          : undefined
-      }
-    >
+    <div className="customers-shell">
+      <div className="customer-back-header">
+        <div className="customer-back-left">
+          <Link
+            href="/dashboard/customers"
+            className="customer-back-circle"
+            aria-label={t("Back to list")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="customer-back-titles">
+            <h1>{displayName}</h1>
+            <p>
+              {cityLabel !== "—" ? `${cityLabel}` : ""}
+              {cityLabel !== "—" && sinceYear ? " · " : ""}
+              {sinceYear
+                ? locale === "hi"
+                  ? `${t("Customer since")} ${sinceYear} ${t("since")}`
+                  : `${t("Customer since")} ${sinceYear}`
+                : ""}
+            </p>
+          </div>
+        </div>
+
+        {customer && (
+          <span className="customer-status-badge">{statusLabel}</span>
+        )}
+      </div>
+
       {error && (
         <div className="state-message state-error" role="alert">
-          {t(error)}
+          {error}
         </div>
       )}
+
       {loading ? (
-        <RecordSkeleton />
+        <div className="customers-loading" role="status">
+          <LoaderCircle size={18} className="spin" aria-hidden="true" />
+          <span>{t("Loading…")}</span>
+        </div>
       ) : (
         customer && (
-          <>
-            <div className="workspace-tabs customer-workspace-tabs" role="tablist" aria-label="Customer sections">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "info"}
-                onClick={() => setTab("info")}
-              >
-                <UserRound size={16} />
-                <span>{t("Info")}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "bookings"}
-                onClick={() => setTab("bookings")}
-              >
-                <Ticket size={16} />
-                <span>{t("Bookings")}</span>
-                <span className="customer-tab-pill">{customer.bookings}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "stats"}
-                onClick={() => setTab("stats")}
-              >
-                <BarChart3 size={16} />
-                <span>{t("Stats")}</span>
-              </button>
-            </div>
-
-            {tab === "bookings" && <CustomerBookingsTab id={customerId} />}
-            {tab === "stats" && <CustomerStatsTab id={customerId} />}
-            {tab === "info" && (
-              <div className="customer-info-layout">
-                {/* 1. Contact information card */}
-                <div className="customer-card">
-                  <div className="customer-card-header">
-                    <div className="customer-card-title">
-                      <div className="customer-card-icon red">
-                        <UserRound size={20} />
-                      </div>
-                      <div>
-                        <h3>{t("Contact information")}</h3>
-                        <p>{t("Customer identity, phone number, and communication details")}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="customer-card-body">
-                    <div className="customer-fields-grid">
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Full name")}</span>
-                        <div className="customer-field-value customer-name-row">
-                          <span className="customer-avatar-badge">
-                            {customer.firstName[0]?.toUpperCase() ?? ""}
-                            {customer.lastName[0]?.toUpperCase() ?? ""}
-                          </span>
-                          <div className="customer-name-meta">
-                            <strong>
-                              {customer.firstName} {customer.lastName}
-                            </strong>
-                            <span className="customer-tag-pill">
-                              {customer.bookings > 1
-                                ? t("Repeat customer")
-                                : customer.bookings === 1
-                                  ? t("Active customer")
-                                  : t("Lead")}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Phone number")}</span>
-                        <div className="customer-field-value">
-                          {customer.phone ? (
-                            <div className="customer-interactive-value">
-                              <a
-                                href={`tel:${customer.phone}`}
-                                className="customer-action-link"
-                                title={t("Call phone number")}
-                              >
-                                <Phone size={14} />
-                                <span>{customer.phone}</span>
-                              </a>
-                            </div>
-                          ) : (
-                            <span className="customer-empty-text">{t("No phone number")}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Email address")}</span>
-                        <div className="customer-field-value">
-                          {customer.email ? (
-                            <div className="customer-interactive-value">
-                              <a
-                                href={`mailto:${customer.email}`}
-                                className="customer-action-link"
-                                title={t("Send email")}
-                              >
-                                <Mail size={14} />
-                                <span>{customer.email}</span>
-                              </a>
-                            </div>
-                          ) : (
-                            <span className="customer-empty-text">{t("No email provided")}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Booking summary")}</span>
-                        <div className="customer-field-value customer-bookings-field">
-                          <div className="customer-bookings-stat">
-                            <Ticket size={16} className="text-red-600" />
-                            <strong>{customer.bookings}</strong>
-                            <span>{customer.bookings === 1 ? t("booking") : t("bookings")}</span>
-                          </div>
-                          {customer.bookings > 0 && (
-                            <button
-                              type="button"
-                              className="button button-secondary button-sm customer-view-bookings-btn"
-                              onClick={() => setTab("bookings")}
-                            >
-                              <span>{t("View bookings")}</span>
-                              <ArrowUpRight size={13} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Lead & Attribution card */}
-                <div className="customer-card">
-                  <div className="customer-card-header">
-                    <div className="customer-card-title">
-                      <div className="customer-card-icon blue">
-                        <Compass size={20} />
-                      </div>
-                      <div>
-                        <h3>{t("Lead information")}</h3>
-                        <p>{t("Origin channel, lead attributes, address, and notes")}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="customer-card-body">
-                    <div className="customer-fields-grid">
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Lead source")}</span>
-                        <div className="customer-field-value">
-                          <span className="customer-source-badge">
-                            <Compass size={13} />
-                            {formatLeadSource(customer.leadSource)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item">
-                        <span className="customer-field-label">{t("Lead details")}</span>
-                        <div className="customer-field-value">
-                          {customer.leadDetails ? (
-                            <span>{customer.leadDetails}</span>
-                          ) : (
-                            <span className="customer-empty-text">—</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item customer-field-full">
-                        <span className="customer-field-label">{t("Address")}</span>
-                        <div className="customer-field-value">
-                          {customer.address ? (
-                            <div className="customer-address-row">
-                              <MapPin size={15} className="shrink-0 text-slate-400 mt-0.5" />
-                              <span>{customer.address}</span>
-                            </div>
-                          ) : (
-                            <span className="customer-empty-text">{t("No address recorded")}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="customer-field-item customer-field-full">
-                        <span className="customer-field-label">{t("Notes")}</span>
-                        <div className="customer-field-value">
-                          {customer.notes ? (
-                            <div className="customer-notes-box">
-                              <FileText size={15} className="shrink-0 text-slate-400 mt-0.5" />
-                              <p>{customer.notes}</p>
-                            </div>
-                          ) : (
-                            <span className="customer-empty-text">{t("No notes recorded")}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Latest booking preview card */}
-                {customer.latestBooking && (
-                  <div className="customer-card customer-highlight-card">
-                    <div className="customer-card-header">
-                      <div className="customer-card-title">
-                        <div className="customer-card-icon emerald">
-                          <Ticket size={20} />
-                        </div>
-                        <div>
-                          <h3>{t("Latest booking")}</h3>
-                          <p>{t("Most recent reservation for this customer")}</p>
-                        </div>
-                      </div>
-                      <Link
-                        className="button button-primary button-sm"
-                        href={`/dashboard/bookings/${encodeURIComponent(customer.latestBooking.pnr)}`}
+          <div className="customer-detail-grid">
+            <div className="customer-detail-main">
+              <div className="customer-detail-card">
+                <div className="customer-summary-grid">
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">{t("Phone")}</span>
+                    {customer.phone ? (
+                      <a
+                        href={`tel:${customer.phone}`}
+                        className="customer-summary-value"
                       >
-                        <span>{t("Open booking")}</span>
-                        <ArrowUpRight size={14} />
-                      </Link>
+                        {formatPhoneDisplay(customer.phone)}
+                      </a>
+                    ) : (
+                      <span className="customer-summary-value">—</span>
+                    )}
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">{t("Email")}</span>
+                    {customer.email ? (
+                      <a
+                        href={`mailto:${customer.email}`}
+                        className="customer-summary-value"
+                      >
+                        {customer.email}
+                      </a>
+                    ) : (
+                      <span className="customer-summary-value">—</span>
+                    )}
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">
+                      {t("Address")}
+                    </span>
+                    <span className="customer-summary-value">{cityLabel}</span>
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">
+                      {t("Total bookings")}
+                    </span>
+                    <span className="customer-summary-value">
+                      {customer.bookings}
+                    </span>
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">
+                      {t("Total amount")}
+                    </span>
+                    <span className="customer-summary-value">
+                      {formatCompactRupees(customer.totalSpent ?? 0, locale)}
+                    </span>
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">{t("Due")}</span>
+                    <span className="customer-summary-value">
+                      {formatExactRupees(customer.dueAmount ?? 0)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="customer-detail-card">
+                <div className="customer-past-header">
+                  <h2>
+                    {t("Past bookings")}
+                    {bookingsTotal > 0 ? ` (${bookingsTotal})` : ""}
+                  </h2>
+                  <div className="customer-past-actions">
+                    <button
+                      type="button"
+                      className={`customer-icon-circle ${bookingSearchOpen ? "is-active" : ""}`}
+                      aria-label={t("Search")}
+                      onClick={() => setBookingSearchOpen((open) => !open)}
+                    >
+                      <Search size={15} aria-hidden="true" />
+                    </button>
+
+                    <div className="customers-download-wrap" ref={downloadRef}>
+                      <button
+                        type="button"
+                        className="customer-small-download"
+                        disabled={exporting || filteredBookings.length === 0}
+                        aria-expanded={downloadMenuOpen}
+                        onClick={() => setDownloadMenuOpen((open) => !open)}
+                      >
+                        {exporting ? (
+                          <LoaderCircle
+                            size={14}
+                            className="spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Download size={14} aria-hidden="true" />
+                        )}
+                        <span>{t("Download")}</span>
+                      </button>
+                      {downloadMenuOpen && (
+                        <div className="customers-download-menu" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleExportBookings("csv")}
+                          >
+                            CSV (.csv)
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleExportBookings("xlsx")}
+                          >
+                            Excel (.xlsx)
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => void handleExportBookings("pdf")}
+                          >
+                            PDF (.pdf)
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div className="customer-card-body">
-                      <div className="customer-booking-preview-grid">
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("PNR number")}</span>
-                          <span className="customer-pnr-pill">{customer.latestBooking.pnr}</span>
-                        </div>
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Route")}</span>
-                          <strong>{customer.latestBooking.route}</strong>
-                        </div>
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Status")}</span>
-                          <span className={`customer-booking-status ${customer.latestBooking.status.toLowerCase()}`}>
-                            <span className="customer-status-dot" />
-                            {customer.latestBooking.status}
-                          </span>
-                        </div>
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Booked on")}</span>
-                          <span>{new Date(customer.latestBooking.createdAt).toLocaleDateString()}</span>
-                        </div>
-                      </div>
-                    </div>
+                  </div>
+                </div>
+
+                {bookingSearchOpen && (
+                  <div className="customer-past-search-row">
+                    <input
+                      type="search"
+                      value={bookingSearch}
+                      onChange={(event) => setBookingSearch(event.target.value)}
+                      placeholder={t("Search PNR or package")}
+                      aria-label={t("Search PNR or package")}
+                    />
                   </div>
                 )}
 
-                {/* 4. Interested trip card */}
-                {customer.trip && (
-                  <div className="customer-card customer-trip-card">
-                    <div className="customer-card-header">
-                      <div className="customer-card-title">
-                        <div className="customer-card-icon amber">
-                          <Bus size={20} />
-                        </div>
-                        <div>
-                          <h3>{t("Interested trip")}</h3>
-                          <p>{t("Customer expressed interest in this upcoming trip")}</p>
-                        </div>
-                      </div>
-                      <Link
-                        className="button button-secondary button-sm"
-                        href={`/dashboard/trips/${customer.trip.id}`}
-                      >
-                        <span>{t("View trip")}</span>
-                        <ArrowUpRight size={14} />
-                      </Link>
-                    </div>
-                    <div className="customer-card-body">
-                      <div className="customer-booking-preview-grid">
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Trip code")}</span>
-                          <span className="font-semibold text-slate-800">{customer.trip.tripCode}</span>
-                        </div>
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Route")}</span>
-                          <span>{customer.trip.route}</span>
-                        </div>
-                        <div className="customer-booking-preview-item">
-                          <span className="customer-field-label">{t("Travel date")}</span>
-                          <span>{customer.trip.travelDate.slice(0, 10)}</span>
-                        </div>
-                      </div>
-                      <small className="customer-trip-disclaimer">
-                        {t("Trip interest only; this does not reserve seats or create a confirmed booking.")}
-                      </small>
-                    </div>
-                  </div>
+                {filteredBookings.length === 0 ? (
+                  <p className="customers-subtitle">
+                    {t("No past bookings yet")}
+                  </p>
+                ) : (
+                  <table className="customer-past-table">
+                    <thead>
+                      <tr>
+                        <th>{t("PNR")}</th>
+                        <th>{t("Tour package")}</th>
+                        <th>{t("Amount")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredBookings.map((booking) => (
+                        <tr key={booking.id}>
+                          <td>
+                            <Link
+                              href={`/dashboard/bookings/${encodeURIComponent(booking.pnr)}`}
+                              className="customer-pnr-link"
+                            >
+                              {booking.pnr}
+                            </Link>
+                          </td>
+                          <td>
+                            {booking.trip.route.source} →{" "}
+                            {booking.trip.route.destination}
+                          </td>
+                          <td className="customers-amount-cell">
+                            {formatExactRupees(booking.totalAmount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 )}
               </div>
-            )}
-          </>
+            </div>
+
+            <aside className="customer-actions-card">
+              <h2>{t("What's next?")}</h2>
+
+              {canManage && (
+                <Link
+                  href="/dashboard/bookings/new"
+                  className="customer-action-pill is-primary"
+                >
+                  <Ticket size={16} aria-hidden="true" />
+                  <span>{t("New booking")}</span>
+                </Link>
+              )}
+
+              <div className="icon-actions-group">
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!waHref}
+                  className="icon-action-btn is-lg is-whatsapp"
+                  title={t("Send WhatsApp")}
+                  aria-label={t("Send WhatsApp")}
+                >
+                  <WhatsAppIcon size={17} />
+                </a>
+
+                {canManage && (
+                  <>
+                    <Link
+                      href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}
+                      className="icon-action-btn is-lg is-edit"
+                      title={t("Edit details")}
+                      aria-label={t("Edit details")}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                    </Link>
+
+                    <button
+                      type="button"
+                      className="icon-action-btn is-lg is-danger"
+                      disabled={deleting}
+                      title={t("Remove customer")}
+                      aria-label={t("Remove customer")}
+                      onClick={() => setConfirmRemoveOpen(true)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </aside>
+          </div>
         )
       )}
-    </RecordPage>
+
+      {confirmRemoveOpen && (
+        <div
+          className="customer-delete-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-customer-title"
+        >
+          <div className="customer-delete-dialog">
+            <div className="customer-delete-icon">
+              <Trash2 size={20} aria-hidden="true" />
+            </div>
+            <div>
+              <h3 id="remove-customer-title">{t("Remove this customer?")}</h3>
+              <p>
+                {t(
+                  "Booking records will stay intact. Only removed from customer list.",
+                )}
+              </p>
+            </div>
+            <div className="customer-delete-actions">
+              <button
+                type="button"
+                className="customer-delete-confirm-btn"
+                disabled={deleting}
+                onClick={() => void confirmRemove()}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>{deleting ? t("Loading…") : t("Yes, remove")}</span>
+              </button>
+              <button
+                type="button"
+                className="customer-delete-keep-btn"
+                disabled={deleting}
+                onClick={() => setConfirmRemoveOpen(false)}
+              >
+                {t("Keep")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
