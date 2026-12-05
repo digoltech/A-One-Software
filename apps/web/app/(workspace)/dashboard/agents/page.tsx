@@ -1,4 +1,5 @@
-import { ManagementPage } from "../../../../src/features/management/ManagementPage";
+import { TeamHubView } from "../../../../src/features/management/TeamHubView";
+
 export default function Page() {
-  return <ManagementPage resource="agents" />;
+  return <TeamHubView />;
 }
