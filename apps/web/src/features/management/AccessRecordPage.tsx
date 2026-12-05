@@ -8,10 +8,12 @@ import {
   ArrowLeft,
   Check,
   Download,
+  Eye,
   LoaderCircle,
   Pencil,
   Plus,
   Search,
+  Shield,
 } from "lucide-react";
 import {
   customizeWorkspaceMember,
@@ -312,10 +314,11 @@ export function AccessRecordPage({
             <div className="team-header-actions">
               <Link
                 href={`/dashboard/roles/${encodeURIComponent(currentRole.id)}/edit`}
-                className="team-outline-pill"
+                className="icon-action-btn is-lg is-edit"
+                title={t("Edit")}
+                aria-label={`${t("Edit")} ${currentRole.name}`}
               >
-                <Pencil size={15} aria-hidden="true" />
-                <span>{t("Edit")}</span>
+                <Pencil size={16} aria-hidden="true" />
               </Link>
               <Link
                 href={`/dashboard/team/new?roleId=${encodeURIComponent(currentRole.id)}`}
@@ -496,12 +499,24 @@ export function AccessRecordPage({
                               </span>
                             </td>
                             <td>
-                              <Link
-                                href={`/dashboard/roles/members/${encodeURIComponent(member.id)}/edit`}
-                                className="team-soft-pink-pill"
-                              >
-                                {t("Access")}
-                              </Link>
+                              <div className="icon-actions-group">
+                                <Link
+                                  href={`/dashboard/team/${encodeURIComponent(member.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${member.firstName} ${member.lastName}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                <Link
+                                  href={`/dashboard/roles/members/${encodeURIComponent(member.id)}/edit`}
+                                  className="icon-action-btn is-soft-brand"
+                                  title={t("Access")}
+                                  aria-label={`${t("Access")} ${member.firstName} ${member.lastName}`}
+                                >
+                                  <Shield size={15} aria-hidden="true" />
+                                </Link>
+                              </div>
                             </td>
                           </tr>
                         );

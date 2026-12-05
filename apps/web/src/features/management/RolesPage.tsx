@@ -8,7 +8,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Download,
+  Eye,
   LoaderCircle,
+  Pencil,
   Plus,
   Search,
   Shield,
@@ -368,17 +370,18 @@ export function RolesPage() {
         <div className="team-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="team-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting || filteredRoles.length === 0}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="team-download-menu" role="menu">
@@ -422,12 +425,14 @@ export function RolesPage() {
 
         <button
           type="button"
-          className={`team-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={moreOpen}
+          aria-label={t("Filter")}
+          title={t("Filter")}
+          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("More")}</span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -474,13 +479,14 @@ export function RolesPage() {
           <div className="team-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="team-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="team-download-menu" role="menu">
@@ -512,22 +518,25 @@ export function RolesPage() {
           {canManageRoles && (
             <button
               type="button"
-              className="team-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={deletableSelected.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => void handleBulkDelete()}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="team-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -630,31 +639,35 @@ export function RolesPage() {
                       </td>
                       <td>{capabilities}</td>
                       <td>
-                        <div className="team-row-actions">
+                        <div className="icon-actions-group">
                           <Link
                             href={`/dashboard/roles/${encodeURIComponent(role.id)}`}
-                            className="team-soft-pink-pill"
+                            className="icon-action-btn is-view"
+                            title={t("View")}
+                            aria-label={`${t("View")} ${role.name}`}
                           >
-                            {t("Open")}
+                            <Eye size={15} aria-hidden="true" />
                           </Link>
                           {canManageRoles && (
                             <Link
                               href={`/dashboard/roles/${encodeURIComponent(role.id)}/edit`}
-                              className="team-small-neutral-pill"
+                              className="icon-action-btn is-edit"
+                              title={t("Edit")}
+                              aria-label={`${t("Edit")} ${role.name}`}
                             >
-                              {t("Edit")}
+                              <Pencil size={15} aria-hidden="true" />
                             </Link>
                           )}
                           {canManageRoles && !role.isSystem && (
                             <button
                               type="button"
-                              className="team-small-danger-pill"
+                              className="icon-action-btn is-danger"
                               disabled={bulkDeleting}
                               aria-label={`${t("Delete")} ${role.name}`}
                               title={t("Delete")}
                               onClick={() => void handleDeleteSingleRole(role)}
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              <Trash2 size={15} aria-hidden="true" />
                             </button>
                           )}
                         </div>

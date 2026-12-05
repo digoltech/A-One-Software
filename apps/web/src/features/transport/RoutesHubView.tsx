@@ -7,8 +7,10 @@ import {
   ArrowUp,
   ArrowUpDown,
   Download,
+  Eye,
   LoaderCircle,
   MapPin,
+  Pencil,
   Plus,
   Search,
   SlidersHorizontal,
@@ -24,6 +26,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { parseRouteMeta, routeDisplayLabel } from "./route-formatters";
 import "../../styles/routes-hub.css";
@@ -35,6 +38,7 @@ const PAGE_SIZE = 15;
 export function RoutesHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches, employees } = useAgencyBranchesAndEmployees();
 
@@ -312,6 +316,32 @@ export function RoutesHubView() {
     }
   }
 
+  async function handleDeleteSingleRoute(route: Route) {
+    if (bulkDeleting) return;
+    const label = routeDisplayLabel(route);
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: label,
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      const preview = await getDeletionPreview("routes", route.id);
+      await deleteTransportRecord("routes", route.id, preview.version);
+      setSelectedIds((prev) => prev.filter((id) => id !== route.id));
+      await loadRoutes();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove route",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -372,17 +402,18 @@ export function RoutesHubView() {
         <div className="routes-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="routes-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="routes-download-menu" role="menu">
@@ -446,15 +477,14 @@ export function RoutesHubView() {
 
         <button
           type="button"
-          className={`routes-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={moreOpen}
+          aria-label={t("Filter")}
+          title={t("Filter")}
+          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("More")}</span>
-          {hasAdvancedFilter && (
-            <span className="routes-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -505,13 +535,14 @@ export function RoutesHubView() {
           <div className="routes-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="routes-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="routes-download-menu" role="menu">
@@ -543,22 +574,25 @@ export function RoutesHubView() {
           {canManageRoutes && (
             <button
               type="button"
-              className="routes-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={selectedIds.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => setConfirmBulkOpen(true)}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="routes-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -642,6 +676,7 @@ export function RoutesHubView() {
                         {renderSortIcon("status")}
                       </button>
                     </th>
+                    <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -690,6 +725,42 @@ export function RoutesHubView() {
                           >
                             {isActive ? t("Active") : t("Inactive")}
                           </span>
+                        </td>
+                        <td>
+                          <div className="icon-actions-group">
+                            <Link
+                              href={`/dashboard/routes/${encodeURIComponent(route.id)}`}
+                              className="icon-action-btn is-view"
+                              title={t("View")}
+                              aria-label={`${t("View")} ${label}`}
+                            >
+                              <Eye size={15} aria-hidden="true" />
+                            </Link>
+                            {canManageRoutes && (
+                              <Link
+                                href={`/dashboard/routes/${encodeURIComponent(route.id)}/edit`}
+                                className="icon-action-btn is-edit"
+                                title={t("Edit")}
+                                aria-label={`${t("Edit")} ${label}`}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                              </Link>
+                            )}
+                            {canManageRoutes && (
+                              <button
+                                type="button"
+                                className="icon-action-btn is-danger"
+                                disabled={bulkDeleting}
+                                title={t("Delete")}
+                                aria-label={`${t("Delete")} ${label}`}
+                                onClick={() =>
+                                  void handleDeleteSingleRoute(route)
+                                }
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

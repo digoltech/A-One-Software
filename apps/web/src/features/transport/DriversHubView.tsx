@@ -8,7 +8,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Download,
+  Eye,
   LoaderCircle,
+  Pencil,
   Plus,
   Search,
   SlidersHorizontal,
@@ -27,6 +29,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import {
   driverFullName,
@@ -43,6 +46,7 @@ const PAGE_SIZE = 15;
 export function DriversHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
 
@@ -352,6 +356,32 @@ export function DriversHubView() {
     }
   }
 
+  async function handleDeleteSingleDriver(driver: Driver) {
+    if (bulkDeleting) return;
+    const fullName = driverFullName(driver);
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: fullName || driver.licenseNumber,
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      const preview = await getDeletionPreview("drivers", driver.id);
+      await deleteTransportRecord("drivers", driver.id, preview.version);
+      setSelectedIds((prev) => prev.filter((id) => id !== driver.id));
+      await loadDrivers();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove driver",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -421,17 +451,18 @@ export function DriversHubView() {
         <div className="fleet-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="fleet-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="fleet-download-menu" role="menu">
@@ -492,15 +523,14 @@ export function DriversHubView() {
 
         <button
           type="button"
-          className={`fleet-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={moreOpen}
+          aria-label={t("Filter")}
+          title={t("Filter")}
+          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("More")}</span>
-          {hasAdvancedFilter && (
-            <span className="fleet-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -570,13 +600,14 @@ export function DriversHubView() {
           <div className="fleet-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="fleet-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="fleet-download-menu" role="menu">
@@ -608,22 +639,25 @@ export function DriversHubView() {
           {canDeleteDriver && (
             <button
               type="button"
-              className="fleet-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={selectedIds.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => setConfirmBulkOpen(true)}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="fleet-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -716,6 +750,7 @@ export function DriversHubView() {
                         {renderSortIcon("status")}
                       </button>
                     </th>
+                    <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -761,6 +796,42 @@ export function DriversHubView() {
                           >
                             {pill.label}
                           </span>
+                        </td>
+                        <td>
+                          <div className="icon-actions-group">
+                            <Link
+                              href={`/dashboard/drivers/${encodeURIComponent(driver.id)}`}
+                              className="icon-action-btn is-view"
+                              title={t("View")}
+                              aria-label={`${t("View")} ${fullName}`}
+                            >
+                              <Eye size={15} aria-hidden="true" />
+                            </Link>
+                            {canCreateDriver && (
+                              <Link
+                                href={`/dashboard/drivers/${encodeURIComponent(driver.id)}/edit`}
+                                className="icon-action-btn is-edit"
+                                title={t("Edit")}
+                                aria-label={`${t("Edit")} ${fullName}`}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                              </Link>
+                            )}
+                            {canDeleteDriver && (
+                              <button
+                                type="button"
+                                className="icon-action-btn is-danger"
+                                disabled={bulkDeleting}
+                                title={t("Delete")}
+                                aria-label={`${t("Delete")} ${fullName}`}
+                                onClick={() =>
+                                  void handleDeleteSingleDriver(driver)
+                                }
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

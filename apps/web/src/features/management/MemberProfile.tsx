@@ -228,38 +228,44 @@ export function MemberProfile({ id }: { id: string }) {
                 <div className="member-actions-row">
                   <Link
                     href={`/dashboard/team/${encodeURIComponent(member.id)}/edit`}
-                    className="team-small-neutral-pill"
+                    className="icon-action-btn is-lg is-edit"
+                    title={t("Edit details")}
+                    aria-label={t("Edit details")}
                   >
-                    <Pencil size={14} aria-hidden="true" />
-                    <span>{t("Edit details")}</span>
+                    <Pencil size={16} aria-hidden="true" />
                   </Link>
 
                   <Link
                     href={`/dashboard/roles/members/${encodeURIComponent(member.id)}/edit`}
-                    className="team-soft-pink-pill"
-                    style={{ minHeight: 36, padding: "0 16px", fontSize: 13 }}
+                    className="icon-action-btn is-lg is-soft-brand"
+                    title={t("Change access")}
+                    aria-label={t("Change access")}
                   >
-                    <Shield size={14} aria-hidden="true" />
-                    <span>{t("Change access")}</span>
+                    <Shield size={16} aria-hidden="true" />
                   </Link>
 
                   {member.id !== user?.id && (
                     <button
                       type="button"
-                      className="team-small-danger-pill"
+                      className={`icon-action-btn is-lg ${member.status === "ACTIVE" ? "is-danger" : "is-restore"}`}
                       disabled={statusBusy}
+                      title={
+                        member.status === "ACTIVE"
+                          ? t("Close account")
+                          : t("Active")
+                      }
+                      aria-label={
+                        member.status === "ACTIVE"
+                          ? t("Close account")
+                          : t("Active")
+                      }
                       onClick={() => void toggleStatus()}
                     >
                       {member.status === "ACTIVE" ? (
-                        <X size={14} aria-hidden="true" />
+                        <X size={16} aria-hidden="true" />
                       ) : (
-                        <Check size={14} aria-hidden="true" />
+                        <Check size={16} aria-hidden="true" />
                       )}
-                      <span>
-                        {member.status === "ACTIVE"
-                          ? t("Close account")
-                          : t("Active")}
-                      </span>
                     </button>
                   )}
                 </div>

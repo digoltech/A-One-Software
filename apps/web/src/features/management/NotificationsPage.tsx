@@ -624,19 +624,21 @@ export function NotificationsPage({
         <div className="notifications-header-actions">
           <Link
             href="/dashboard/notifications/settings"
-            className="notifications-settings-pill"
+            className="icon-action-btn is-lg"
+            title={t("Settings")}
+            aria-label={t("Settings")}
           >
-            <Settings size={16} aria-hidden="true" />
-            <span>{t("Settings")}</span>
+            <Settings size={17} aria-hidden="true" />
           </Link>
           <button
             type="button"
-            className="notifications-mark-all-pill"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={busy === "mark-all" || unreadCount === 0}
+            title={t("Mark all read")}
+            aria-label={t("Mark all read")}
             onClick={() => void handleMarkAllRead()}
           >
-            <Check size={16} aria-hidden="true" />
-            <span>{t("Mark all read")}</span>
+            <Check size={17} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -678,26 +680,25 @@ export function NotificationsPage({
 
         <button
           type="button"
-          className={`notifications-toolbar-btn${filtersOpen || hasAdvancedFilters ? " is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filtersOpen || hasAdvancedFilters ? "is-active" : ""}`}
           onClick={() => setFiltersOpen((open) => !open)}
           aria-expanded={filtersOpen}
+          title={t("Filter")}
+          aria-label={t("Filter")}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("Filter")}</span>
-          {hasAdvancedFilters && (
-            <span className="notifications-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
 
         <div className="notifications-download-wrap" ref={downloadMenuRef}>
           <button
             type="button"
-            className="notifications-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
+            title={exporting ? t("Exporting…") : t("Download")}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
+            <Download size={16} aria-hidden="true" />
           </button>
           {downloadMenuOpen && (
             <div className="notifications-download-menu" role="menu">
@@ -963,12 +964,13 @@ export function NotificationsPage({
               <>
                 <button
                   type="button"
-                  className="notifications-bulk-btn"
+                  className="icon-action-btn"
                   disabled={!!busy}
+                  title={t("Mark read")}
+                  aria-label={t("Mark read")}
                   onClick={() => void handleBulkRead()}
                 >
-                  <Check size={14} />
-                  <span>{t("Mark read")}</span>
+                  <Check size={15} aria-hidden="true" />
                 </button>
                 <div
                   className="notifications-download-wrap"
@@ -976,12 +978,13 @@ export function NotificationsPage({
                 >
                   <button
                     type="button"
-                    className="notifications-bulk-btn"
+                    className="icon-action-btn"
                     disabled={exporting}
+                    title={t("Download selected")}
+                    aria-label={t("Download selected")}
                     onClick={() => setBulkDownloadOpen((open) => !open)}
                   >
-                    <Download size={14} />
-                    <span>{t("Download selected")}</span>
+                    <Download size={15} aria-hidden="true" />
                   </button>
                   {bulkDownloadOpen && (
                     <div className="notifications-download-menu" role="menu">
@@ -1011,33 +1014,37 @@ export function NotificationsPage({
                 </div>
                 <button
                   type="button"
-                  className="notifications-bulk-btn is-danger"
+                  className="icon-action-btn is-danger"
                   disabled={!!busy}
+                  title={t("Delete")}
+                  aria-label={t("Delete")}
                   onClick={() =>
                     setConfirmDelete({ mode: "bulk", ids: [...selectedIds] })
                   }
                 >
-                  <Trash2 size={14} />
-                  <span>{t("Delete")}</span>
+                  <Trash2 size={15} aria-hidden="true" />
                 </button>
               </>
             ) : (
               <button
                 type="button"
-                className="notifications-bulk-btn"
+                className="icon-action-btn is-restore"
                 disabled={!!busy}
+                title={t("Restore")}
+                aria-label={t("Restore")}
                 onClick={() => void handleBulkRestore()}
               >
-                <RotateCcw size={14} />
-                <span>{t("Restore")}</span>
+                <RotateCcw size={15} aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
-              className="notifications-bulk-btn"
+              className="icon-action-btn"
+              title={t("Clear selection")}
+              aria-label={t("Clear selection")}
               onClick={() => setSelectedIds([])}
             >
-              {t("Clear selection")}
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
         </div>

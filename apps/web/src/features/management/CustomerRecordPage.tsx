@@ -428,38 +428,43 @@ export function CustomerRecordPage({ id }: { id: string }) {
                 </Link>
               )}
 
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-disabled={!waHref}
-                className={`customer-action-pill is-whatsapp ${!waHref ? "is-disabled" : ""}`}
-              >
-                <WhatsAppIcon size={17} />
-                <span>{t("Send WhatsApp")}</span>
-              </a>
+              <div className="icon-actions-group">
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!waHref}
+                  className="icon-action-btn is-lg is-whatsapp"
+                  title={t("Send WhatsApp")}
+                  aria-label={t("Send WhatsApp")}
+                >
+                  <WhatsAppIcon size={17} />
+                </a>
 
-              {canManage && (
-                <>
-                  <Link
-                    href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}
-                    className="customer-action-pill is-outline"
-                  >
-                    <Pencil size={15} aria-hidden="true" />
-                    <span>{t("Edit details")}</span>
-                  </Link>
+                {canManage && (
+                  <>
+                    <Link
+                      href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}
+                      className="icon-action-btn is-lg is-edit"
+                      title={t("Edit details")}
+                      aria-label={t("Edit details")}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                    </Link>
 
-                  <button
-                    type="button"
-                    className="customer-action-pill is-danger-outline"
-                    disabled={deleting}
-                    onClick={() => setConfirmRemoveOpen(true)}
-                  >
-                    <Trash2 size={15} aria-hidden="true" />
-                    <span>{t("Remove customer")}</span>
-                  </button>
-                </>
-              )}
+                    <button
+                      type="button"
+                      className="icon-action-btn is-lg is-danger"
+                      disabled={deleting}
+                      title={t("Remove customer")}
+                      aria-label={t("Remove customer")}
+                      onClick={() => setConfirmRemoveOpen(true)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </div>
             </aside>
           </div>
         )

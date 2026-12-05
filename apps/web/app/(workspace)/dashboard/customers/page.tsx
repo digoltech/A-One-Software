@@ -7,7 +7,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Download,
+  Eye,
   LoaderCircle,
+  Pencil,
   Plus,
   Search,
   SlidersHorizontal,
@@ -26,6 +28,8 @@ import {
   useTranslations,
 } from "../../../../src/i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../../../src/ui/useAgencyBranchesAndEmployees";
+import { useConfirmation } from "../../../../src/ui/ConfirmationModal";
+import { WhatsAppIcon } from "../../../../src/ui/WhatsAppIcon";
 import {
   downloadTable,
   type ExportFormat,
@@ -36,6 +40,7 @@ import {
   formatPhoneDisplay,
   fullNameOf,
   getCityLabel,
+  toWhatsAppDigits,
 } from "../../../../src/features/management/customer-formatters";
 import "../../../../src/styles/customers-hub.css";
 
@@ -47,6 +52,7 @@ const PAGE_SIZE = 15;
 export default function CustomersPage() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
 
   const [rows, setRows] = useState<CustomerRecord[]>([]);
@@ -353,6 +359,30 @@ export default function CustomersPage() {
     }
   }
 
+  async function handleDeleteSingleCustomer(customer: CustomerRecord) {
+    if (bulkDeleting) return;
+    const accepted = await confirm({
+      title: t("Remove this customer?"),
+      description: fullNameOf(customer) || customer.phone || "",
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      await deleteCustomer(customer.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== customer.id));
+      await loadCustomers();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove customer",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -416,17 +446,18 @@ export default function CustomersPage() {
         <div className="customers-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="customers-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="customers-download-menu" role="menu">
@@ -504,15 +535,14 @@ export default function CustomersPage() {
 
         <button
           type="button"
-          className={`customers-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={moreOpen}
+          aria-label={t("Filter")}
+          title={t("Filter")}
+          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("More")}</span>
-          {hasAdvancedFilter && (
-            <span className="customers-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -581,13 +611,14 @@ export default function CustomersPage() {
           <div className="customers-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="customers-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="customers-download-menu" role="menu">
@@ -619,22 +650,25 @@ export default function CustomersPage() {
           {canManage && (
             <button
               type="button"
-              className="customers-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={selectedIds.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => setConfirmBulkOpen(true)}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="customers-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -736,6 +770,7 @@ export default function CustomersPage() {
                         {renderSortIcon("totalSpent")}
                       </button>
                     </th>
+                    <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -784,6 +819,54 @@ export default function CustomersPage() {
                             customer.totalSpent ?? 0,
                             locale,
                           )}
+                        </td>
+                        <td>
+                          <div className="icon-actions-group">
+                            <Link
+                              href={`/dashboard/customers/${encodeURIComponent(customer.id)}`}
+                              className="icon-action-btn is-view"
+                              title={t("View")}
+                              aria-label={`${t("View")} ${name}`}
+                            >
+                              <Eye size={15} aria-hidden="true" />
+                            </Link>
+                            {canManage && (
+                              <Link
+                                href={`/dashboard/customers/${encodeURIComponent(customer.id)}/edit`}
+                                className="icon-action-btn is-edit"
+                                title={t("Edit")}
+                                aria-label={`${t("Edit")} ${name}`}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                              </Link>
+                            )}
+                            {toWhatsAppDigits(customer.phone) && (
+                              <a
+                                href={`https://wa.me/${toWhatsAppDigits(customer.phone)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="icon-action-btn is-whatsapp"
+                                title={t("Send WhatsApp")}
+                                aria-label={`${t("Send WhatsApp")} ${name}`}
+                              >
+                                <WhatsAppIcon size={15} />
+                              </a>
+                            )}
+                            {canManage && (
+                              <button
+                                type="button"
+                                className="icon-action-btn is-danger"
+                                disabled={bulkDeleting}
+                                title={t("Delete")}
+                                aria-label={`${t("Delete")} ${name}`}
+                                onClick={() =>
+                                  void handleDeleteSingleCustomer(customer)
+                                }
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

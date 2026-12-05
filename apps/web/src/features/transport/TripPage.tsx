@@ -1325,15 +1325,14 @@ export function TripPage({
               <div className="trips-bulk-wrap" ref={selectedDownloadRef}>
                 <button
                   type="button"
-                  className="trips-bulk-btn"
+                  className="icon-action-btn"
                   disabled={selectedIds.length === 0 || exporting}
                   aria-expanded={selectedDownloadOpen}
+                  title="Download selected"
+                  aria-label="Download selected"
                   onClick={() => setSelectedDownloadOpen((current) => !current)}
                 >
-                  <Download size={14} aria-hidden="true" />
-                  <span>
-                    <Translate text="Download selected" />
-                  </span>
+                  <Download size={15} aria-hidden="true" />
                 </button>
                 {selectedDownloadOpen && (
                   <div className="trips-download-menu" role="menu">
@@ -1375,14 +1374,13 @@ export function TripPage({
 
               <button
                 type="button"
-                className="trips-bulk-btn"
+                className="icon-action-btn"
                 disabled={selectedIds.length === 0}
+                title="Clear selection"
+                aria-label="Clear selection"
                 onClick={clearSelection}
               >
-                <X size={14} aria-hidden="true" />
-                <span>
-                  <Translate text="Clear selection" />
-                </span>
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
           </div>

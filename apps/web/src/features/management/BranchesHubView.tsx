@@ -8,7 +8,9 @@ import {
   ArrowUpDown,
   Building2,
   Download,
+  Eye,
   LoaderCircle,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -21,6 +23,7 @@ import {
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import "../../styles/branches-hub.css";
 
@@ -31,6 +34,7 @@ const PAGE_SIZE = 15;
 export function BranchesHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const confirm = useConfirmation();
   const { user } = useAuth();
 
   const [rows, setRows] = useState<ManagementRecord[]>([]);
@@ -312,6 +316,30 @@ export function BranchesHubView() {
     }
   }
 
+  async function handleDeleteSingleBranch(branch: ManagementRecord) {
+    if (bulkDeleting) return;
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: String(branch.name ?? ""),
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      await deleteManagementRecord("branches", branch.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== branch.id));
+      await loadBranches();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove branch",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -375,17 +403,18 @@ export function BranchesHubView() {
         <div className="branches-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="branches-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="branches-download-menu" role="menu">
@@ -473,13 +502,14 @@ export function BranchesHubView() {
           <div className="branches-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="branches-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="branches-download-menu" role="menu">
@@ -511,22 +541,25 @@ export function BranchesHubView() {
           {canDelete && (
             <button
               type="button"
-              className="branches-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={selectedIds.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => setConfirmBulkOpen(true)}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="branches-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -628,6 +661,7 @@ export function BranchesHubView() {
                         {renderSortIcon("status")}
                       </button>
                     </th>
+                    <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -669,6 +703,42 @@ export function BranchesHubView() {
                           >
                             {isActive ? t("Active") : t("Closed")}
                           </span>
+                        </td>
+                        <td>
+                          <div className="icon-actions-group">
+                            <Link
+                              href={`/dashboard/branches/${encodeURIComponent(branch.id)}`}
+                              className="icon-action-btn is-view"
+                              title={t("View")}
+                              aria-label={`${t("View")} ${name}`}
+                            >
+                              <Eye size={15} aria-hidden="true" />
+                            </Link>
+                            {canCreate && (
+                              <Link
+                                href={`/dashboard/branches/${encodeURIComponent(branch.id)}/edit`}
+                                className="icon-action-btn is-edit"
+                                title={t("Edit")}
+                                aria-label={`${t("Edit")} ${name}`}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                              </Link>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                className="icon-action-btn is-danger"
+                                disabled={bulkDeleting}
+                                title={t("Delete")}
+                                aria-label={`${t("Delete")} ${name}`}
+                                onClick={() =>
+                                  void handleDeleteSingleBranch(branch)
+                                }
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

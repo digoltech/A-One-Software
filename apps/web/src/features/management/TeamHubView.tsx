@@ -7,7 +7,9 @@ import {
   ArrowUp,
   ArrowUpDown,
   Download,
+  Eye,
   LoaderCircle,
+  Pencil,
   Plus,
   Search,
   Shield,
@@ -358,6 +360,31 @@ export function TeamHubView() {
     }
   }
 
+  async function handleDeleteSingleMember(member: ManagementRecord) {
+    if (bulkDeleting) return;
+    const name = `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim();
+    const accepted = await confirm({
+      title: t("Remove selected?"),
+      description: name || member.email || "",
+      confirmLabel: t("Yes, remove"),
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      await deleteAgent(member.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== member.id));
+      await loadMembers();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove member",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -426,17 +453,18 @@ export function TeamHubView() {
         <div className="team-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="team-download-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
+            aria-label={exporting ? t("Exporting…") : t("Download")}
+            title={exporting ? t("Exporting…") : t("Download")}
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <LoaderCircle size={17} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={15} aria-hidden="true" />
+              <Download size={17} aria-hidden="true" />
             )}
-            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           {downloadMenuOpen && (
             <div className="team-download-menu" role="menu">
@@ -520,12 +548,14 @@ export function TeamHubView() {
 
         <button
           type="button"
-          className={`team-more-btn ${moreOpen ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${moreOpen ? "is-active" : ""}`}
           aria-expanded={moreOpen}
+          aria-label={t("Filter")}
+          title={t("Filter")}
+          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>{t("More")}</span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -556,13 +586,14 @@ export function TeamHubView() {
           <div className="team-bulk-wrap" ref={selectedDownloadRef}>
             <button
               type="button"
-              className="team-bulk-btn"
+              className="icon-action-btn"
               disabled={selectedIds.length === 0 || exporting}
               aria-expanded={selectedMenuOpen}
+              aria-label={t("Download selected")}
+              title={t("Download selected")}
               onClick={() => setSelectedMenuOpen((open) => !open)}
             >
-              <Download size={14} aria-hidden="true" />
-              <span>{t("Download selected")}</span>
+              <Download size={15} aria-hidden="true" />
             </button>
             {selectedMenuOpen && selectedIds.length > 0 && (
               <div className="team-download-menu" role="menu">
@@ -594,22 +625,25 @@ export function TeamHubView() {
           {canDeleteMember && (
             <button
               type="button"
-              className="team-bulk-btn is-danger"
+              className="icon-action-btn is-danger"
               disabled={selectedIds.length === 0 || bulkDeleting}
+              aria-label={t("Delete")}
+              title={t("Delete")}
               onClick={() => void handleBulkDelete()}
             >
-              <Trash2 size={14} aria-hidden="true" />
-              <span>{t("Delete")}</span>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
-            className="team-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedIds.length === 0}
+            aria-label={t("Clear selection")}
+            title={t("Clear selection")}
             onClick={() => setSelectedIds([])}
           >
-            {t("Clear selection")}
+            <X size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -739,12 +773,40 @@ export function TeamHubView() {
                         </span>
                       </td>
                       <td>
-                        <Link
-                          href={`/dashboard/team/${encodeURIComponent(member.id)}`}
-                          className="team-soft-pink-pill"
-                        >
-                          {t("Open")}
-                        </Link>
+                        <div className="icon-actions-group">
+                          <Link
+                            href={`/dashboard/team/${encodeURIComponent(member.id)}`}
+                            className="icon-action-btn is-view"
+                            title={t("View")}
+                            aria-label={`${t("View")} ${fullName || member.email || ""}`}
+                          >
+                            <Eye size={15} aria-hidden="true" />
+                          </Link>
+                          {canManageRoles && (
+                            <Link
+                              href={`/dashboard/team/${encodeURIComponent(member.id)}/edit`}
+                              className="icon-action-btn is-edit"
+                              title={t("Edit")}
+                              aria-label={`${t("Edit")} ${fullName || member.email || ""}`}
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                            </Link>
+                          )}
+                          {canDeleteMember && member.id !== user?.id && (
+                            <button
+                              type="button"
+                              className="icon-action-btn is-danger"
+                              disabled={bulkDeleting}
+                              title={t("Delete")}
+                              aria-label={`${t("Delete")} ${fullName || member.email || ""}`}
+                              onClick={() =>
+                                void handleDeleteSingleMember(member)
+                              }
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
