@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { LocationInput } from "../../ui/LocationInput";
 import type { Stop } from "../auth/services/api-client";
 import "../../styles/route-stops.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export type StopDraft = {
   name: string;
@@ -170,7 +171,7 @@ export function StopEditorDialog({
             <span>
               Category <b aria-hidden="true">*</b>
             </span>
-            <select
+            <CustomSelect
               required
               value={category}
               onChange={(event) =>
@@ -180,18 +181,18 @@ export function StopEditorDialog({
               <option value="STOP">Route stop</option>
               <option value="REST_STOP">Rest stop</option>
               <option value="HOTEL">Hotel</option>
-            </select>
+            </CustomSelect>
           </label>
           {initialStop && (
             <label>
               <span>Status</span>
-              <select
+              <CustomSelect
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
               >
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
-              </select>
+              </CustomSelect>
             </label>
           )}
           <div className="route-stop-form-section">Timing</div>
