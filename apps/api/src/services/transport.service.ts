@@ -38,6 +38,9 @@ export type ListQuery = {
   period?: "week" | "month" | "upcoming";
   departureAfter?: string;
   type?: string;
+  city?: string;
+  sortBy?: string;
+  sortDirection?: "asc" | "desc";
   employee?: string;
 };
 
@@ -511,15 +514,42 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
     : {};
   const where: Prisma.OperatorWhereInput = {
     ...visibilityWhere(query.visibility),
+    ...(query.city?.trim()
+      ? { address: { contains: query.city.trim(), mode: "insensitive" } }
+      : {}),
+    ...(query.status === "PAUSED"
+      ? { notes: { contains: "[STATUS:PAUSED]", mode: "insensitive" } }
+      : query.status === "ACTIVE"
+        ? {
+            NOT: {
+              notes: { contains: "[STATUS:PAUSED]", mode: "insensitive" },
+            },
+          }
+        : {}),
     ...(query.search
-      ? { name: { contains: query.search, mode: "insensitive" } }
+      ? {
+          OR: [
+            { name: { contains: query.search, mode: "insensitive" } },
+            { contactPhone: { contains: query.search, mode: "insensitive" } },
+            { address: { contains: query.search, mode: "insensitive" } },
+          ],
+        }
       : {}),
   };
+  const empIds = await employeeEntityIds("Operator", query.employee);
+  if (empIds) where.id = { in: empIds };
+  const dir: Prisma.SortOrder = query.sortDirection === "desc" ? "desc" : "asc";
+  const orderBy: Prisma.OperatorOrderByWithRelationInput[] =
+    query.sortBy === "phone"
+      ? [{ contactPhone: dir }, { name: "asc" }]
+      : query.sortBy === "buses"
+        ? [{ buses: { _count: dir } }, { name: "asc" }]
+        : [{ name: dir }];
   const [total, operators] = await Promise.all([
     prisma.operator.count({ where }),
     prisma.operator.findMany({
       where,
-      orderBy: { name: "asc" },
+      orderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -930,9 +960,27 @@ export async function deactivateDriver(context: AuthContext, id: string) {
 
 export async function listRoutes(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const andConditions: Prisma.RouteWhereInput[] = [];
+  if (query.branchId?.trim()) {
+    const branchId = query.branchId.trim();
+    andConditions.push({
+      OR: [
+        {
+          trips: {
+            some: {
+              deletedAt: null,
+              OR: [{ branchId }, { branchIds: { has: branchId } }],
+            },
+          },
+        },
+        { description: { contains: `[BR:${branchId}]`, mode: "insensitive" } },
+      ],
+    });
+  }
   const where: Prisma.RouteWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(status(query.status) ? { status: status(query.status) } : {}),
+    ...(andConditions.length ? { AND: andConditions } : {}),
     ...(query.search
       ? {
           OR: [
@@ -946,6 +994,16 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
   };
   const empIds = await employeeEntityIds("Route", query.employee);
   if (empIds) where.id = { in: empIds };
+  const routeDir: Prisma.SortOrder =
+    query.sortDirection === "asc" ? "asc" : "desc";
+  const routeOrderBy: Prisma.RouteOrderByWithRelationInput[] =
+    query.sortBy === "route"
+      ? [{ source: routeDir }, { destination: routeDir }]
+      : query.sortBy === "stops"
+        ? [{ stops: { _count: routeDir } }]
+        : query.sortBy === "status"
+          ? [{ status: routeDir }, { source: "asc" }]
+          : [{ updatedAt: "desc" }];
   const [total, data] = await Promise.all([
     prisma.route.count({ where }),
     prisma.route.findMany({
@@ -953,7 +1011,7 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
       include: {
         _count: { select: { stops: { where: { deletedAt: null } } } },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: routeOrderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),
