@@ -445,6 +445,7 @@ export async function getBranch(context: AuthContext, branchId: string) {
   const branch = await prisma.branch.findUnique({
     where: { id: branchId },
     include: {
+      agency: { select: { id: true, name: true } },
       _count: { select: { users: true } },
       users: {
         where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } },
