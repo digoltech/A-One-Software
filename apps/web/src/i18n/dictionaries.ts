@@ -1696,6 +1696,24 @@ export const translations = {
     hi: "कोई ऑपरेटर नहीं मिला",
     gu: "કોઈ ઓપરેટર મળ્યો નથી",
   },
+  /* Shared & Branches Hub */
+  branches: { hi: "ब्रांच", gu: "શાખાઓ" },
+  branch: { hi: "ब्रांच", gu: "શાખા" },
+  "New branch": { hi: "नई ब्रांच", gu: "નવી શાખા" },
+  "Edit branch": { hi: "ब्रांच बदलें", gu: "શાખા બદલો" },
+  "Search branch": { hi: "ब्रांच खोजें", gu: "શાખા શોધો" },
+  Closed: { hi: "बंद", gu: "બંધ" },
+  Code: { hi: "कोड", gu: "કોડ" },
+  "Branch name": { hi: "ब्रांच का नाम", gu: "શાખાનું નામ" },
+  members: { hi: "सदस्य", gu: "સભ્યો" },
+  member: { hi: "सदस्य", gu: "સભ્ય" },
+  "Save branch": { hi: "ब्रांच सेव करें", gu: "શાખા સાચવો" },
+  "No branches found": { hi: "कोई ब्रांच नहीं मिली", gu: "કોઈ શાખા મળી નથી" },
+  "Bookings and team records stay intact. Unused branches are removed safely.":
+    {
+      hi: "बुकिंग और टीम रिकॉर्ड सुरक्षित रहेंगे।",
+      gu: "બુકિંગ અને ટીમ રેકોર્ડ સલામત રહેશે.",
+    },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
