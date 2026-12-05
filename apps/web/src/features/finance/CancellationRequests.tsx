@@ -33,6 +33,7 @@ import {
   CancellationChargePicker,
   type CancellationCharge,
 } from "./CancellationChargePicker";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   CancellationDetailModal,
   type CancellationDetail,
@@ -661,7 +662,7 @@ export function CancellationRequests({
         role="group"
         aria-label="Cancellation filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${statusChip !== "ALL" ? "is-active" : ""}`}
           aria-label={t("Status filter")}
           value={statusChip}
@@ -674,9 +675,9 @@ export function CancellationRequests({
           <option value="PENDING">{t("Pending")}</option>
           <option value="APPROVED">{t("Approved")}</option>
           <option value="REJECTED">{t("Rejected")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${dateChip ? "is-active" : ""}`}
           aria-label={t("Date filter")}
           value={dateChip}
@@ -688,9 +689,9 @@ export function CancellationRequests({
           <option value="">{t("All dates")}</option>
           <option value="week">{t("This week")}</option>
           <option value="month">{t("This month")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${branchFilter ? "is-active" : ""}`}
           aria-label={t("Branch")}
           value={branchFilter}
@@ -705,7 +706,7 @@ export function CancellationRequests({
               {name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -1337,7 +1338,7 @@ export function CancellationRequests({
               <span>
                 <Translate text="Method" />
               </span>
-              <select
+              <CustomSelect
                 value={refundMethod}
                 onChange={(event) =>
                   setRefundMethod(event.target.value as FinanceMethod)
@@ -1347,7 +1348,7 @@ export function CancellationRequests({
                 <option value="CASH">Cash</option>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="CARD">Card</option>
-              </select>
+              </CustomSelect>
             </div>
 
             <div className="finance-modal-field">

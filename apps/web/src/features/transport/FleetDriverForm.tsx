@@ -19,6 +19,7 @@ import {
   stripFleetIndiaPrefix,
 } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function FleetDriverForm({
   driverId,
@@ -218,7 +219,7 @@ export function FleetDriverForm({
           {driverId && (
             <label className="fleet-editor-field is-full">
               <span className="fleet-field-caption">{t("Status")}</span>
-              <select
+              <CustomSelect
                 className="fleet-editor-select"
                 value={status}
                 onChange={(event) =>
@@ -227,7 +228,7 @@ export function FleetDriverForm({
               >
                 <option value="ACTIVE">{t("Active")}</option>
                 <option value="INACTIVE">{t("On leave")}</option>
-              </select>
+              </CustomSelect>
             </label>
           )}
 

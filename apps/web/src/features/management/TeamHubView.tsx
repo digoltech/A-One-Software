@@ -28,6 +28,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { getInitials } from "./team-roles-helpers";
@@ -495,7 +496,7 @@ export function TeamHubView() {
       </div>
 
       <div className="team-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Branch")}
           className={`team-dropdown ${branchFilter ? "is-active" : ""}`}
           value={branchFilter}
@@ -510,9 +511,9 @@ export function TeamHubView() {
               {branch.name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("Role")}
           className={`team-dropdown ${roleFilter ? "is-active" : ""}`}
           value={roleFilter}
@@ -527,9 +528,9 @@ export function TeamHubView() {
               {role.name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("Status")}
           className={`team-dropdown ${inviteStatusFilter ? "is-active" : ""}`}
           value={inviteStatusFilter}
@@ -544,7 +545,7 @@ export function TeamHubView() {
           <option value="ACTIVE">{t("Active")}</option>
           <option value="INVITED">{t("Invited")}</option>
           <option value="INACTIVE">{t("Closed")}</option>
-        </select>
+        </CustomSelect>
 
         <button
           type="button"

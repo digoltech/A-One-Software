@@ -23,6 +23,7 @@ import {
   type BusTypePreset,
 } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function FleetBusForm({
   busId,
@@ -203,7 +204,7 @@ export function FleetBusForm({
 
           <label className="fleet-editor-field">
             <span className="fleet-field-caption">{t("Type")}</span>
-            <select
+            <CustomSelect
               className="fleet-editor-select"
               value={preset}
               onChange={(event) =>
@@ -215,7 +216,7 @@ export function FleetBusForm({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           <label className="fleet-editor-field">
@@ -234,7 +235,7 @@ export function FleetBusForm({
 
           <label className="fleet-editor-field">
             <span className="fleet-field-caption">{t("AC")}</span>
-            <select
+            <CustomSelect
               className="fleet-editor-select"
               value={climate}
               onChange={(event) =>
@@ -243,7 +244,7 @@ export function FleetBusForm({
             >
               <option value="AC">{t("Yes")}</option>
               <option value="NON_AC">{t("No")}</option>
-            </select>
+            </CustomSelect>
           </label>
 
           <label className="fleet-editor-field">
@@ -270,7 +271,7 @@ export function FleetBusForm({
 
           <label className="fleet-editor-field is-full">
             <span className="fleet-field-caption">{t("Operator")}</span>
-            <select
+            <CustomSelect
               className="fleet-editor-select"
               value={operatorId}
               onChange={(event) => setOperatorId(event.target.value)}
@@ -281,13 +282,13 @@ export function FleetBusForm({
                   {op.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {busId && (
             <label className="fleet-editor-field is-full">
               <span className="fleet-field-caption">{t("Status")}</span>
-              <select
+              <CustomSelect
                 className="fleet-editor-select"
                 value={status}
                 onChange={(event) =>
@@ -296,7 +297,7 @@ export function FleetBusForm({
               >
                 <option value="ACTIVE">{t("Active")}</option>
                 <option value="INACTIVE">{t("In maintenance")}</option>
-              </select>
+              </CustomSelect>
             </label>
           )}
         </div>

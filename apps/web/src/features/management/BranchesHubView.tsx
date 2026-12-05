@@ -25,6 +25,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { CustomSelect } from "../../ui/CustomSelect";
 import "../../styles/branches-hub.css";
 
 type BranchSortId = "name" | "code" | "city" | "team" | "status" | "updatedAt";
@@ -445,7 +446,7 @@ export function BranchesHubView() {
       </div>
 
       <div className="branches-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Status")}
           className={`branches-dropdown ${statusFilter ? "is-active" : ""}`}
           value={statusFilter}
@@ -457,9 +458,9 @@ export function BranchesHubView() {
           <option value="">{t("All statuses")}</option>
           <option value="ACTIVE">{t("Active")}</option>
           <option value="INACTIVE">{t("Closed")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("City")}
           className={`branches-dropdown ${cityFilter ? "is-active" : ""}`}
           value={cityFilter}
@@ -474,7 +475,7 @@ export function BranchesHubView() {
               {city}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         {hasAnyFilter && (
           <button

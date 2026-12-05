@@ -28,6 +28,7 @@ import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { parseRouteMeta, routeDisplayLabel } from "./route-formatters";
 import "../../styles/routes-hub.css";
 
@@ -444,7 +445,7 @@ export function RoutesHubView() {
       </div>
 
       <div className="routes-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Status")}
           className={`routes-dropdown ${statusFilter ? "is-active" : ""}`}
           value={statusFilter}
@@ -456,9 +457,9 @@ export function RoutesHubView() {
           <option value="">{t("All statuses")}</option>
           <option value="ACTIVE">{t("Active")}</option>
           <option value="INACTIVE">{t("Inactive")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("Branch")}
           className={`routes-dropdown ${branchFilter ? "is-active" : ""}`}
           value={branchFilter}
@@ -473,7 +474,7 @@ export function RoutesHubView() {
               {branch.name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -492,7 +493,7 @@ export function RoutesHubView() {
         <div className="routes-advanced-filters">
           <label>
             <span>{t("Staff")}</span>
-            <select
+            <CustomSelect
               value={employeeFilter}
               onChange={(event) => {
                 setEmployeeFilter(event.target.value);
@@ -505,7 +506,7 @@ export function RoutesHubView() {
                   {emp.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {hasAnyFilter && (

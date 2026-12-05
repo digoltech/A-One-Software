@@ -24,6 +24,7 @@ import {
 } from "../auth/services/api-client";
 import { NotificationsPage } from "./NotificationsPage";
 import { BillingWorkspace } from "../billing/BillingWorkspace";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { SubscriptionAdmin } from "./SubscriptionAdmin";
 import {
   SettingsSecurityPanel,
@@ -595,7 +596,7 @@ export function SettingsWorkspace({
                 {t("Role")}
               </label>
               <div className="settings-input-wrap is-readonly">
-                <select
+                <CustomSelect
                   id="prof-role"
                   className="settings-select"
                   value={roleLabel || t("Owner")}
@@ -604,7 +605,7 @@ export function SettingsWorkspace({
                   <option value={roleLabel || t("Owner")}>
                     {roleLabel || t("Owner")}
                   </option>
-                </select>
+                </CustomSelect>
               </div>
             </div>
           </div>

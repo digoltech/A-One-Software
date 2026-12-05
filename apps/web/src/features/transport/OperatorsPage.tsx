@@ -25,6 +25,7 @@ import {
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -468,7 +469,7 @@ export function OperatorsPage() {
       </div>
 
       <div className="operators-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Status")}
           className={`operators-dropdown ${statusFilter ? "is-active" : ""}`}
           value={statusFilter}
@@ -480,9 +481,9 @@ export function OperatorsPage() {
           <option value="">{t("All statuses")}</option>
           <option value="ACTIVE">{t("Active")}</option>
           <option value="PAUSED">{t("Paused")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("City")}
           className={`operators-dropdown ${cityFilter ? "is-active" : ""}`}
           value={cityFilter}
@@ -497,7 +498,7 @@ export function OperatorsPage() {
               {city}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -516,7 +517,7 @@ export function OperatorsPage() {
         <div className="operators-advanced-filters">
           <label>
             <span>{t("Branch")}</span>
-            <select
+            <CustomSelect
               value={branchFilter}
               onChange={(event) => {
                 setBranchFilter(event.target.value);
@@ -529,12 +530,12 @@ export function OperatorsPage() {
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           <label>
             <span>{t("Staff")}</span>
-            <select
+            <CustomSelect
               value={employeeFilter}
               onChange={(event) => {
                 setEmployeeFilter(event.target.value);
@@ -547,7 +548,7 @@ export function OperatorsPage() {
                   {emp.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {hasAnyFilter && (

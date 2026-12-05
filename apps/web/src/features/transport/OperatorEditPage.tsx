@@ -13,6 +13,7 @@ import {
   stripOperatorIndiaPrefix,
 } from "./operator-formatters";
 import "../../styles/operators-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function OperatorEditPage({ id }: { id: string }) {
   const router = useRouter();
@@ -224,7 +225,7 @@ export function OperatorEditPage({ id }: { id: string }) {
 
               <label className="operators-editor-field">
                 <span className="operators-field-caption">{t("Status")}</span>
-                <select
+                <CustomSelect
                   className="operators-editor-select"
                   value={paused ? "PAUSED" : "ACTIVE"}
                   onChange={(event) =>
@@ -233,7 +234,7 @@ export function OperatorEditPage({ id }: { id: string }) {
                 >
                   <option value="ACTIVE">{t("Active")}</option>
                   <option value="PAUSED">{t("Paused")}</option>
-                </select>
+                </CustomSelect>
               </label>
             </div>
 

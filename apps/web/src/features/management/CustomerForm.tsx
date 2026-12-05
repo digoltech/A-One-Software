@@ -23,6 +23,7 @@ import {
   stripIndiaPrefix,
 } from "./customer-formatters";
 import "../../styles/customers-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export const leadSources = [
   { value: "WEBSITE", label: "Website" },
@@ -403,7 +404,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
             <span className="customer-field-caption">
               {t("How did they find us?")}
             </span>
-            <select
+            <CustomSelect
               className="customer-editor-select"
               value={leadSource}
               onChange={(event) => setLeadSource(event.target.value)}
@@ -415,7 +416,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                   {t(source.label)}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {canLinkTrip && (
@@ -423,7 +424,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
               <span className="customer-field-caption">
                 {t("Interested tour package (optional)")}
               </span>
-              <select
+              <CustomSelect
                 className="customer-editor-select"
                 value={tripId}
                 disabled={tripLoading}
@@ -449,7 +450,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                     + {t("Add tour package")}
                   </option>
                 )}
-              </select>
+              </CustomSelect>
             </label>
           )}
         </div>

@@ -16,6 +16,7 @@ import { useTranslations } from "../../i18n/LocaleProvider";
 import { generateRouteCode } from "./route-code";
 import { packRouteMeta, parseRouteMeta } from "./route-formatters";
 import "../../styles/routes-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function FleetRouteForm({ routeId }: { routeId?: string }) {
   const router = useRouter();
@@ -267,7 +268,7 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
           {routeId && (
             <label className="routes-editor-field is-full">
               <span className="routes-field-caption">{t("Status")}</span>
-              <select
+              <CustomSelect
                 className="routes-editor-select"
                 value={status}
                 onChange={(event) =>
@@ -276,7 +277,7 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
               >
                 <option value="ACTIVE">{t("Active")}</option>
                 <option value="INACTIVE">{t("Inactive")}</option>
-              </select>
+              </CustomSelect>
             </label>
           )}
         </div>

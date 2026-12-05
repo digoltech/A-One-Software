@@ -18,6 +18,7 @@ import {
   splitMemberFullName,
 } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function TeamMemberNewForm({
   initialRoleId,
@@ -261,7 +262,7 @@ export function TeamMemberNewForm({
 
           <label className="team-editor-field is-full">
             <span className="team-field-caption">{t("Role")}</span>
-            <select
+            <CustomSelect
               className="team-editor-select"
               value={roleId}
               onChange={(event) => setRoleId(event.target.value)}
@@ -271,7 +272,7 @@ export function TeamMemberNewForm({
                   {role.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
             <span className="team-field-hint">
               {t("Permissions set automatically by role")}
             </span>

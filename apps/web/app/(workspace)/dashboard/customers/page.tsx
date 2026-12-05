@@ -28,6 +28,7 @@ import {
   useTranslations,
 } from "../../../../src/i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../../../src/ui/useAgencyBranchesAndEmployees";
+import { CustomSelect } from "../../../../src/ui/CustomSelect";
 import { useConfirmation } from "../../../../src/ui/ConfirmationModal";
 import { WhatsAppIcon } from "../../../../src/ui/WhatsAppIcon";
 import {
@@ -488,7 +489,7 @@ export default function CustomersPage() {
       </div>
 
       <div className="customers-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Type")}
           className={`customers-dropdown ${typeFilter ? "is-active" : ""}`}
           value={typeFilter}
@@ -500,9 +501,9 @@ export default function CustomersPage() {
           <option value="">{t("All types")}</option>
           <option value="INDIVIDUAL">{t("Individual")}</option>
           <option value="COMPANY">{t("Company / Group")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("City")}
           className={`customers-dropdown ${cityFilter ? "is-active" : ""}`}
           value={cityFilter}
@@ -517,9 +518,9 @@ export default function CustomersPage() {
               {city}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("Lead: All")}
           className={`customers-dropdown ${leadFilter ? "is-active" : ""}`}
           value={leadFilter}
@@ -531,7 +532,7 @@ export default function CustomersPage() {
           <option value="">{t("Lead: All")}</option>
           <option value="NEW">{t("New")}</option>
           <option value="BOOKED">{t("Booked")}</option>
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -550,7 +551,7 @@ export default function CustomersPage() {
         <div className="customers-advanced-filters">
           <label>
             <span>{t("Branch")}</span>
-            <select
+            <CustomSelect
               value={branchFilter}
               onChange={(event) => {
                 setBranchFilter(event.target.value);
@@ -563,12 +564,12 @@ export default function CustomersPage() {
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           <label>
             <span>{t("Staff")}</span>
-            <select
+            <CustomSelect
               value={employeeFilter}
               onChange={(event) => {
                 setEmployeeFilter(event.target.value);
@@ -581,7 +582,7 @@ export default function CustomersPage() {
                   {employee.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {hasAnyFilter && (

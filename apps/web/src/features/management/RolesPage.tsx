@@ -27,6 +27,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useConfirmation } from "../../ui/ConfirmationModal";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   roleScopeLabel,
   summarizeRoleCapabilities,
@@ -412,7 +413,7 @@ export function RolesPage() {
       </div>
 
       <div className="team-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Scope")}
           className={`team-dropdown ${scopeFilter ? "is-active" : ""}`}
           value={scopeFilter}
@@ -421,7 +422,7 @@ export function RolesPage() {
           <option value="">{t("All")}</option>
           <option value="AGENCY">{t("Whole agency")}</option>
           <option value="BRANCH">{t("Branch")}</option>
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -439,7 +440,7 @@ export function RolesPage() {
       {moreOpen && (
         <div className="team-card" style={{ padding: "14px 16px" }}>
           <div className="team-dropdown-row">
-            <select
+            <CustomSelect
               aria-label={t("Role")}
               className="team-dropdown"
               value={systemFilter}
@@ -450,7 +451,7 @@ export function RolesPage() {
               <option value="">{t("All")}</option>
               <option value="SYSTEM">Default roles</option>
               <option value="CUSTOM">Custom roles</option>
-            </select>
+            </CustomSelect>
             {hasAnyFilter && (
               <button
                 type="button"

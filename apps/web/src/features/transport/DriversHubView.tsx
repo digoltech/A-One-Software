@@ -28,6 +28,7 @@ import {
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -493,7 +494,7 @@ export function DriversHubView() {
       </div>
 
       <div className="fleet-dropdown-row">
-        <select
+        <CustomSelect
           aria-label={t("Status")}
           className={`fleet-dropdown ${statusFilter ? "is-active" : ""}`}
           value={statusFilter}
@@ -505,9 +506,9 @@ export function DriversHubView() {
           <option value="">{t("All statuses")}</option>
           <option value="ACTIVE">{t("Active")}</option>
           <option value="INACTIVE">{t("On leave")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label={t("License")}
           className={`fleet-dropdown ${licenseFilter ? "is-active" : ""}`}
           value={licenseFilter}
@@ -519,7 +520,7 @@ export function DriversHubView() {
           <option value="">{t("License: All")}</option>
           <option value="EXPIRING">{t("Expiring soon")}</option>
           <option value="VALID">{t("Valid")}</option>
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -538,7 +539,7 @@ export function DriversHubView() {
         <div className="fleet-advanced-filters">
           <label>
             <span>{t("Operator")}</span>
-            <select
+            <CustomSelect
               value={operatorFilter}
               onChange={(event) => {
                 setOperatorFilter(event.target.value);
@@ -552,12 +553,12 @@ export function DriversHubView() {
                   {op.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           <label>
             <span>{t("Branch")}</span>
-            <select
+            <CustomSelect
               value={branchFilter}
               onChange={(event) => {
                 setBranchFilter(event.target.value);
@@ -570,7 +571,7 @@ export function DriversHubView() {
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
 
           {hasAnyFilter && (

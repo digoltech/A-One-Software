@@ -29,6 +29,7 @@ import {
   type SortDirection,
 } from "./finance-format";
 import { FinanceSelectionBar, FinanceSortButton } from "./FinanceTableControls";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export type LedgerEntryRow = {
   id: string;
@@ -481,7 +482,7 @@ export function FinanceLedgerPanel({
         role="group"
         aria-label="Ledger filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${datePreset !== "month" ? "is-active" : ""}`}
           aria-label={t("Date range")}
           value={datePreset}
@@ -496,9 +497,9 @@ export function FinanceLedgerPanel({
           <option value="today">{t("Today")}</option>
           <option value="week">{t("This week")}</option>
           <option value="custom">{t("Custom date")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${entryType ? "is-active" : ""}`}
           aria-label={t("Entry type")}
           value={entryType}
@@ -511,10 +512,10 @@ export function FinanceLedgerPanel({
           <option value="PAYMENT">{t("Payment")}</option>
           <option value="REFUND">{t("Refund")}</option>
           <option value="SETTLEMENT">{t("Settlement")}</option>
-        </select>
+        </CustomSelect>
 
         {branches.length > 0 && (
-          <select
+          <CustomSelect
             className={`finance-dropdown ${branchId ? "is-active" : ""}`}
             aria-label={t("Branch")}
             value={branchId}
@@ -529,7 +530,7 @@ export function FinanceLedgerPanel({
                 {b.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         )}
 
         <button
@@ -579,7 +580,7 @@ export function FinanceLedgerPanel({
             <span>
               <Translate text="Staff" />
             </span>
-            <select
+            <CustomSelect
               value={agentId}
               onChange={(event) => {
                 onAgentChange(event.target.value);
@@ -592,7 +593,7 @@ export function FinanceLedgerPanel({
                   {`${a.firstName} ${a.lastName}`.trim()}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
         </div>
       )}

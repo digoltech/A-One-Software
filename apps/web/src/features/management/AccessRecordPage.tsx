@@ -26,6 +26,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   getInitials,
   isCellGranted,
@@ -592,7 +593,7 @@ export function AccessRecordPage({
 
               <label className="team-editor-field">
                 <span className="team-field-caption">{t("Scope")}</span>
-                <select
+                <CustomSelect
                   className="team-editor-select"
                   value={scope}
                   onChange={(event) =>
@@ -601,7 +602,7 @@ export function AccessRecordPage({
                 >
                   <option value="BRANCH">{t("My branch only")}</option>
                   <option value="AGENCY">{t("Whole agency")}</option>
-                </select>
+                </CustomSelect>
               </label>
             </div>
 

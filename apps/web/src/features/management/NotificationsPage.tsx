@@ -19,6 +19,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   notificationCategoryLabels,
   type NotificationCategory,
@@ -826,7 +827,7 @@ export function NotificationsPage({
       {/* Expandable Filter & Sort Strip (Consistent with Customers/Team/Branches) */}
       {(filtersOpen || hasAdvancedFilters) && (
         <div className="notifications-filter-panel">
-          <select
+          <CustomSelect
             className={`notifications-select${read !== "all" ? " is-active" : ""}`}
             aria-label={t("All statuses")}
             value={read}
@@ -839,9 +840,9 @@ export function NotificationsPage({
             <option value="all">{t("All statuses")}</option>
             <option value="unread">{t("Unread")}</option>
             <option value="read">{t("Read")}</option>
-          </select>
+          </CustomSelect>
 
-          <select
+          <CustomSelect
             className={`notifications-select${category ? " is-active" : ""}`}
             aria-label={t("All categories")}
             value={category}
@@ -857,9 +858,9 @@ export function NotificationsPage({
             <option value="tourPackages">{t("Tour packages")}</option>
             <option value="team">{t("Team")}</option>
             <option value="general">{t("General")}</option>
-          </select>
+          </CustomSelect>
 
-          <select
+          <CustomSelect
             className={`notifications-select${sort !== "newest" ? " is-active" : ""}`}
             aria-label={t("Sort")}
             value={sort}
@@ -878,9 +879,9 @@ export function NotificationsPage({
             <option value="unread">
               {t("Sort")}: {t("Unread first")}
             </option>
-          </select>
+          </CustomSelect>
 
-          <select
+          <CustomSelect
             className={`notifications-select${visibility !== "active" ? " is-active" : ""}`}
             aria-label={t("More")}
             value={visibility}
@@ -894,10 +895,10 @@ export function NotificationsPage({
             <option value="active">{t("Active")}</option>
             <option value="deleted">{t("Removed")}</option>
             <option value="all">{t("All records")}</option>
-          </select>
+          </CustomSelect>
 
           {branches.length > 0 && (
-            <select
+            <CustomSelect
               className={`notifications-select${branchFilter ? " is-active" : ""}`}
               aria-label={t("All branches")}
               value={branchFilter}
@@ -909,11 +910,11 @@ export function NotificationsPage({
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           )}
 
           {employees.length > 0 && (
-            <select
+            <CustomSelect
               className={`notifications-select${employeeFilter ? " is-active" : ""}`}
               aria-label={t("Team")}
               value={employeeFilter}
@@ -927,7 +928,7 @@ export function NotificationsPage({
                   {emp.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           )}
 
           {hasAnyFilters && (

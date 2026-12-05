@@ -12,6 +12,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import "../../styles/branches-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 function suggestBranchCode(name: string): string {
   return name
@@ -236,7 +237,7 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           {branchId && (
             <label className="branches-editor-field is-full">
               <span className="branches-field-caption">{t("Status")}</span>
-              <select
+              <CustomSelect
                 className="branches-editor-select"
                 value={status}
                 onChange={(event) =>
@@ -245,7 +246,7 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
               >
                 <option value="ACTIVE">{t("Active")}</option>
                 <option value="INACTIVE">{t("Closed")}</option>
-              </select>
+              </CustomSelect>
             </label>
           )}
         </div>

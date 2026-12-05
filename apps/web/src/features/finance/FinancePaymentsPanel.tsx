@@ -34,6 +34,7 @@ import {
   type SortDirection,
 } from "./finance-format";
 import { FinanceSelectionBar, FinanceSortButton } from "./FinanceTableControls";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 type BranchOption = { id: string; name: string };
 type PeriodFilter = "" | "today" | "week" | "month";
@@ -442,7 +443,7 @@ export function FinancePaymentsPanel({
         role="group"
         aria-label="Payment filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${period && !from && !to ? "is-active" : ""}`}
           aria-label={t("Date filter")}
           value={period}
@@ -457,9 +458,9 @@ export function FinancePaymentsPanel({
           <option value="today">{t("Today")}</option>
           <option value="week">{t("This week")}</option>
           <option value="month">{t("This month")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${dueStatus ? "is-active" : ""}`}
           aria-label={t("Balance status")}
           value={dueStatus}
@@ -471,9 +472,9 @@ export function FinancePaymentsPanel({
           <option value="">{t("All statuses")}</option>
           <option value="due">{t("Due")}</option>
           <option value="paid">{t("Fully paid")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${method ? "is-active" : ""}`}
           aria-label={t("Payment method")}
           value={method}
@@ -486,10 +487,10 @@ export function FinancePaymentsPanel({
           <option value="CASH">{t("Cash")}</option>
           <option value="UPI">UPI</option>
           <option value="CARD">{t("Card")}</option>
-        </select>
+        </CustomSelect>
 
         {branches.length > 0 && (
-          <select
+          <CustomSelect
             className={`finance-dropdown ${branchId ? "is-active" : ""}`}
             aria-label={t("Branch")}
             value={branchId}
@@ -504,7 +505,7 @@ export function FinancePaymentsPanel({
                 {b.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         )}
 
         <button
