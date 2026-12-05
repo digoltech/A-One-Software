@@ -1035,9 +1035,27 @@ export async function deactivateDriver(context: AuthContext, id: string) {
 
 export async function listRoutes(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
+  const andConditions: Prisma.RouteWhereInput[] = [];
+  if (query.branchId?.trim()) {
+    const branchId = query.branchId.trim();
+    andConditions.push({
+      OR: [
+        {
+          trips: {
+            some: {
+              deletedAt: null,
+              OR: [{ branchId }, { branchIds: { has: branchId } }],
+            },
+          },
+        },
+        { description: { contains: `[BR:${branchId}]`, mode: "insensitive" } },
+      ],
+    });
+  }
   const where: Prisma.RouteWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(status(query.status) ? { status: status(query.status) } : {}),
+    ...(andConditions.length ? { AND: andConditions } : {}),
     ...(query.search
       ? {
           OR: [
@@ -1051,6 +1069,16 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
   };
   const empIds = await employeeEntityIds("Route", query.employee);
   if (empIds) where.id = { in: empIds };
+  const routeDir: Prisma.SortOrder =
+    query.sortDirection === "asc" ? "asc" : "desc";
+  const routeOrderBy: Prisma.RouteOrderByWithRelationInput[] =
+    query.sortBy === "route"
+      ? [{ source: routeDir }, { destination: routeDir }]
+      : query.sortBy === "stops"
+        ? [{ stops: { _count: routeDir } }]
+        : query.sortBy === "status"
+          ? [{ status: routeDir }, { source: "asc" }]
+          : [{ updatedAt: "desc" }];
   const [total, data] = await Promise.all([
     prisma.route.count({ where }),
     prisma.route.findMany({
@@ -1058,7 +1086,7 @@ export async function listRoutes(context: AuthContext, query: ListQuery) {
       include: {
         _count: { select: { stops: { where: { deletedAt: null } } } },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: routeOrderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),

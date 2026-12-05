@@ -1660,6 +1660,28 @@ export const translations = {
       hi: "बुकिंग और ट्रिप रिकॉर्ड बने रहेंगे।",
       gu: "બુકિંગ અને ટ્રીપ રેકોર્ડ સલામત રહેશે.",
     },
+  /* Shared & Routes Hub */
+  routes: { hi: "रूट", gu: "રૂટ" },
+  route: { hi: "रूट", gu: "રૂટ" },
+  "New route": { hi: "नया रूट", gu: "નવો રૂટ" },
+  "Edit route": { hi: "रूट बदलें", gu: "રૂટ બદલો" },
+  "Search route": { hi: "रूट खोजें", gu: "રૂટ શોધો" },
+  Inactive: { hi: "बंद", gu: "બંધ" },
+  "Branch: All": { hi: "ब्रांच: सब", gu: "શાખા: બધા" },
+  Distance: { hi: "दूरी", gu: "અંતર" },
+  Duration: { hi: "समय", gu: "સમય" },
+  hours: { hi: "घंटे", gu: "કલાક" },
+  stops: { hi: "स्टॉप", gu: "સ્ટોપ" },
+  stop: { hi: "स्टॉप", gu: "સ્ટોપ" },
+  "From where to where": { hi: "कहाँ से कहाँ", gu: "ક્યાંથી ક્યાં" },
+  From: { hi: "कहाँ से", gu: "ક્યાંથી" },
+  To: { hi: "कहाँ तक", gu: "ક્યાં સુધી" },
+  "Distance (km)": { hi: "दूरी (km)", gu: "અંતર (km)" },
+  "Duration (hours)": { hi: "समय (घंटे)", gu: "સમય (કલાક)" },
+  "Stops in between": { hi: "बीच के स्टॉप", gu: "વચ્ચેના સ્ટોપ" },
+  "Boarding point": { hi: "बोर्डिंग पॉइंट", gu: "બોર્ડિંગ પોઇન્ટ" },
+  "Save route": { hi: "रूट सेव करें", gu: "રૂટ સાચવો" },
+  "No routes found": { hi: "कोई रूट नहीं मिला", gu: "કોઈ રૂટ મળ્યો નથી" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
