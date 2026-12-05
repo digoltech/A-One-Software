@@ -1,17 +1,10 @@
-import { EntityRecordPage } from "../../../../../src/features/management/EntityRecordPage";
+import { FleetDriverForm } from "../../../../../src/features/transport/FleetDriverForm";
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ agencyId?: string; routeId?: string; operatorId?: string }>;
+  searchParams: Promise<{ operatorId?: string }>;
 }) {
   const query = await searchParams;
-  return (
-    <EntityRecordPage
-      resource="drivers"
-      mode="new"
-      initialAgencyId={query.agencyId}
-      initialOperatorId={query.operatorId}
-      routeId={query.routeId}
-    />
-  );
+  return <FleetDriverForm initialOperatorId={query.operatorId} />;
 }

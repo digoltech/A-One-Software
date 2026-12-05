@@ -1,10 +1,10 @@
-import { BusFormWorkspace } from "../../../../../src/features/transport/BusFormWorkspace";
+import { FleetBusForm } from "../../../../../src/features/transport/FleetBusForm";
 
 export default async function NewBusPage({
   searchParams,
 }: {
-  searchParams: Promise<{ operatorId?: string; agencyId?: string }>;
+  searchParams: Promise<{ operatorId?: string }>;
 }) {
-  const { operatorId, agencyId } = await searchParams;
-  return <BusFormWorkspace initialOperatorId={operatorId} initialAgencyId={agencyId} />;
+  const { operatorId } = await searchParams;
+  return <FleetBusForm initialOperatorId={operatorId} />;
 }
