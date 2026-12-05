@@ -1,10 +1,5 @@
-import { RouteCreateWizard } from "../../../../../src/features/transport/RouteCreateWizard";
+import { FleetRouteForm } from "../../../../../src/features/transport/FleetRouteForm";
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ agencyId?: string }>;
-}) {
-  const query = await searchParams;
-  return <RouteCreateWizard initialAgencyId={query.agencyId} />;
+export default function Page() {
+  return <FleetRouteForm />;
 }
