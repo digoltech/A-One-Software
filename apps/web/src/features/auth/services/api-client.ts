@@ -452,6 +452,9 @@ export function requestEmailChange(email: string, password: string) {
 export function getNotifications(
   query: {
     cursor?: string;
+    page?: number;
+    pageSize?: number;
+    sort?: "newest" | "oldest" | "unread";
     search?: string;
     read?: "all" | "read" | "unread";
     category?: string;
@@ -460,6 +463,10 @@ export function getNotifications(
 ) {
   const params = new URLSearchParams();
   if (query.cursor) params.set("cursor", query.cursor);
+  if (typeof query.page === "number") params.set("page", String(query.page));
+  if (typeof query.pageSize === "number")
+    params.set("pageSize", String(query.pageSize));
+  if (query.sort) params.set("sort", query.sort);
   if (query.search) params.set("search", query.search);
   if (query.read && query.read !== "all") params.set("read", query.read);
   if (query.category) params.set("category", query.category);
@@ -469,6 +476,7 @@ export function getNotifications(
     items: {
       id: string;
       userId: string | null;
+      branchId?: string | null;
       targetPath?: string | null;
       subject: string;
       message: string;
@@ -485,6 +493,8 @@ export function getNotifications(
     nextCursor: string | null;
     unreadCount: number;
     totalCount: number;
+    page?: number;
+    pageSize?: number;
   }>(`/api/notifications${suffix}`);
 }
 export function getNotificationPreferences() {

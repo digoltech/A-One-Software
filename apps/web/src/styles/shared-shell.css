@@ -79,7 +79,11 @@
   backdrop-filter: blur(16px);
 }
 .app-shell .content {
+  width: 100%;
+  max-width: 1320px;
   min-height: calc(100vh - 150px);
+  margin: 0 auto;
+  padding: 34px 42px 64px;
 }
 .dashboard-footer {
   display: flex;

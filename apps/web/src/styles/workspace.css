@@ -1,3 +1,5 @@
+@layer properties, theme, base, mapped, direct;
+
 @import "./mapped-management.css";
 @import "./direct-management.css";
 @import "./settings-workspace.css";

@@ -29,6 +29,8 @@ export function allowedCategories(
 ): Category[] {
   return [
     "bookings",
+    "tourPackages",
+    "team",
     "cancellationResults",
     ...(context.role !== "AGENT" &&
     context.permissions.includes("finance:cancel")
