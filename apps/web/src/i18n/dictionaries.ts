@@ -1682,6 +1682,20 @@ export const translations = {
   "Boarding point": { hi: "बोर्डिंग पॉइंट", gu: "બોર્ડિંગ પોઇન્ટ" },
   "Save route": { hi: "रूट सेव करें", gu: "રૂટ સાચવો" },
   "No routes found": { hi: "कोई रूट नहीं मिला", gu: "કોઈ રૂટ મળ્યો નથી" },
+  /* Shared & Operators Hub */
+  operator: { hi: "ऑपरेटर", gu: "ઓપરેટર" },
+  operators: { hi: "ऑपरेटर", gu: "ઓપરેટરો" },
+  "New operator": { hi: "नया ऑपरेटर", gu: "નવો ઓપરેટર" },
+  "Edit operator": { hi: "ऑपरेटर बदलें", gu: "ઓપરેટર બદલો" },
+  "Search name": { hi: "नाम खोजें", gu: "નામ શોધો" },
+  Paused: { hi: "रुका", gu: "બંધ" },
+  "City: All": { hi: "शहर: सब", gu: "શહેર: બધા" },
+  "Commission (%)": { hi: "कमीशन (%)", gu: "કમિશન (%)" },
+  "GST (optional)": { hi: "GST (ज़रूरी नहीं)", gu: "GST (વૈકલ્પિક)" },
+  "No operators found": {
+    hi: "कोई ऑपरेटर नहीं मिला",
+    gu: "કોઈ ઓપરેટર મળ્યો નથી",
+  },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;

@@ -1,162 +1,845 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Eye, Pencil, Plus } from "lucide-react";
-import { DataTable } from "../../ui/DataTable";
-import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
-import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
-import { PageHeader } from "../../ui/PageHeader";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Building2,
+  Download,
+  LoaderCircle,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  deleteTransportRecord,
+  getDeletionPreview,
+  getOperators,
+  type Operator,
+} from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
-import { getOperators, getBuses, getDrivers, getAgencies, restoreTransportRecord,
-  type Bus as BusRecord, type Driver, type Operator } from "../auth/services/api-client";
-import "../../styles/transport.css";
-import "../../styles/record-ownership.css";
+import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
+import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import {
+  formatOperatorPhone,
+  operatorIsPaused,
+  parseOperatorMeta,
+} from "./operator-formatters";
+import "../../styles/operators-hub.css";
 
-type FleetRow = {
-  id: string;
-  kind: "self" | "operator" | "bus" | "driver";
-  name: string;
-  operatorId: string | null;
-  branchNames: string[];
-  addedBy: string | null;
-  busCount: number;
-  driverCount: number;
-  activeVehicles: number;
-  seats: number;
-  status: string;
-  href?: string;
-  editHref?: string;
-  deletedAt?: string | null;
-  purgeAt?: string | null;
-  resource?: "operators" | "buses" | "drivers";
-  recordId?: string;
-};
+type OperatorSortId = "name" | "phone" | "buses";
+
+const PAGE_SIZE = 15;
 
 export function OperatorsPage() {
+  const t = useTranslations();
+  const locale = useLocale();
   const { user } = useAuth();
-  const [operators, setOperators] = useState<Operator[]>([]);
-  const [buses, setBuses] = useState<BusRecord[]>([]);
-  const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
-  const [agencyId, setAgencyId] = useState("");
-  const [search, setSearch] = useState("");
-  const [visibility, setVisibility] = useState("active");
-  const [kind, setKind] = useState("");
+  const { branches, employees } = useAgencyBranchesAndEmployees();
+
+  const [rows, setRows] = useState<Operator[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const canAddOperator = user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("bus:create"));
-  const canAddBus = user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("bus:create"));
-  const canAddDriver = user?.role === "SUPER_ADMIN" || Boolean(user?.permissions.includes("driver:create"));
-  const agencyQuery = agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : "";
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const [sort, setSort] = useState<{
+    id: OperatorSortId;
+    direction: "asc" | "desc";
+  }>({
+    id: "name",
+    direction: "asc",
+  });
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
+
+  const downloadRef = useRef<HTMLDivElement>(null);
+  const selectedDownloadRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const canManage =
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
+    Boolean(user?.permissions.includes("bus:create"));
+  const canDelete =
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
+    Boolean(user?.permissions.includes("bus:delete"));
 
   useEffect(() => {
-    if (user?.role !== "SUPER_ADMIN") return;
-    getAgencies().then((rows) => setAgencies(rows as { id: string; name: string }[])).catch(() => setError("Unable to load agencies."));
-  }, [user?.role]);
-
-  useEffect(() => {
-    let active = true;
-    async function allPages<T>(load: (page: number) => Promise<{ data: T[]; meta: { totalPages: number } }>) {
-      const rows: T[] = [];
-      let page = 1;
-      let totalPages = 1;
-      do {
-        const result = await load(page);
-        rows.push(...result.data);
-        totalPages = result.meta.totalPages;
-        page += 1;
-      } while (page <= totalPages && active);
-      return rows;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        downloadMenuOpen &&
+        downloadRef.current &&
+        !downloadRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+      if (
+        selectedMenuOpen &&
+        selectedDownloadRef.current &&
+        !selectedDownloadRef.current.contains(event.target as Node)
+      ) {
+        setSelectedMenuOpen(false);
+      }
     }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [downloadMenuOpen, selectedMenuOpen]);
+
+  const loadOperators = useCallback(async () => {
     setLoading(true);
-    const params = { visibility, limit: "100", ...(agencyId ? { agencyId } : {}) };
-    void Promise.all([
-      allPages((page) => getOperators({ ...params, page: String(page) })),
-      allPages((page) => getBuses({ ...params, page: String(page) })),
-      allPages((page) => getDrivers({ ...params, page: String(page) })),
-    ]).then(([operatorRows, busRows, driverRows]) => {
-      if (active) { setOperators(operatorRows); setBuses(busRows); setDrivers(driverRows); setError(""); }
-    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Unable to load fleet records."); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [visibility, agencyId]);
+    try {
+      const res = await getOperators({
+        page: String(page),
+        limit: String(PAGE_SIZE),
+        search: search.trim() || undefined,
+        status: statusFilter || undefined,
+        city: cityFilter || undefined,
+        branchId: branchFilter || undefined,
+        employee: employeeFilter || undefined,
+        sortBy: sort.id,
+        sortDirection: sort.direction,
+      });
+      setRows(res.data);
+      setTotal(res.meta.total);
+      setPages(res.meta.totalPages);
+      setError("");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to load operators",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    page,
+    search,
+    statusFilter,
+    cityFilter,
+    branchFilter,
+    employeeFilter,
+    sort,
+  ]);
 
-  const selfBuses = buses.filter((bus) => !bus.operatorId && !bus.deletedAt);
-  const selfDrivers = drivers.filter((driver) => !driver.operatorId && !driver.deletedAt);
-  const showSelf = visibility !== "deleted" && (user?.role !== "SUPER_ADMIN" || Boolean(agencyId));
-  const operatorNames = new Map(operators.map((operator) => [operator.id, operator.name]));
-  const selfBranches = [...new Set([...selfBuses.flatMap((bus) => bus.branchNames ?? []), ...selfDrivers.flatMap((driver) => driver.branchNames ?? [])])];
-  const rows: FleetRow[] = [
-    ...(showSelf ? [{ id: "self", kind: "self" as const, name: "Self", operatorId: null, branchNames: selfBranches, addedBy: null,
-      busCount: selfBuses.length, driverCount: selfDrivers.length, activeVehicles: selfBuses.filter((bus) => bus.status === "ACTIVE").length,
-      seats: selfBuses.reduce((sum, bus) => sum + bus.totalSeats, 0), status: "Own fleet",
-      href: `/dashboard/operators/self${agencyQuery}` }] : []),
-    ...operators.map((operator): FleetRow => ({ id: `operator-${operator.id}`, kind: "operator", name: operator.name, operatorId: operator.id,
-      branchNames: [...new Set([...(operator.branchNames ?? []), ...buses.filter((bus) => bus.operatorId === operator.id).flatMap((bus) => bus.branchNames ?? []), ...drivers.filter((driver) => driver.operatorId === operator.id).flatMap((driver) => driver.branchNames ?? [])])], addedBy: operator.addedBy ?? null, busCount: operator._count?.buses ?? 0,
-      driverCount: operator._count?.drivers ?? 0, activeVehicles: operator.activeVehicles ?? 0, seats: operator.totalSeats ?? 0,
-      status: operator.deletedAt ? "Deleted" : "Operator", href: `/dashboard/operators/${encodeURIComponent(operator.id)}`,
-      editHref: `/dashboard/operators/${encodeURIComponent(operator.id)}/edit`, deletedAt: operator.deletedAt, purgeAt: operator.purgeAt,
-      resource: "operators", recordId: operator.id })),
-    ...buses.map((bus): FleetRow => ({ id: `bus-${bus.id}`, kind: "bus", name: bus.busNumber, operatorId: bus.operatorId ?? null,
-      branchNames: bus.branchNames ?? (bus.branch?.name ? [bus.branch.name] : []), addedBy: bus.addedBy ?? null,
-      busCount: 1, driverCount: 0, activeVehicles: bus.status === "ACTIVE" ? 1 : 0, seats: bus.totalSeats,
-      status: `${bus.status}${bus.operatorId ? ` · ${operatorNames.get(bus.operatorId) ?? bus.operatorName ?? "Operator"}` : " · Self"}`,
-      href: `/dashboard/buses/${encodeURIComponent(bus.id)}`, editHref: `/dashboard/buses/${encodeURIComponent(bus.id)}/edit`,
-      deletedAt: bus.deletedAt, purgeAt: bus.purgeAt, resource: "buses", recordId: bus.id })),
-    ...drivers.map((driver): FleetRow => ({ id: `driver-${driver.id}`, kind: "driver", name: `${driver.firstName} ${driver.lastName}`.trim(), operatorId: driver.operatorId ?? null,
-      branchNames: driver.branchNames ?? (driver.branch?.name ? [driver.branch.name] : []), addedBy: driver.addedBy ?? null,
-      busCount: 0, driverCount: 1, activeVehicles: 0, seats: 0,
-      status: `${driver.status}${driver.operatorId ? ` · ${operatorNames.get(driver.operatorId) ?? driver.operator?.name ?? "Operator"}` : " · Self"}`,
-      href: `/dashboard/drivers/${encodeURIComponent(driver.id)}`, editHref: `/dashboard/drivers/${encodeURIComponent(driver.id)}/edit`,
-      deletedAt: driver.deletedAt, purgeAt: driver.purgeAt, resource: "drivers", recordId: driver.id })),
-  ];
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadOperators();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [loadOperators]);
 
-  return <>
-    <PageHeader eyebrow="FLEET" title="Operators" description="See operators, buses and drivers together, including your own fleet." />
-    {error && <div className="state-message state-error" role="alert">{error}</div>}
-    {user?.role === "SUPER_ADMIN" && <label className="operator-self-agency">Agency <select value={agencyId} onChange={(event) => setAgencyId(event.target.value)}><option value="">All agencies</option>{agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.name}</option>)}</select></label>}
-    <DataTable mobileCards compactCards className="ownership-table operators-unified-table" title="Fleet records"
-      data={rows} rowKey={(row) => row.id} rowClassName={(row) => row.kind === "self" ? "operator-self-row" : undefined}
-      loading={loading} emptyMessage="No fleet records match these filters."
-      searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search operators, buses or drivers"
-      searchText={(row) => `${row.name} ${row.status} ${row.branchNames.join(" ")} ${row.addedBy ?? ""}`}
-      canSelectRow={(row) => row.kind !== "self"}
-      toolbarActions={<>
-        {canAddOperator && <Link className="button button-primary" href="/dashboard/operators/add"><Plus size={15} /> Add operator</Link>}
-        {canAddBus && <Link className="button button-secondary" href={`/dashboard/buses/new${agencyQuery}`}><Plus size={15} /> Add bus</Link>}
-        {canAddDriver && <Link className="button button-secondary" href={`/dashboard/drivers/new${agencyQuery}`}><Plus size={15} /> Add driver</Link>}
-      </>}
-      filters={[
-        { id: "visibility", label: "Records", value: visibility, onChange: setVisibility,
-          options: [{ value: "active", label: "Active records" }, { value: "deleted", label: "Deleted records" }, { value: "all", label: "All records" }] },
-        { id: "kind", label: "Show", allLabel: "All fleet records", value: kind, onChange: setKind,
-          options: [{ value: "operator", label: "Operators" }, { value: "bus", label: "Buses" }, { value: "driver", label: "Drivers" }],
-          matches: (row, value) => !value || row.kind === value || (value === "operator" && row.kind === "self") },
-        { id: "operator", label: "Operator", allLabel: "All operators", options: [
-          ...(showSelf ? [{ value: "self", label: "Self" }] : []), ...operators.map((operator) => ({ value: operator.id, label: operator.name }))],
-          matches: (row, value) => !value || (value === "self" ? !row.operatorId : row.operatorId === value) },
-        { id: "branch", label: "Branch", allLabel: "All branches", options: [
-          { value: "Agency-wide", label: "Agency-wide" },
-          ...[...new Set(rows.flatMap((row) => row.branchNames))].sort().map((name) => ({ value: name, label: name }))],
-          matches: (row, value) => !value || (value === "Agency-wide" ? row.branchNames.length === 0 : row.branchNames.includes(value)) },
-        { id: "employee", label: "Added by", allLabel: "All employees", options: [...new Set(rows.map((row) => row.addedBy).filter((name): name is string => Boolean(name)))].sort().map((name) => ({ value: name, label: name })),
-          matches: (row, value) => !value || row.addedBy === value },
-      ]}
-      columns={[
-        { id: "name", header: "Record", render: (row) => <div className="operator-record-name"><strong>{row.href && !row.deletedAt ? <Link className="text-link" href={row.href}>{row.name}</Link> : row.name}</strong><small>{row.kind === "self" ? "Your agency fleet" : row.kind === "operator" ? "Operator" : row.kind === "bus" ? "Bus" : "Driver"}</small></div> },
-        { id: "busCount", header: "Buses", render: (row) => row.busCount },
-        { id: "driverCount", header: "Drivers", render: (row) => row.driverCount },
-        { id: "status", header: "Status · active", render: (row) => <div className="operator-record-status"><span>{row.status}</span>{row.kind === "operator" || row.kind === "self" ? <small>{row.activeVehicles} active vehicles</small> : null}</div> },
-        { id: "seats", header: "Seats", render: (row) => row.seats || "—" },
-        { id: "ownership", header: "Branch · added by", render: (row) => row.kind === "self" ? <div className="record-ownership-cell"><span>{row.branchNames.length ? row.branchNames.join(" · ") : "Agency-wide"}</span><small>Managed by your agency</small></div> : <RecordOwnershipCell branchNames={row.branchNames} addedBy={row.addedBy} agencyWide /> },
-        { id: "actions", header: "Actions", sortable: false, render: (row) => <div className="operator-row-actions">
-          {row.deletedAt ?
-            (row.resource && row.recordId && (user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:delete")) ? <RestoreRecordButton deletedAt={row.deletedAt} purgeAt={row.purgeAt} onRestore={async () => { await restoreTransportRecord(row.resource!, row.recordId!); window.location.reload(); }} /> : null) : <>
-              {row.href && <Link className="button button-secondary record-edit-link" href={row.href}><Eye size={14} /> View</Link>}
-              {row.editHref && (row.kind === "operator" ? user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN" : row.kind === "bus" ? user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:update") : user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:update")) && <Link className="button button-secondary record-edit-link" href={row.editHref}><Pencil size={14} /> Edit</Link>}
-            </>}
-        </div> },
-      ]} />
-  </>;
+  const cityOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const row of rows) {
+      if (row.address?.trim()) set.add(row.address.trim());
+    }
+    if (cityFilter) set.add(cityFilter);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [rows, cityFilter]);
+
+  const selectedRecords = useMemo(() => {
+    const selectedSet = new Set(selectedIds);
+    return rows.filter((row) => selectedSet.has(row.id));
+  }, [rows, selectedIds]);
+
+  const allOnPageSelected =
+    rows.length > 0 && rows.every((row) => selectedIds.includes(row.id));
+  const someOnPageSelected =
+    rows.some((row) => selectedIds.includes(row.id)) && !allOnPageSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someOnPageSelected;
+    }
+  }, [someOnPageSelected]);
+
+  const hasAdvancedFilter = Boolean(branchFilter || employeeFilter);
+  const hasAnyFilter = Boolean(
+    search.trim() || statusFilter || cityFilter || hasAdvancedFilter,
+  );
+
+  function toggleSort(columnId: OperatorSortId) {
+    setPage(1);
+    setSort((current) => ({
+      id: columnId,
+      direction:
+        current.id === columnId && current.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function renderSortIcon(columnId: OperatorSortId) {
+    if (sort.id !== columnId)
+      return <ArrowUpDown size={13} aria-hidden="true" />;
+    return sort.direction === "asc" ? (
+      <ArrowUp size={13} aria-hidden="true" />
+    ) : (
+      <ArrowDown size={13} aria-hidden="true" />
+    );
+  }
+
+  function toggleSelectRow(id: string) {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  }
+
+  function toggleSelectAllOnPage() {
+    const pageIds = rows.map((row) => row.id);
+    if (allOnPageSelected) {
+      setSelectedIds((current) =>
+        current.filter((id) => !pageIds.includes(id)),
+      );
+      return;
+    }
+    setSelectedIds((current) => [...new Set([...current, ...pageIds])]);
+  }
+
+  function clearAllFilters() {
+    setSearch("");
+    setStatusFilter("");
+    setCityFilter("");
+    setBranchFilter("");
+    setEmployeeFilter("");
+    setPage(1);
+  }
+
+  async function buildAndExport(
+    records: Operator[],
+    format: ExportFormat,
+    suffix: string,
+  ) {
+    await downloadTable(
+      "Operators",
+      [
+        { header: "Name", values: records.map((o) => o.name) },
+        { header: "Phone", values: records.map((o) => o.contactPhone ?? "") },
+        { header: "City", values: records.map((o) => o.address ?? "") },
+        {
+          header: "Commission (%)",
+          values: records.map((o) => parseOperatorMeta(o.notes).commissionPct),
+        },
+        {
+          header: "Buses",
+          values: records.map((o) => String(o._count?.buses ?? 0)),
+        },
+        { header: "GST", values: records.map((o) => o.gstin ?? "") },
+        {
+          header: "Status",
+          values: records.map((o) =>
+            operatorIsPaused(o) ? "Paused" : "Active",
+          ),
+        },
+      ],
+      format,
+      suffix,
+    );
+  }
+
+  async function handleExportFiltered(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    setExporting(true);
+    try {
+      const collected: Operator[] = [];
+      let nextPage = 1;
+      let totalPagesToFetch = 1;
+      do {
+        const res = await getOperators({
+          page: String(nextPage),
+          limit: "50",
+          search: search.trim() || undefined,
+          status: statusFilter || undefined,
+          city: cityFilter || undefined,
+          branchId: branchFilter || undefined,
+          employee: employeeFilter || undefined,
+          sortBy: sort.id,
+          sortDirection: sort.direction,
+        });
+        collected.push(...res.data);
+        totalPagesToFetch = res.meta.totalPages;
+        nextPage += 1;
+      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
+      await buildAndExport(
+        collected,
+        format,
+        hasAnyFilter ? "filtered" : "all",
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to export operators",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleExportSelected(format: ExportFormat) {
+    setSelectedMenuOpen(false);
+    if (selectedRecords.length === 0) return;
+    setExporting(true);
+    try {
+      await buildAndExport(selectedRecords, format, "selected");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to export selected operators",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function confirmBulkDelete() {
+    if (selectedRecords.length === 0 || bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      for (const item of selectedRecords) {
+        const preview = await getDeletionPreview("operators", item.id);
+        await deleteTransportRecord("operators", item.id, preview.version);
+      }
+      setSelectedIds([]);
+      setConfirmBulkOpen(false);
+      await loadOperators();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to remove selected operators",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const endIndex = Math.min(total, page * PAGE_SIZE);
+  const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
+    if (pages <= 7) return i + 1;
+    if (page <= 4) return i + 1;
+    if (page >= pages - 3) return pages - 6 + i;
+    return page - 3 + i;
+  });
+
+  return (
+    <div className="operators-shell">
+      <div className="operators-header-row">
+        <div className="operators-title-group">
+          <h1>{t("Operators")}</h1>
+          <p className="operators-subtitle">
+            {total.toLocaleString(locale === "en" ? "en-IN" : `${locale}-IN`)}{" "}
+            {total === 1 ? t("operator") : t("operators")}
+          </p>
+        </div>
+
+        {canManage && (
+          <Link
+            href="/dashboard/operators/add"
+            className="operators-primary-pill"
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New operator")}</span>
+          </Link>
+        )}
+      </div>
+
+      <div className="operators-toolbar">
+        <div className="operators-search-box">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className="operators-search-input"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder={t("Search name")}
+            aria-label={t("Search name")}
+          />
+          {search && (
+            <button
+              type="button"
+              className="operators-search-clear"
+              aria-label={t("Clear")}
+              onClick={() => {
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="operators-download-wrap" ref={downloadRef}>
+          <button
+            type="button"
+            className="operators-download-btn"
+            disabled={exporting}
+            aria-expanded={downloadMenuOpen}
+            onClick={() => setDownloadMenuOpen((open) => !open)}
+          >
+            {exporting ? (
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+            ) : (
+              <Download size={15} aria-hidden="true" />
+            )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
+          </button>
+          {downloadMenuOpen && (
+            <div className="operators-download-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("csv")}
+              >
+                CSV (.csv)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("xlsx")}
+              >
+                Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleExportFiltered("pdf")}
+              >
+                PDF (.pdf)
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="operators-dropdown-row">
+        <select
+          aria-label={t("Status")}
+          className={`operators-dropdown ${statusFilter ? "is-active" : ""}`}
+          value={statusFilter}
+          onChange={(event) => {
+            setStatusFilter(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">{t("All statuses")}</option>
+          <option value="ACTIVE">{t("Active")}</option>
+          <option value="PAUSED">{t("Paused")}</option>
+        </select>
+
+        <select
+          aria-label={t("City")}
+          className={`operators-dropdown ${cityFilter ? "is-active" : ""}`}
+          value={cityFilter}
+          onChange={(event) => {
+            setCityFilter(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">{t("City: All")}</option>
+          {cityOptions.map((city) => (
+            <option key={city} value={city}>
+              {city}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          className={`operators-more-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>{t("More")}</span>
+          {hasAdvancedFilter && (
+            <span className="operators-filter-dot" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {moreOpen && (
+        <div className="operators-advanced-filters">
+          <label>
+            <span>{t("Branch")}</span>
+            <select
+              value={branchFilter}
+              onChange={(event) => {
+                setBranchFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All branches")}</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span>{t("Staff")}</span>
+            <select
+              value={employeeFilter}
+              onChange={(event) => {
+                setEmployeeFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All staff")}</option>
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.name}>
+                  {emp.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {hasAnyFilter && (
+            <button
+              type="button"
+              className="operators-reset-btn"
+              onClick={clearAllFilters}
+            >
+              {t("Clear filters")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div
+        className="operators-selection-bar"
+        role="region"
+        aria-label={t("Bulk selection actions")}
+      >
+        <span
+          className={`operators-selection-count ${selectedIds.length > 0 ? "has-selection" : ""}`}
+        >
+          {selectedIds.length} {t("selected")}
+        </span>
+
+        <div className="operators-bulk-actions">
+          <div className="operators-bulk-wrap" ref={selectedDownloadRef}>
+            <button
+              type="button"
+              className="operators-bulk-btn"
+              disabled={selectedIds.length === 0 || exporting}
+              aria-expanded={selectedMenuOpen}
+              onClick={() => setSelectedMenuOpen((open) => !open)}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>{t("Download selected")}</span>
+            </button>
+            {selectedMenuOpen && selectedIds.length > 0 && (
+              <div className="operators-download-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("csv")}
+                >
+                  CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("xlsx")}
+                >
+                  Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExportSelected("pdf")}
+                >
+                  PDF (.pdf)
+                </button>
+              </div>
+            )}
+          </div>
+
+          {canDelete && (
+            <button
+              type="button"
+              className="operators-bulk-btn is-danger"
+              disabled={selectedIds.length === 0 || bulkDeleting}
+              onClick={() => setConfirmBulkOpen(true)}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              <span>{t("Delete")}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="operators-bulk-btn"
+            disabled={selectedIds.length === 0}
+            onClick={() => setSelectedIds([])}
+          >
+            {t("Clear selection")}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="state-message state-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className="operators-table-card">
+        {loading ? (
+          <div className="operators-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t("Loading…")}</span>
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="operators-empty">
+            <Building2 size={24} aria-hidden="true" />
+            <strong>{t("No operators found")}</strong>
+            <p>
+              {hasAnyFilter
+                ? t("Try clearing filters or searching another operator name.")
+                : t(
+                    "Add your first operator to track their buses and commission.",
+                  )}
+            </p>
+            {hasAnyFilter && (
+              <button
+                type="button"
+                className="operators-reset-btn"
+                onClick={clearAllFilters}
+              >
+                {t("Clear filters")}
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="operators-table-scroll">
+              <table className="operators-table">
+                <thead>
+                  <tr>
+                    <th className="operators-checkbox-col">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        className="operators-checkbox"
+                        checked={allOnPageSelected}
+                        aria-label={t("Select all")}
+                        onChange={toggleSelectAllOnPage}
+                      />
+                    </th>
+                    <th>
+                      <button
+                        type="button"
+                        className={`operators-sort-btn ${sort.id === "name" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("name")}
+                      >
+                        <span>{t("Name")}</span>
+                        {renderSortIcon("name")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
+                        className={`operators-sort-btn ${sort.id === "phone" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("phone")}
+                      >
+                        <span>{t("Phone")}</span>
+                        {renderSortIcon("phone")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
+                        className={`operators-sort-btn ${sort.id === "buses" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("buses")}
+                      >
+                        <span>{t("Buses")}</span>
+                        {renderSortIcon("buses")}
+                      </button>
+                    </th>
+                    <th>{t("Status")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((operator) => {
+                    const checked = selectedIds.includes(operator.id);
+                    const busCount = operator._count?.buses ?? 0;
+                    const paused = operatorIsPaused(operator);
+                    return (
+                      <tr
+                        key={operator.id}
+                        className={checked ? "is-selected-row" : undefined}
+                      >
+                        <td className="operators-checkbox-col">
+                          <input
+                            type="checkbox"
+                            className="operators-checkbox"
+                            checked={checked}
+                            aria-label={`${t("Select")} ${operator.name}`}
+                            onChange={() => toggleSelectRow(operator.id)}
+                          />
+                        </td>
+                        <td>
+                          <Link
+                            href={`/dashboard/operators/${encodeURIComponent(operator.id)}`}
+                            className="operators-primary-link"
+                          >
+                            {operator.name}
+                          </Link>
+                        </td>
+                        <td>{formatOperatorPhone(operator.contactPhone)}</td>
+                        <td>
+                          {busCount} {busCount === 1 ? t("bus") : t("buses")}
+                        </td>
+                        <td>
+                          <span
+                            className={`operators-status-pill ${paused ? "is-paused" : "is-active"}`}
+                          >
+                            {paused ? t("Paused") : t("Active")}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="operators-mobile-list">
+              {rows.map((operator) => {
+                const checked = selectedIds.includes(operator.id);
+                const busCount = operator._count?.buses ?? 0;
+                const paused = operatorIsPaused(operator);
+                return (
+                  <div key={operator.id} className="operators-mobile-card-row">
+                    <input
+                      type="checkbox"
+                      className="operators-checkbox"
+                      checked={checked}
+                      aria-label={`${t("Select")} ${operator.name}`}
+                      onChange={() => toggleSelectRow(operator.id)}
+                    />
+                    <div className="operators-mobile-card-body">
+                      <div className="operators-mobile-card-top">
+                        <Link
+                          href={`/dashboard/operators/${encodeURIComponent(operator.id)}`}
+                          className="operators-primary-link"
+                        >
+                          {operator.name}
+                        </Link>
+                        <span
+                          className={`operators-status-pill ${paused ? "is-paused" : "is-active"}`}
+                        >
+                          {paused ? t("Paused") : t("Active")}
+                        </span>
+                      </div>
+                      <div className="operators-mobile-card-meta">
+                        <span>
+                          {formatOperatorPhone(operator.contactPhone)}
+                        </span>
+                        <span>
+                          {busCount} {busCount === 1 ? t("bus") : t("buses")}
+                        </span>
+                        {operator.address && <span>{operator.address}</span>}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {total > 0 && (
+        <div className="operators-pagination">
+          <span className="operators-range-text">
+            {startIndex}–{endIndex} /{" "}
+            {total.toLocaleString(locale === "en" ? "en-IN" : `${locale}-IN`)}
+          </span>
+          <div className="operators-page-numbers">
+            {pageNumbers.map((pageNumber) => (
+              <button
+                key={pageNumber}
+                type="button"
+                className={`operators-page-btn ${page === pageNumber ? "is-active" : ""}`}
+                onClick={() => setPage(pageNumber)}
+              >
+                {pageNumber}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {confirmBulkOpen && (
+        <div
+          className="operators-delete-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-operator-delete-title"
+        >
+          <div className="operators-delete-dialog">
+            <div className="operators-delete-icon">
+              <Trash2 size={20} aria-hidden="true" />
+            </div>
+            <div>
+              <h3 id="bulk-operator-delete-title">{t("Remove selected?")}</h3>
+              <p>
+                {t(
+                  "Trips and bookings stay intact. Unused records are removed or archived safely.",
+                )}{" "}
+                ({selectedRecords.length} {t("selected")})
+              </p>
+            </div>
+            <div className="operators-delete-actions">
+              <button
+                type="button"
+                className="operators-delete-confirm-btn"
+                disabled={bulkDeleting}
+                onClick={() => void confirmBulkDelete()}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
+              </button>
+              <button
+                type="button"
+                className="operators-delete-keep-btn"
+                disabled={bulkDeleting}
+                onClick={() => setConfirmBulkOpen(false)}
+              >
+                {t("Keep")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

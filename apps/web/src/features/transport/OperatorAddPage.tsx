@@ -1,135 +1,193 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BusFront, Plus, Users } from "lucide-react";
-import { createOperator, getAgencies, type Operator } from "../auth/services/api-client";
-import { useAuth } from "../auth/components/AuthProvider";
-import { Card } from "../../ui/Card";
-import { Button } from "../../ui/Button";
-import { RecordPage, RecordSection } from "../../ui/RecordPage";
-import { ValidatedForm } from "../../ui/ValidatedForm";
-import { QuickTripResourceModal } from "./QuickTripResourceModal";
-import "../../styles/transport.css";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, MapPin } from "lucide-react";
+import { createOperator } from "../auth/services/api-client";
+import { useTranslations } from "../../i18n/LocaleProvider";
+import {
+  formatOperatorPhoneSubmit,
+  packOperatorMeta,
+} from "./operator-formatters";
+import "../../styles/operators-hub.css";
 
 export function OperatorAddPage() {
-  const { user } = useAuth();
-  const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
-  const [agencyId, setAgencyId] = useState("");
-  const [form, setForm] = useState({ name: "", contactPhone: "", contactPerson: "", alternatePhone: "", email: "", address: "", gstin: "", pan: "", website: "", notes: "" });
-  const [operator, setOperator] = useState<Operator | null>(null);
-  const [busCount, setBusCount] = useState(0);
-  const [driverCount, setDriverCount] = useState(0);
-  const [quickResource, setQuickResource] = useState<"bus" | "driver" | null>(null);
-  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  const t = useTranslations();
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [commissionPct, setCommissionPct] = useState("");
+  const [gstin, setGstin] = useState("");
+
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (user?.role !== "SUPER_ADMIN") return;
-    getAgencies().then((rows) => setAgencies(rows as { id: string; name: string }[])).catch(() => setError("Unable to load agencies."));
-  }, [user?.role]);
+  const nameValid = name.trim().length >= 2;
 
-  const canCreate = user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:create");
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !form.name.trim() || !form.contactPhone.trim()) return;
-    setSaving(true);
+    if (!name.trim()) {
+      setError(t("Enter operator name."));
+      return;
+    }
+    const formattedPhone = formatOperatorPhoneSubmit(phone);
+    if (formattedPhone.replace(/\D/g, "").length < 7) {
+      setError(t("Enter a valid phone number."));
+      return;
+    }
+
+    setBusy(true);
     setError("");
     try {
-      const saved = await createOperator({
-        ...form,
-        name: form.name.trim(),
-        ...(user?.role === "SUPER_ADMIN" ? { agencyId } : {}),
+      const notes = packOperatorMeta({
+        commissionPct: commissionPct.trim(),
+        paused: false,
       });
-      setOperator(saved);
+      const created = await createOperator({
+        name: name.trim(),
+        contactPhone: formattedPhone,
+        address: city.trim() || undefined,
+        gstin: gstin.trim().toUpperCase() || undefined,
+        notes: notes || undefined,
+      });
+      router.push(`/dashboard/operators/${encodeURIComponent(created.id)}`);
+      router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to add operator.");
-    } finally {
-      setSaving(false);
+      setError(
+        cause instanceof Error ? cause.message : "Unable to add operator",
+      );
+      setBusy(false);
     }
   }
 
   return (
-    <RecordPage
-      title="Add operator"
-      eyebrow="OPERATORS"
-      description="Create an operator, then add buses to their fleet."
-      backHref="/dashboard/operators"
-      backLabel="Back to operators"
-    >
-      {error && <div className="state-message state-error" role="alert">{error}</div>}
-      {!canCreate ? (
-        <Card><p>You do not have permission to add operators.</p></Card>
-      ) : !operator ? (
-        <RecordSection title="Operator details">
-          <p className="operator-add-intro">Add the company or owner responsible for the fleet. Name and a primary contact phone are required; the remaining details help with billing and day-to-day coordination.</p>
-          <ValidatedForm onSubmit={(event) => void save(event)} className="operator-add-form">
-            {user?.role === "SUPER_ADMIN" && (
-              <label className="operator-add-wide">
-                <span>Agency <span className="record-required" aria-hidden="true">*</span></span>
-                <select required value={agencyId} onChange={(event) => setAgencyId(event.target.value)}>
-                  <option value="">Select agency</option>
-                  {agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.name}</option>)}
-                </select>
-              </label>
-            )}
-            <label>
-              <span>Operator name <span className="record-required" aria-hidden="true">*</span></span>
-              <input required maxLength={160} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Company or owner name" />
-            </label>
-            <label>
-              <span>Contact phone <span className="record-required" aria-hidden="true">*</span></span>
-              <input type="tel" required minLength={7} maxLength={30} pattern="[+()0-9 .-]{7,30}" autoComplete="tel" value={form.contactPhone} onChange={(event) => setForm({ ...form, contactPhone: event.target.value })} placeholder="Primary phone number" />
-            </label>
-            <label>
-              <span>Contact person</span>
-              <input maxLength={120} autoComplete="name" value={form.contactPerson} onChange={(event) => setForm({ ...form, contactPerson: event.target.value })} placeholder="Owner or fleet manager" />
-            </label>
-            <label>
-              <span>Alternate phone</span>
-              <input type="tel" maxLength={30} value={form.alternatePhone} onChange={(event) => setForm({ ...form, alternatePhone: event.target.value })} placeholder="Backup contact number" />
-            </label>
-            <label>
-              <span>Email</span>
-              <input type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="operator@example.com" />
-            </label>
-            <label>
-              <span>GSTIN</span>
-              <input maxLength={15} value={form.gstin} onChange={(event) => setForm({ ...form, gstin: event.target.value.toUpperCase() })} placeholder="GST registration number" />
-            </label>
-            <label>
-              <span>PAN</span>
-              <input maxLength={10} autoCapitalize="characters" value={form.pan} onChange={(event) => setForm({ ...form, pan: event.target.value.toUpperCase() })} placeholder="Business PAN" />
-            </label>
-            <label>
-              <span>Website</span>
-              <input type="url" maxLength={200} autoComplete="url" value={form.website} onChange={(event) => setForm({ ...form, website: event.target.value })} placeholder="https://example.com" />
-            </label>
-            <label className="operator-add-wide">
-              <span>Registered or billing address</span>
-              <textarea rows={3} maxLength={500} autoComplete="street-address" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} placeholder="Office or billing address" />
-            </label>
-            <label className="operator-add-wide">
-              <span>Internal notes</span>
-              <textarea rows={3} maxLength={1000} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} placeholder="Payment terms, preferred contact hours, or other useful details" />
-            </label>
-            <div className="operator-add-actions">
-              <Link className="button button-secondary" href="/dashboard/operators">Cancel</Link>
-              <Button type="submit" loading={saving} disabled={!form.name.trim() || !form.contactPhone.trim() || (user?.role === "SUPER_ADMIN" && !agencyId)}>Save operator</Button>
-            </div>
-          </ValidatedForm>
-        </RecordSection>
-      ) : (
-        <RecordSection title="Operator created">
-          <div className="operator-add-success">
-            <span className="operator-success-mark">✓</span>
-            <h2>{operator.name} is ready</h2>
-            <p>Operator saved. {busCount || driverCount ? `${busCount} buses and ${driverCount} drivers added.` : "Add their first bus or driver now."}</p>
-            <div className="operator-add-actions"><Button onClick={() => setQuickResource("bus")}><Plus size={16} /> Add new bus</Button>{(user?.role === "SUPER_ADMIN" || user?.permissions.includes("driver:create")) && <Button variant="secondary" onClick={() => setQuickResource("driver")}><Users size={16} /> Add driver</Button>}<Link className="button button-secondary" href={`/dashboard/operators/buses?operatorId=${operator.id}`}><BusFront size={16} /> Manage buses</Link><Link className="text-link" href={`/dashboard/operators/${operator.id}`}>View operator</Link></div>
+    <div className="operators-editor-shell">
+      <div className="operators-header-row">
+        <div className="operators-title-wrap">
+          <Link
+            href="/dashboard/operators"
+            className="operators-back-circle"
+            aria-label={t("Back to list")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="operators-title-group">
+            <h1>{t("New operator")}</h1>
+            <p className="operators-subtitle">{t("Fill in details")}</p>
           </div>
-        </RecordSection>
-      )}
-      {operator && quickResource && <QuickTripResourceModal resource={quickResource} agencyId={operator.agencyId} branchId={user?.branchId || ""} initialOperatorId={operator.id} onClose={() => setQuickResource(null)} onCreated={() => { if (quickResource === "bus") setBusCount((count) => count + 1); else setDriverCount((count) => count + 1); setQuickResource(null); }} />}
-    </RecordPage>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="operators-editor-card">
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="operators-editor-grid">
+          <label className="operators-editor-field">
+            <span className="operators-field-caption">{t("Name")}</span>
+            <div
+              className={`operators-input-shell ${nameValid ? "is-valid" : ""}`}
+            >
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                maxLength={160}
+                placeholder="Shree Travels"
+              />
+              {nameValid && (
+                <Check
+                  size={16}
+                  className="operators-valid-check"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+          </label>
+
+          <label className="operators-editor-field">
+            <span className="operators-field-caption">{t("Phone")}</span>
+            <div className="operators-input-shell">
+              <span className="operators-phone-prefix">+91</span>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                required
+                placeholder="98250 70011"
+                autoComplete="tel"
+              />
+            </div>
+          </label>
+
+          <label className="operators-editor-field">
+            <span className="operators-field-caption">{t("City")}</span>
+            <div className="operators-input-shell">
+              <MapPin size={16} aria-hidden="true" />
+              <input
+                type="text"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                maxLength={500}
+                placeholder="Surat"
+              />
+            </div>
+          </label>
+
+          <label className="operators-editor-field">
+            <span className="operators-field-caption">
+              {t("Commission (%)")}
+            </span>
+            <div className="operators-input-shell">
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                value={commissionPct}
+                onChange={(event) => setCommissionPct(event.target.value)}
+                placeholder="8"
+              />
+            </div>
+          </label>
+
+          <label className="operators-editor-field is-full">
+            <span className="operators-field-caption">
+              {t("GST (optional)")}
+            </span>
+            <div className="operators-input-shell">
+              <input
+                type="text"
+                value={gstin}
+                onChange={(event) => setGstin(event.target.value.toUpperCase())}
+                maxLength={15}
+                placeholder="24ABCDE1234F1Z5"
+              />
+            </div>
+          </label>
+        </div>
+
+        <div className="operators-editor-actions">
+          <button
+            type="submit"
+            className="operators-primary-pill"
+            disabled={busy}
+          >
+            <Check size={16} aria-hidden="true" />
+            <span>{busy ? t("Loading…") : t("Save")}</span>
+          </button>
+          <Link href="/dashboard/operators" className="operators-cancel-pill">
+            {t("Cancel")}
+          </Link>
+        </div>
+      </form>
+    </div>
   );
 }
