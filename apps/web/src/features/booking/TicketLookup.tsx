@@ -11,6 +11,7 @@ import { DataTable } from "../../ui/DataTable";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { BookingShareModal } from "./BookingShareModal";
 import "../../styles/ticket.css";
 import "../../styles/booking-flow.css";
@@ -102,14 +103,14 @@ export function TicketLookup() {
         <div className="ticket-lookup-filters">
           <label>
             {t("Status")}
-            <select
+            <CustomSelect
               value={status}
               onChange={(event) => setStatus(event.target.value)}
             >
               <option value="">{t("All statuses")}</option>
               <option value="CONFIRMED">{t("Confirmed")}</option>
               <option value="CANCELLED">{t("Cancelled")}</option>
-            </select>
+            </CustomSelect>
           </label>
           <label>
             {t("Travel date")}
@@ -121,7 +122,7 @@ export function TicketLookup() {
           </label>
           <label>
             {t("Sort by")}
-            <select
+            <CustomSelect
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
             >
@@ -130,17 +131,17 @@ export function TicketLookup() {
               <option value="pnr">{t("PNR")}</option>
               <option value="totalAmount">{t("Total")}</option>
               <option value="status">{t("Status")}</option>
-            </select>
+            </CustomSelect>
           </label>
           <label>
             {t("Order by")}
-            <select
+            <CustomSelect
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value)}
             >
               <option value="desc">{t("Descending")}</option>
               <option value="asc">{t("Ascending")}</option>
-            </select>
+            </CustomSelect>
           </label>
         </div>
         <p id={`${id}-help`} className="ticket-lookup-help">
@@ -164,16 +165,32 @@ export function TicketLookup() {
           <DataTable
             mobileCards
             title="Matching tickets"
-            exportRows={(scope) => fetchAllPages((nextPage) => getBookings({
-              page: String(nextPage), limit: "100",
-              search: scope === "filtered" ? pnr.trim() : "",
-              status: scope === "filtered" ? status : "",
-              date: scope === "filtered" ? travelDate : "",
-              ...(scope === "filtered" && branchFilter ? { branchId: branchFilter } : {}),
-              ...(scope === "filtered" && employeeFilter ? { employee: employeeFilter } : {}),
-              sortBy, sortOrder,
-            }))}
-            externalFiltersActive={Boolean(pnr.trim() || status || travelDate || branchFilter || employeeFilter)}
+            exportRows={(scope) =>
+              fetchAllPages((nextPage) =>
+                getBookings({
+                  page: String(nextPage),
+                  limit: "100",
+                  search: scope === "filtered" ? pnr.trim() : "",
+                  status: scope === "filtered" ? status : "",
+                  date: scope === "filtered" ? travelDate : "",
+                  ...(scope === "filtered" && branchFilter
+                    ? { branchId: branchFilter }
+                    : {}),
+                  ...(scope === "filtered" && employeeFilter
+                    ? { employee: employeeFilter }
+                    : {}),
+                  sortBy,
+                  sortOrder,
+                }),
+              )
+            }
+            externalFiltersActive={Boolean(
+              pnr.trim() ||
+              status ||
+              travelDate ||
+              branchFilter ||
+              employeeFilter,
+            )}
             data={matches}
             rowKey={(booking) => booking.id}
             hideSearch
@@ -198,7 +215,10 @@ export function TicketLookup() {
                   setEmployeeFilter(val);
                   void loadPage(1);
                 },
-                options: employees.map((e) => ({ value: e.name, label: e.name })),
+                options: employees.map((e) => ({
+                  value: e.name,
+                  label: e.name,
+                })),
               },
             ]}
             pagination={{

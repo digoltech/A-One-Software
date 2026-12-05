@@ -1,5 +1,6 @@
 "use client";
 import { ValidatedForm } from "../../ui/ValidatedForm";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   useConfirmation,
   type ConfirmationOptions,
@@ -1799,7 +1800,7 @@ export function BookingRecordPage({
               <div className="booking-view-card cancel-req-card">
                 <div className="traveller-field-group">
                   <label htmlFor="cancel-req-reason">Reason</label>
-                  <select
+                  <CustomSelect
                     id="cancel-req-reason"
                     value={cancelReasonPreset}
                     onChange={(event) =>
@@ -1811,7 +1812,7 @@ export function BookingRecordPage({
                         {option}
                       </option>
                     ))}
-                  </select>
+                  </CustomSelect>
                 </div>
 
                 <div className="traveller-field-group">
@@ -2592,7 +2593,7 @@ export function BookingRecordPage({
                     </label>
                     <label>
                       {t("Method")}
-                      <select
+                      <CustomSelect
                         value={method}
                         onChange={(event) =>
                           setMethod(event.target.value as FinanceMethod)
@@ -2605,7 +2606,7 @@ export function BookingRecordPage({
                             </option>
                           ),
                         )}
-                      </select>
+                      </CustomSelect>
                     </label>
                     <label>
                       {t("Reference")}
