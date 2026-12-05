@@ -1,146 +1,157 @@
 "use client";
-import { RequiredMark } from "../../ui/RequiredMark";
-import { ValidatedForm } from "../../ui/ValidatedForm";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Save, Trash2 } from "lucide-react";
-import { useAuth } from "../auth/components/AuthProvider";
 import {
-  assignWorkspaceRole,
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Download,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
+import {
   customizeWorkspaceMember,
-  deleteWorkspaceRole,
-  getAgencies,
   getWorkspaceRoles,
   saveWorkspaceRole,
   type PermissionOption,
   type WorkspaceMember,
   type WorkspaceRole,
 } from "../auth/services/api-client";
-import { useConfirmation } from "../../ui/ConfirmationModal";
-import { Badge } from "../../ui/Badge";
-import { Button } from "../../ui/Button";
-import { RecordSkeleton } from "../../ui/Skeleton";
-import {
-  EditRecordLink,
-  RecordFields,
-  RecordPage,
-  RecordSection,
-} from "../../ui/RecordPage";
+import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
-import "../../styles/roles.css";
+import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import {
+  getInitials,
+  isCellGranted,
+  PERMISSION_MATRIX_ROWS,
+  type MatrixAction,
+} from "./team-roles-helpers";
+import "../../styles/team-roles-hub.css";
+
+const MATRIX_ACTIONS: { id: MatrixAction; label: string }[] = [
+  { id: "view", label: "View" },
+  { id: "add", label: "Add" },
+  { id: "edit", label: "Edit" },
+  { id: "delete", label: "Delete" },
+];
 
 export function AccessRecordPage({
-  kind = "role",
-  mode = "detail",
+  kind,
+  mode,
   id,
   initialAgencyId,
   copyId,
 }: {
-  kind?: "role" | "member";
-  mode?: "detail" | "new" | "edit";
+  kind: "role" | "member";
+  mode: "new" | "detail" | "edit";
   id?: string;
   initialAgencyId?: string;
   copyId?: string;
 }) {
+  const router = useRouter();
   const t = useTranslations();
   const { user } = useAuth();
-  const router = useRouter();
-  const confirm = useConfirmation();
-  const [agencyId, setAgencyId] = useState(
-    initialAgencyId ?? user?.agencyId ?? "",
-  );
-  const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
+
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
-  const [member, setMember] = useState<WorkspaceMember | null>(null);
-  const [role, setRole] = useState<WorkspaceRole | null>(null);
-  const [permissions, setPermissions] = useState<PermissionOption[]>([]);
-  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [availablePermissions, setAvailablePermissions] = useState<
+    PermissionOption[]
+  >([]);
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+
   const [name, setName] = useState("");
-  const [scope, setScope] = useState<"AGENCY" | "BRANCH">("BRANCH");
-  const [permissionSearch, setPermissionSearch] = useState("");
-  const [templateId, setTemplateId] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [customize, setCustomize] = useState(false);
+  const [scope, setScope] = useState<"BRANCH" | "AGENCY">("BRANCH");
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const admin = user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN";
-  const allowed =
-    kind === "role"
-      ? admin && (mode === "new" || !role?.isSystem)
-      : admin &&
-        member?.id !== user?.id &&
-        role?.code !== "SUPER_ADMIN" &&
-        (user?.role === "SUPER_ADMIN" ||
-          Boolean(user?.permissions.includes("agent:update")));
-  const query =
-    user?.role === "SUPER_ADMIN"
-      ? `?agencyId=${encodeURIComponent(agencyId)}`
-      : "";
-  const base =
-    kind === "role" ? "/dashboard/team/roles" : "/dashboard/team/roles/members";
-  const href = `${base}/${id}${query}`;
+
+  const [memberSearchOpen, setMemberSearchOpen] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const downloadRef = useRef<HTMLDivElement>(null);
+
+  const canManage =
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "AGENCY_ADMIN" ||
+    Boolean(user?.permissions.includes("agent:update"));
+
   useEffect(() => {
-    if (user?.role !== "SUPER_ADMIN") return;
-    let active = true;
-    void getAgencies()
-      .then((values) => {
-        if (active) setAgencies(values as { id: string; name: string }[]);
-      })
-      .catch((cause) => {
-        if (active)
-          setError(
-            cause instanceof Error ? cause.message : "Unable to load agencies",
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.role]);
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        downloadMenuOpen &&
+        downloadRef.current &&
+        !downloadRef.current.contains(event.target as Node)
+      ) {
+        setDownloadMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [downloadMenuOpen]);
+
   useEffect(() => {
-    if (!agencyId) return;
     let active = true;
-    void getWorkspaceRoles(user?.role === "SUPER_ADMIN" ? agencyId : undefined)
-      .then((data) => {
+    void getWorkspaceRoles(
+      initialAgencyId ?? user?.agencyId ?? undefined,
+      "all",
+    )
+      .then((res) => {
         if (!active) return;
-        setRoles(data.roles);
-        setPermissions(data.permissions);
-        const nextMember =
-          kind === "member"
-            ? data.users.find((item) => item.id === id)
-            : undefined;
-        const nextRole = data.roles.find(
-          (item) =>
-            item.id ===
-            (kind === "member" ? nextMember?.roleId : (id ?? copyId)),
-        );
-        if (
-          id &&
-          ((kind === "member" && !nextMember) || (kind === "role" && !nextRole))
-        )
-          throw new Error("Record not found.");
-        setRole(nextRole ?? null);
-        setMember(nextMember ?? null);
-        setSelectedRoleId(nextMember?.roleId ?? "");
-        setName(
-          kind === "member"
-            ? `${nextMember?.firstName ?? ""} ${nextMember?.lastName ?? ""} access`
-            : nextRole
-              ? `${nextRole.name}${copyId ? " custom" : ""}`
-              : "",
-        );
-        setScope(nextRole?.scope === "AGENCY" ? "AGENCY" : "BRANCH");
-        setSelected(nextRole?.permissions ?? []);
+        setRoles(res.roles);
+        setAvailablePermissions(res.permissions);
+        setMembers(res.users);
+
+        const targetRoleId =
+          kind === "role"
+            ? (copyId ?? id)
+            : res.users.find((u) => u.id === id)?.roleId;
+
+        if (kind === "member" && id) {
+          const member = res.users.find((u) => u.id === id);
+          if (member) {
+            const memberRole = res.roles.find((r) => r.id === member.roleId);
+            setName(
+              mode === "edit"
+                ? `${member.firstName} ${member.lastName}`.trim() + " Access"
+                : (memberRole?.name ??
+                    `${member.firstName} ${member.lastName}`),
+            );
+            setScope(memberRole?.scope === "BRANCH" ? "BRANCH" : "AGENCY");
+            setSelectedCodes(memberRole?.permissions ?? []);
+          }
+        } else if (targetRoleId) {
+          const role = res.roles.find((r) => r.id === targetRoleId);
+          if (role) {
+            setName(copyId ? `${role.name} Copy` : role.name);
+            setScope(role.scope === "BRANCH" ? "BRANCH" : "AGENCY");
+            setSelectedCodes(role.permissions);
+          }
+        } else if (mode === "new") {
+          setSelectedCodes([
+            "booking:read",
+            "booking:create",
+            "finance:payment",
+            "trip:read",
+            "trip:create",
+            "finance:read",
+            "bus:read",
+            "driver:read",
+          ]);
+        }
       })
       .catch((cause) => {
-        if (active)
+        if (active) {
           setError(
-            cause instanceof Error
-              ? cause.message
-              : "Unable to load access details",
+            cause instanceof Error ? cause.message : "Unable to load role",
           );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -148,475 +159,497 @@ export function AccessRecordPage({
     return () => {
       active = false;
     };
-  }, [agencyId, kind, id, copyId, user?.role]);
-  async function save(event: FormEvent<HTMLFormElement>) {
+  }, [kind, mode, id, copyId, initialAgencyId, user?.agencyId]);
+
+  const currentRole = useMemo(() => {
+    if (kind === "role" && id) return roles.find((r) => r.id === id) ?? null;
+    if (kind === "member" && id) {
+      const m = members.find((u) => u.id === id);
+      return m ? (roles.find((r) => r.id === m.roleId) ?? null) : null;
+    }
+    return null;
+  }, [kind, id, roles, members]);
+
+  const roleMembers = useMemo(() => {
+    if (!currentRole) return [];
+    const q = memberSearch.trim().toLowerCase();
+    return members.filter((m) => {
+      if (m.roleId !== currentRole.id) return false;
+      if (!q) return true;
+      const full =
+        `${m.firstName} ${m.lastName} ${m.branchName ?? ""}`.toLowerCase();
+      return full.includes(q);
+    });
+  }, [currentRole, members, memberSearch]);
+
+  const availableSet = useMemo(
+    () => new Set(availablePermissions.map((p) => p.code)),
+    [availablePermissions],
+  );
+
+  function toggleMatrixCell(codes: string[]) {
+    if (mode === "detail") return;
+    const validCodes = availableSet.size
+      ? codes.filter((c) => availableSet.has(c))
+      : codes;
+    if (validCodes.length === 0) return;
+
+    setSelectedCodes((current) => {
+      const hasAny = validCodes.some((c) => current.includes(c));
+      if (hasAny) {
+        return current.filter((c) => !validCodes.includes(c));
+      }
+      return [...new Set([...current, ...validCodes])];
+    });
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!allowed || loading || saving) return;
-    if (
-      (kind === "member" || mode === "edit") &&
-      !(await confirm({
-        title: "Change permissions?",
-        description:
-          "These changes affect access to agency records and workflows. Confirm to save the selected role and permissions.",
-        confirmLabel: "Save changes",
-        destructive: false,
-      }))
-    )
+    if (mode === "detail" || saving) return;
+    if (name.trim().length < 2) {
+      setError(t("Enter a valid role name."));
       return;
+    }
+    if (selectedCodes.length === 0) {
+      setError(t("Choose at least one permission"));
+      return;
+    }
+
     setSaving(true);
     setError("");
     try {
+      const filteredPerms = availableSet.size
+        ? selectedCodes.filter((c) => availableSet.has(c))
+        : selectedCodes;
+
       if (kind === "member" && id) {
-        if (customize)
-          await customizeWorkspaceMember(id, {
-            agencyId: user?.role === "SUPER_ADMIN" ? agencyId : undefined,
-            name,
-            scope,
-            permissions: selected,
-          });
-        else
-          await assignWorkspaceRole(
-            id,
-            selectedRoleId,
-            user?.role === "SUPER_ADMIN" ? agencyId : undefined,
-          );
-        router.push(href);
-      } else {
-        const saved = await saveWorkspaceRole({
-          id: mode === "edit" ? id : undefined,
-          agencyId: user?.role === "SUPER_ADMIN" ? agencyId : undefined,
+        await customizeWorkspaceMember(id, {
+          agencyId: initialAgencyId ?? user?.agencyId ?? undefined,
           name: name.trim(),
           scope,
-          permissions: selected,
+          permissions: filteredPerms,
         });
-        router.push(`/dashboard/team/roles/${saved.id}${query}`);
+        router.push(`/dashboard/agents/${encodeURIComponent(id)}`);
+      } else {
+        const saved = await saveWorkspaceRole({
+          ...(mode === "edit" && id ? { id } : {}),
+          agencyId: initialAgencyId ?? user?.agencyId ?? undefined,
+          name: name.trim(),
+          scope,
+          permissions: filteredPerms,
+        });
+        router.push(`/dashboard/roles/${encodeURIComponent(saved.id)}`);
       }
       router.refresh();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to save permissions",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to save role");
       setSaving(false);
     }
   }
-  const title =
-    kind === "member"
-      ? member
-        ? `${member.firstName} ${member.lastName}`
-        : "Team member"
-      : mode === "new"
-        ? "Create role"
-        : (role?.name ?? "Role details");
-  const groups = Object.groupBy(
-    permissions.filter((permission) =>
-      `${permission.code} ${permission.description}`
-        .toLowerCase()
-        .includes(permissionSearch.toLowerCase()),
-    ),
-    (permission) => permission.code.split(":")[0],
-  );
-  return (
-    <RecordPage
-      title={mode === "edit" ? `${t("Edit")} ${title}` : title}
-      description={
-        kind === "member"
-          ? "Team member information and assigned access."
-          : "Manage access to your agency's records and workflows."
-      }
-      eyebrow={mode === "detail" ? "Access control" : "Edit permissions"}
-      summary={
-        mode === "detail" && role
-          ? [
-              { label: "Role", value: role.name },
-              { label: "Scope", value: t(role.scope) },
-              { label: "Permissions", value: role.permissions.length },
-            ]
-          : undefined
-      }
-      backHref={mode === "edit" ? href : `/dashboard/team/roles${query}`}
-      backLabel={mode === "edit" ? "Back to details" : "Back to list"}
-      actions={
-        mode === "detail" &&
-        allowed && <EditRecordLink href={`${base}/${id}/edit${query}`} />
-      }
-    >
-      {user?.role === "SUPER_ADMIN" && (
-        <RecordSection title="Agency">
-          <label className="record-form">
-            <select
-              aria-label={t("Agency")}
-              value={agencyId}
-              onChange={(event) => {
-                setAgencyId(event.target.value);
-                setLoading(true);
-                setError("");
-              }}
+
+  async function exportRoleMembers(format: ExportFormat) {
+    setDownloadMenuOpen(false);
+    if (!currentRole) return;
+    setExporting(true);
+    try {
+      await downloadTable(
+        `${currentRole.name} Members`,
+        [
+          {
+            header: "Member",
+            values: roleMembers.map((m) =>
+              `${m.firstName} ${m.lastName}`.trim(),
+            ),
+          },
+          { header: "Email", values: roleMembers.map((m) => m.email) },
+          {
+            header: "Branch",
+            values: roleMembers.map((m) => m.branchName ?? "All branches"),
+          },
+          {
+            header: "Status",
+            values: roleMembers.map((m) =>
+              m.status === "ACTIVE" ? "Active" : "Closed",
+            ),
+          },
+        ],
+        format,
+        currentRole.code.toLowerCase(),
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const backHref =
+    kind === "member" && id
+      ? `/dashboard/agents/${encodeURIComponent(id)}`
+      : mode === "edit" && id
+        ? `/dashboard/roles/${encodeURIComponent(id)}`
+        : "/dashboard/roles";
+
+  const nameValid = name.trim().length >= 2;
+
+  if (mode === "detail") {
+    return (
+      <div className="team-shell">
+        <div className="team-header-row">
+          <div className="team-title-wrap">
+            <Link
+              href="/dashboard/roles"
+              className="team-back-circle"
+              aria-label={t("Back to list")}
             >
-              <option value="">{t("Select agency")}</option>
-              {agencies.map((agency) => (
-                <option key={agency.id} value={agency.id}>
-                  {agency.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </RecordSection>
-      )}
-      {error && (
-        <div className="state-message state-error" role="alert">
-          {t(error)}
+              <ArrowLeft size={18} aria-hidden="true" />
+            </Link>
+            <div className="team-title-group">
+              <h1>{currentRole?.name ?? t("Roles")}</h1>
+              <p className="team-subtitle">{t("Role details")}</p>
+            </div>
+          </div>
+
+          {canManage && currentRole && (
+            <div className="team-header-actions">
+              <Link
+                href={`/dashboard/roles/${encodeURIComponent(currentRole.id)}/edit`}
+                className="team-outline-pill"
+              >
+                <Pencil size={15} aria-hidden="true" />
+                <span>{t("Edit")}</span>
+              </Link>
+              <Link
+                href={`/dashboard/agents/new?roleId=${encodeURIComponent(currentRole.id)}`}
+                className="team-primary-pill"
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>{t("New member in this role")}</span>
+              </Link>
+            </div>
+          )}
         </div>
-      )}
-      {agencyId && loading ? (
-        <RecordSkeleton />
-      ) : (
-        agencyId &&
-        !error &&
-        (mode === "detail" ? (
-          <>
-            <RecordSection title="Overview">
-              <RecordFields
-                fields={
-                  kind === "member" && member
-                    ? [
-                        { label: "Email", value: member.email },
-                        {
-                          label: "Branch",
-                          value: member.branchName ?? t("Agency wide"),
-                        },
-                        {
-                          label: "Status",
-                          value: <Badge>{member.status}</Badge>,
-                        },
-                        {
-                          label: "Role",
-                          value: role ? (
-                            <Link
-                              className="text-link"
-                              href={`/dashboard/team/roles/${role.id}${query}`}
-                            >
-                              {role.name}
-                            </Link>
-                          ) : (
-                            "—"
-                          ),
-                        },
-                      ]
-                    : [
-                        { label: "Role name", value: role?.name },
-                        { label: "Data scope", value: role?.scope },
-                        { label: "Team members", value: role?.userCount },
-                        {
-                          label: "Permissions",
-                          value: role?.permissions.length,
-                        },
-                      ]
-                }
-              />
-            </RecordSection>
-            <RecordSection title="Permissions">
-              <div className="record-permissions">
-                {role?.permissions.map((code) => (
-                  <span key={code}>{code}</span>
-                ))}
-              </div>
-            </RecordSection>
-            {kind === "role" &&
-              role?.isSystem &&
-              admin &&
-              role.code !== "SUPER_ADMIN" && (
-                <RecordSection title="Customize role">
-                  <Link
-                    className="button button-secondary"
-                    href={`/dashboard/team/roles/new?copy=${role.id}&agencyId=${encodeURIComponent(agencyId)}`}
-                  >
-                    {t("Customize copy")}
-                  </Link>
-                </RecordSection>
-              )}
-            {kind === "role" && allowed && role && (
-              <RecordSection title="Record actions">
-                <Button
-                  variant="destructive"
-                  disabled={role.userCount > 0 || saving}
-                  onClick={async () => {
-                    if (
-                      !(await confirm({
-                        title: "Delete role?",
-                        description: `${role.name} will be moved to Deleted and can be restored for six calendar months.`,
-                        confirmLabel: "Delete role",
-                      }))
-                    )
-                      return;
-                    setSaving(true);
-                    void deleteWorkspaceRole(
-                      role.id,
-                      user?.role === "SUPER_ADMIN" ? agencyId : undefined,
-                    )
-                      .then(() => router.push(`/dashboard/team/roles${query}`))
-                      .catch((cause) => {
-                        setError(
-                          cause instanceof Error
-                            ? cause.message
-                            : "Unable to delete role",
-                        );
-                        setSaving(false);
-                      });
-                  }}
-                >
-                  <Trash2 size={15} />
-                  {t("Delete role")}
-                </Button>
-                <p className="record-help">
-                  {t("Reassign members before deleting a role.")}
-                </p>
-              </RecordSection>
-            )}
-          </>
-        ) : !allowed ? (
-          <div className="state-message">
-            {t("You do not have permission to change this record.")}
+
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="team-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t("Loading…")}</span>
           </div>
         ) : (
-          <ValidatedForm
-            className="record-form"
-            onSubmit={(event) => void save(event)}
-          >
-            {kind === "member" && (
-              <RecordSection title="Assigned role">
-                <label>
-                  <span className="field-caption">
-                    {t("Role")}
-                    <RequiredMark required />
-                  </span>
-                  <select
-                    value={selectedRoleId}
-                    required
-                    onChange={(event) => {
-                      setSelectedRoleId(event.target.value);
-                      const next = roles.find(
-                        (item) => item.id === event.target.value,
-                      );
-                      setSelected(next?.permissions ?? []);
-                    }}
-                    disabled={customize}
+          <>
+            <div className="team-card">
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+                {t("Permissions")}
+              </h2>
+
+              <table className="perm-matrix-table">
+                <thead>
+                  <tr>
+                    <th>{t("Feature")}</th>
+                    {MATRIX_ACTIONS.map((action) => (
+                      <th key={action.id}>{t(action.label)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {PERMISSION_MATRIX_ROWS.map((row) => (
+                    <tr key={row.id}>
+                      <td>{t(row.label)}</td>
+                      {MATRIX_ACTIONS.map((action) => {
+                        const granted = isCellGranted(
+                          selectedCodes,
+                          row.actions[action.id],
+                        );
+                        return (
+                          <td key={action.id}>
+                            <button
+                              type="button"
+                              disabled
+                              aria-label={`${row.label} ${action.label}: ${granted ? "granted" : "not granted"}`}
+                              className={`perm-toggle-box ${granted ? "is-checked" : ""}`}
+                            >
+                              {granted && (
+                                <Check size={14} aria-hidden="true" />
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="team-card">
+              <div className="team-header-row" style={{ alignItems: "center" }}>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+                  {t("Members in this role")} ({roleMembers.length})
+                </h2>
+
+                <div className="team-header-actions">
+                  <button
+                    type="button"
+                    className="team-back-circle"
+                    aria-label={t("Search")}
+                    onClick={() => setMemberSearchOpen((open) => !open)}
                   >
-                    {roles
-                      .filter(
-                        (item) =>
-                          item.code !== "SUPER_ADMIN" &&
-                          (item.scope !== "BRANCH" ||
-                            member?.branchId ||
-                            item.id === member?.roleId),
-                      )
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                {admin && (
-                  <label>
-                    <span>
-                      <input
-                        type="checkbox"
-                        checked={customize}
-                        onChange={(event) => setCustomize(event.target.checked)}
-                      />{" "}
-                      {t("Customize permissions for this member")}
-                    </span>
-                  </label>
-                )}
-              </RecordSection>
-            )}
-            {(kind === "role" || customize) && (
-              <>
-                <RecordSection title="Role information">
-                  <div className="record-form-grid">
-                    <label>
-                      {t("Role name")} *
-                      <input
-                        required
-                        maxLength={80}
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      {t("Data scope")}
-                      <select
-                        value={scope}
-                        onChange={(event) =>
-                          setScope(event.target.value as "AGENCY" | "BRANCH")
-                        }
-                      >
-                        <option value="AGENCY">
-                          {t("All agency branches")}
-                        </option>
-                        <option value="BRANCH">
-                          {t("Assigned branch only")}
-                        </option>
-                      </select>
-                    </label>
-                  </div>
-                </RecordSection>
-                <RecordSection
-                  title="Permissions"
-                  description="Select the actions this role can perform."
-                >
-                  {mode === "new" && (
-                    <label className="roles-permission-template">
-                      {t("Start from an existing role")}
-                      <select
-                        value={templateId}
-                        onChange={(event) => {
-                          setTemplateId(event.target.value);
-                          const template = roles.find(
-                            (role) => role.id === event.target.value,
-                          );
-                          if (template) {
-                            setSelected(template.permissions);
-                            setScope(
-                              template.scope === "BRANCH" ? "BRANCH" : "AGENCY",
-                            );
-                          } else setSelected([]);
-                        }}
-                      >
-                        <option value="">{t("Build from scratch")}</option>
-                        {roles.map((role) => (
-                          <option key={role.id} value={role.id}>
-                            {t(role.name)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <div className="roles-permission-toolbar">
-                    <label>
-                      {t("Search permissions")}
-                      <input
-                        type="search"
-                        value={permissionSearch}
-                        onChange={(event) =>
-                          setPermissionSearch(event.target.value)
-                        }
-                        placeholder={t("Search by action or feature")}
-                      />
-                    </label>
-                    <span role="status">
-                      {selected.length} {t("permissions selected")}
-                    </span>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setSelected([])}
-                      disabled={!selected.length}
+                    <Search size={15} aria-hidden="true" />
+                  </button>
+
+                  <div className="team-download-wrap" ref={downloadRef}>
+                    <button
+                      type="button"
+                      className="team-small-neutral-pill"
+                      disabled={exporting || roleMembers.length === 0}
+                      onClick={() => setDownloadMenuOpen((open) => !open)}
                     >
-                      {t("Clear selection")}
-                    </Button>
+                      <Download size={14} aria-hidden="true" />
+                      <span>{t("Download")}</span>
+                    </button>
+                    {downloadMenuOpen && (
+                      <div className="team-download-menu" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void exportRoleMembers("csv")}
+                        >
+                          CSV (.csv)
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void exportRoleMembers("xlsx")}
+                        >
+                          Excel (.xlsx)
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void exportRoleMembers("pdf")}
+                        >
+                          PDF (.pdf)
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {!Object.keys(groups).length && (
-                    <p className="record-help">
-                      {t("No permissions match your search.")}
-                    </p>
+                </div>
+              </div>
+
+              {memberSearchOpen && (
+                <div className="team-search-box" style={{ flex: "none" }}>
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="search"
+                    className="team-search-input"
+                    value={memberSearch}
+                    onChange={(event) => setMemberSearch(event.target.value)}
+                    placeholder={t("Search name or email")}
+                  />
+                </div>
+              )}
+
+              {roleMembers.length === 0 ? (
+                <p className="team-subtitle">No members in this role yet.</p>
+              ) : (
+                <div className="team-table-scroll">
+                  <table className="team-table">
+                    <thead>
+                      <tr>
+                        <th>{t("Member")}</th>
+                        <th>{t("Branch")}</th>
+                        <th>{t("Status")}</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {roleMembers.map((member) => {
+                        const isActive = member.status === "ACTIVE";
+                        return (
+                          <tr key={member.id}>
+                            <td>
+                              <Link
+                                href={`/dashboard/agents/${encodeURIComponent(member.id)}`}
+                                className="team-member-cell"
+                              >
+                                <span className="team-avatar-circle">
+                                  {getInitials(
+                                    member.firstName,
+                                    member.lastName,
+                                  )}
+                                </span>
+                                <span className="team-member-name">
+                                  {member.firstName} {member.lastName}
+                                </span>
+                              </Link>
+                            </td>
+                            <td>{member.branchName ?? t("All branches")}</td>
+                            <td>
+                              <span
+                                className={`team-status-pill ${isActive ? "is-active" : "is-closed"}`}
+                              >
+                                {isActive ? t("Active") : t("Closed")}
+                              </span>
+                            </td>
+                            <td>
+                              <Link
+                                href={`/dashboard/roles/members/${encodeURIComponent(member.id)}/edit`}
+                                className="team-soft-pink-pill"
+                              >
+                                {t("Access")}
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="team-shell" style={{ maxWidth: 1060 }}>
+      <div className="team-header-row">
+        <div className="team-title-wrap">
+          <Link
+            href={backHref}
+            className="team-back-circle"
+            aria-label={t("Back to list")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="team-title-group">
+            <h1>{mode === "edit" ? t("Edit role") : t("New role")}</h1>
+            <p className="team-subtitle">
+              {t("Set name and choose permissions")}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="team-card">
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="team-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t("Loading…")}</span>
+          </div>
+        ) : (
+          <>
+            <div className="team-editor-grid">
+              <label className="team-editor-field">
+                <span className="team-field-caption">{t("Role name")}</span>
+                <div
+                  className={`team-input-shell ${nameValid ? "is-valid" : ""}`}
+                >
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                    maxLength={80}
+                    placeholder="Sales Agent"
+                  />
+                  {nameValid && (
+                    <Check
+                      size={16}
+                      className="team-valid-check"
+                      aria-hidden="true"
+                    />
                   )}
-                  <div className="roles-permission-groups">
-                    {Object.entries(groups).map(([group, options]) => (
-                      <fieldset key={group} className="roles-permission-group">
-                        <legend>{t(group.replaceAll("_", " "))}</legend>
-                        <div className="roles-permission-group-actions">
-                          <span>
-                            {options?.filter((permission) =>
-                              selected.includes(permission.code),
-                            ).length ?? 0}
-                            /{options?.length ?? 0} {t("selected")}
-                          </span>
+                </div>
+              </label>
+
+              <label className="team-editor-field">
+                <span className="team-field-caption">{t("Scope")}</span>
+                <select
+                  className="team-editor-select"
+                  value={scope}
+                  onChange={(event) =>
+                    setScope(event.target.value as "BRANCH" | "AGENCY")
+                  }
+                >
+                  <option value="BRANCH">{t("My branch only")}</option>
+                  <option value="AGENCY">{t("Whole agency")}</option>
+                </select>
+              </label>
+            </div>
+
+            <table className="perm-matrix-table">
+              <thead>
+                <tr>
+                  <th>{t("Feature")}</th>
+                  {MATRIX_ACTIONS.map((action) => (
+                    <th key={action.id}>{t(action.label)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PERMISSION_MATRIX_ROWS.map((row) => (
+                  <tr key={row.id}>
+                    <td>{t(row.label)}</td>
+                    {MATRIX_ACTIONS.map((action) => {
+                      const granted = isCellGranted(
+                        selectedCodes,
+                        row.actions[action.id],
+                      );
+                      return (
+                        <td key={action.id}>
                           <button
                             type="button"
+                            aria-pressed={granted}
+                            aria-label={`${row.label} ${action.label}`}
+                            className={`perm-toggle-box ${granted ? "is-checked" : ""}`}
                             onClick={() =>
-                              setSelected((current) => {
-                                const codes =
-                                  options?.map(
-                                    (permission) => permission.code,
-                                  ) ?? [];
-                                const all = codes.every((code) =>
-                                  current.includes(code),
-                                );
-                                return all
-                                  ? current.filter(
-                                      (code) => !codes.includes(code),
-                                    )
-                                  : [...new Set([...current, ...codes])];
-                              })
+                              toggleMatrixCell(row.actions[action.id])
                             }
                           >
-                            {t(
-                              options?.every((permission) =>
-                                selected.includes(permission.code),
-                              )
-                                ? "Clear group"
-                                : "Select group",
-                            )}
+                            {granted && <Check size={14} aria-hidden="true" />}
                           </button>
-                        </div>
-                        <div>
-                          {options?.map((permission) => (
-                            <label key={permission.code}>
-                              <input
-                                type="checkbox"
-                                checked={selected.includes(permission.code)}
-                                onChange={(event) =>
-                                  setSelected((current) =>
-                                    event.target.checked
-                                      ? [...current, permission.code]
-                                      : current.filter(
-                                          (code) => code !== permission.code,
-                                        ),
-                                  )
-                                }
-                              />
-                              <span>
-                                <strong>
-                                  {t(
-                                    (
-                                      {
-                                        read: "View",
-                                        create: "Add",
-                                        update: "Edit",
-                                        delete: "Deactivate",
-                                      } as Record<string, string>
-                                    )[permission.code.split(":")[1]] ??
-                                      permission.code
-                                        .split(":")[1]
-                                        .replaceAll("_", " "),
-                                  )}
-                                </strong>
-                                <small>{t(permission.description)}</small>
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ))}
-                  </div>
-                </RecordSection>
-              </>
-            )}
-            <div className="record-form-footer">
-              <Link
-                className="button button-secondary"
-                href={mode === "new" ? `/dashboard/team/roles${query}` : href}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="perm-warning-banner" role="note">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>{t("Choose at least one permission")}</span>
+            </div>
+
+            <div className="team-header-actions">
+              <button
+                type="submit"
+                className="team-primary-pill"
+                disabled={saving}
               >
+                <Check size={16} aria-hidden="true" />
+                <span>{saving ? t("Loading…") : t("Save role")}</span>
+              </button>
+              <Link href={backHref} className="team-cancel-pill">
                 {t("Cancel")}
               </Link>
-              <Button type="submit" loading={saving}>
-                <Save size={15} />
-                {t("Save changes")}
-              </Button>
             </div>
-          </ValidatedForm>
-        ))
-      )}
-    </RecordPage>
+          </>
+        )}
+      </form>
+    </div>
   );
 }
