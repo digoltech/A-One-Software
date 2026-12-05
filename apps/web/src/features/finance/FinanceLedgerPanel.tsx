@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  FileText,
   LoaderCircle,
   Search,
   SlidersHorizontal,
@@ -437,15 +439,14 @@ export function FinanceLedgerPanel({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -533,17 +534,14 @@ export function FinanceLedgerPanel({
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || agentId || datePreset === "custom" ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || agentId || datePreset === "custom" ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
-          {(agentId || datePreset === "custom") && (
-            <span className="finance-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -839,24 +837,24 @@ export function FinanceLedgerPanel({
                         </td>
                         <td>{entry.debit > 0 ? formatInr(entry.debit) : ""}</td>
                         <td className="is-right">
-                          <div className="finance-row-actions">
-                            {entry.type === "SETTLEMENT" ? (
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/finance/vouchers/${encodeURIComponent(entry.id)}`}
-                                className="finance-pill-action"
-                              >
-                                <Translate text="Open" />
-                              </Link>
-                            ) : (
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/finance/vouchers/${encodeURIComponent(entry.id)}`}
-                                className="finance-pill-action"
-                              >
-                                <Translate text="Voucher" />
-                              </Link>
-                            )}
+                          <div className="icon-actions-group">
+                            <Link
+                              prefetch={false}
+                              href={`/dashboard/finance/vouchers/${encodeURIComponent(entry.id)}`}
+                              className="icon-action-btn is-view"
+                              title={
+                                entry.type === "SETTLEMENT" ? "Open" : "Voucher"
+                              }
+                              aria-label={
+                                entry.type === "SETTLEMENT" ? "Open" : "Voucher"
+                              }
+                            >
+                              {entry.type === "SETTLEMENT" ? (
+                                <Eye size={15} aria-hidden="true" />
+                              ) : (
+                                <FileText size={15} aria-hidden="true" />
+                              )}
+                            </Link>
                           </div>
                         </td>
                       </tr>
@@ -900,13 +898,19 @@ export function FinanceLedgerPanel({
                           <Link
                             prefetch={false}
                             href={`/dashboard/finance/vouchers/${encodeURIComponent(entry.id)}`}
-                            className="finance-pill-action"
+                            className="icon-action-btn is-view"
+                            title={
+                              entry.type === "SETTLEMENT" ? "Open" : "Voucher"
+                            }
+                            aria-label={
+                              entry.type === "SETTLEMENT" ? "Open" : "Voucher"
+                            }
                           >
-                            <Translate
-                              text={
-                                entry.type === "SETTLEMENT" ? "Open" : "Voucher"
-                              }
-                            />
+                            {entry.type === "SETTLEMENT" ? (
+                              <Eye size={15} aria-hidden="true" />
+                            ) : (
+                              <FileText size={15} aria-hidden="true" />
+                            )}
                           </Link>
                         </div>
                       </div>

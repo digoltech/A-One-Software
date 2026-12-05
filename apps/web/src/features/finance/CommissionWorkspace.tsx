@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -874,15 +875,14 @@ export function CommissionWorkspace({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -971,17 +971,14 @@ export function CommissionWorkspace({
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
-          {hasAdvancedFilter && (
-            <span className="finance-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -1278,19 +1275,20 @@ export function CommissionWorkspace({
                             <td className="is-right">
                               <button
                                 type="button"
-                                className={`finance-pill-action ${row.statusKey === "PENDING" ? "is-green" : ""}`}
+                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
+                                title={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
+                                aria-label={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
                                 onClick={() => void beginSettlement(row)}
                               >
-                                <Wallet size={13} aria-hidden="true" />
-                                <span>
-                                  <Translate
-                                    text={
-                                      row.statusKey === "PENDING"
-                                        ? "Settle"
-                                        : "Adjust"
-                                    }
-                                  />
-                                </span>
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             </td>
                           )}
@@ -1346,16 +1344,20 @@ export function CommissionWorkspace({
                               <span>{row.bookingCount} bookings</span>
                               <button
                                 type="button"
-                                className={`finance-pill-action ${row.statusKey === "PENDING" ? "is-green" : ""}`}
+                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
+                                title={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
+                                aria-label={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
                                 onClick={() => void beginSettlement(row)}
                               >
-                                <Translate
-                                  text={
-                                    row.statusKey === "PENDING"
-                                      ? "Settle"
-                                      : "Adjust"
-                                  }
-                                />
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             </div>
                           )}
@@ -1548,10 +1550,12 @@ export function CommissionWorkspace({
                       <td className="is-right">
                         <button
                           type="button"
-                          className="finance-pill-action"
+                          className="icon-action-btn is-view"
+                          title="Details"
+                          aria-label="Details"
                           onClick={() => setSelectedSettlement(r)}
                         >
-                          <Translate text="Details" />
+                          <Eye size={15} aria-hidden="true" />
                         </button>
                       </td>
                     </tr>

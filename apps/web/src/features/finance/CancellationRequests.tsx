@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LoaderCircle,
   RotateCcw,
   Search,
@@ -618,15 +619,14 @@ export function CancellationRequests({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -709,14 +709,14 @@ export function CancellationRequests({
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || branchFilter || statusChip !== "ALL" || dateChip ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || branchFilter || statusChip !== "ALL" || dateChip ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -964,16 +964,18 @@ export function CancellationRequests({
                           </span>
                         </td>
                         <td className="is-right">
-                          <div className="finance-row-actions">
+                          <div className="icon-actions-group">
                             {row.statusKey === "PENDING" &&
                               canReview &&
                               row.requestId && (
                                 <button
                                   type="button"
-                                  className="finance-pill-action is-green"
+                                  className="icon-action-btn is-restore"
+                                  title="Review"
+                                  aria-label="Review"
                                   onClick={() => openReviewModal(row)}
                                 >
-                                  <Translate text="Review" />
+                                  <Check size={15} aria-hidden="true" />
                                 </button>
                               )}
                             {row.statusKey === "APPROVED" &&
@@ -981,16 +983,20 @@ export function CancellationRequests({
                               canRefund && (
                                 <button
                                   type="button"
-                                  className="finance-pill-action is-green"
+                                  className="icon-action-btn is-soft-brand"
+                                  title="Issue refund"
+                                  aria-label="Issue refund"
                                   onClick={() => openRefundModal(row)}
                                 >
-                                  <Translate text="Issue refund" />
+                                  <RotateCcw size={15} aria-hidden="true" />
                                 </button>
                               )}
                             {(row.request || row.activity) && (
                               <button
                                 type="button"
-                                className="finance-pill-action"
+                                className="icon-action-btn is-view"
+                                title="Details"
+                                aria-label="Details"
                                 onClick={() => {
                                   if (row.request) {
                                     setDetail({
@@ -1005,7 +1011,7 @@ export function CancellationRequests({
                                   }
                                 }}
                               >
-                                <Translate text="Details" />
+                                <Eye size={15} aria-hidden="true" />
                               </button>
                             )}
                           </div>

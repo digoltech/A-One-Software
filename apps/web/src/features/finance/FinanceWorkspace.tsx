@@ -600,14 +600,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           <div className="finance-download-wrap" ref={exportMenuRef}>
             <button
               type="button"
-              className="finance-soft-pink-btn"
+              className="icon-action-btn is-lg is-soft-brand"
               aria-expanded={exportMenuOpen}
+              title="Export (Excel/PDF)"
+              aria-label="Export (Excel/PDF)"
               onClick={() => setExportMenuOpen((c) => !c)}
             >
-              <Download size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Export (Excel/PDF)" />
-              </span>
+              <Download size={17} aria-hidden="true" />
             </button>
             {exportMenuOpen && (
               <div className="finance-download-menu" role="menu">
@@ -898,13 +897,12 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             </div>
             <button
               type="button"
-              className="finance-soft-pink-btn"
+              className="icon-action-btn is-lg is-soft-brand"
+              title="Open"
+              aria-label="Open"
               onClick={() => handleTabChange("ledger")}
             >
-              <ArrowRight size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Open" />
-              </span>
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
         </>
