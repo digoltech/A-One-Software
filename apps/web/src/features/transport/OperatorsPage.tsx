@@ -502,11 +502,10 @@ export function OperatorsPage() {
 
         <button
           type="button"
-          className={`icon-action-btn is-lg ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg operators-filter-toggle-btn ${moreOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={moreOpen}
           aria-label={t("Filter")}
           title={t("Filter")}
-          style={{ marginLeft: "auto" }}
           onClick={() => setMoreOpen((open) => !open)}
         >
           <SlidersHorizontal size={16} aria-hidden="true" />
