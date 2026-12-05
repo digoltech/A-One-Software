@@ -23,11 +23,46 @@ export const customerInput = z.object({
     "SOCIAL_MEDIA",
     "OTHER",
   ]),
+  customerType: z.enum(["INDIVIDUAL", "COMPANY"]).optional(),
+  gstNumber: z.string().trim().max(30).optional(),
   leadDetails: z.string().trim().max(250).optional(),
   address: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(2000).optional(),
   tripId: z.string().trim().min(1).optional(),
 });
+
+function extractCustomerMeta(leadDetails?: string | null) {
+  const raw = leadDetails ?? "";
+  const isCompany =
+    /\[TYPE:COMPANY\]/i.test(raw) || /\[GST:[^\]]+\]/i.test(raw);
+  const gstMatch = raw.match(/\[GST:([^\]]+)\]/i);
+  const cleanLeadDetails = raw
+    .replace(/\[TYPE:(?:COMPANY|INDIVIDUAL)\]/gi, "")
+    .replace(/\[GST:[^\]]+\]/gi, "")
+    .trim();
+  return {
+    customerType: isCompany ? ("COMPANY" as const) : ("INDIVIDUAL" as const),
+    gstNumber: gstMatch?.[1]?.trim() || null,
+    cleanLeadDetails: cleanLeadDetails || null,
+  };
+}
+
+function packCustomerLeadDetails(
+  leadDetails?: string,
+  customerType?: "INDIVIDUAL" | "COMPANY",
+  gstNumber?: string,
+) {
+  const cleaned = (leadDetails ?? "")
+    .replace(/\[TYPE:(?:COMPANY|INDIVIDUAL)\]/gi, "")
+    .replace(/\[GST:[^\]]+\]/gi, "")
+    .trim();
+  const normalizedGst = gstNumber?.trim().toUpperCase();
+  const parts: string[] = [];
+  if (customerType === "COMPANY") parts.push("[TYPE:COMPANY]");
+  if (normalizedGst) parts.push(`[GST:${normalizedGst}]`);
+  if (cleaned) parts.push(cleaned);
+  return parts.join(" ").slice(0, 250);
+}
 function fail(statusCode: number, message: string): never {
   throw Object.assign(new Error(message), {
     statusCode,
@@ -36,6 +71,17 @@ function fail(statusCode: number, message: string): never {
 }
 export async function createCustomer(context: AuthContext, body: unknown) {
   const input = customerInput.parse(body);
+  const {
+    customerType,
+    gstNumber,
+    leadDetails: rawLeadDetails,
+    ...customerFields
+  } = input;
+  const packedLeadDetails = packCustomerLeadDetails(
+    rawLeadDetails,
+    customerType,
+    gstNumber,
+  );
   if (isBranchScoped(context) && !context.branchId)
     fail(403, "A valid branch scope is required to add customers");
   let branchId = context.branchId;
@@ -65,7 +111,10 @@ export async function createCustomer(context: AuthContext, body: unknown) {
     const customer = await prisma.$transaction(async (tx) => {
       const customer = await tx.customer.create({
         data: {
-          ...input,
+          ...customerFields,
+          ...(packedLeadDetails || rawLeadDetails !== undefined
+            ? { leadDetails: packedLeadDetails || null }
+            : {}),
           email: input.email || null,
           tripId: input.tripId || null,
           branchId,
@@ -118,9 +167,15 @@ type CustomerRow = {
   email: string | null;
   leadSource: string;
   leadDetails: string | null;
+  customerType?: "INDIVIDUAL" | "COMPANY";
+  gstNumber?: string | null;
   address: string | null;
+  city?: string | null;
   notes: string | null;
   bookings: number;
+  totalSpent?: number;
+  dueAmount?: number;
+  createdAt?: string | null;
   branchName: string | null;
   addedBy: string | null;
   latestBooking: {
@@ -143,6 +198,9 @@ export type CustomerQuery = {
   id?: string;
   sortBy?: string;
   sortDirection?: "asc" | "desc";
+  type?: "INDIVIDUAL" | "COMPANY";
+  city?: string;
+  leadStatus?: "NEW" | "BOOKED";
   branch?: string;
   employee?: string;
 };
@@ -199,15 +257,38 @@ export async function listCustomers(
     ? Prisma.sql`c."branchId" = ${context.branchId ?? "__missing__"}`
     : Prisma.sql`TRUE`;
 
-  const cte = Prisma.sql`WITH passengers AS (
+  const cte = Prisma.sql`WITH payment_totals AS (
+    SELECT pr."bookingId", COALESCE(SUM(pr.amount), 0) AS paid
+    FROM "PaymentRecord" pr
+    GROUP BY pr."bookingId"
+  ), distinct_passenger_bookings AS (
+    SELECT DISTINCT ON (b.id, p."firstName", p."lastName", p.phone)
+      p."firstName", p."lastName", p.phone,
+      b.id AS "bookingId", b.status, b."totalAmount",
+      COALESCE(pt.paid, 0) AS paid,
+      b."createdAt"
+    FROM "BookingPassenger" p
+    JOIN "Booking" b ON b.id = p."bookingId"
+    LEFT JOIN payment_totals pt ON pt."bookingId" = b.id
+    WHERE ${bookingScope} ${targetPassengerScope}
+  ), passenger_amounts AS (
+    SELECT dpb."firstName", dpb."lastName", dpb.phone,
+      COALESCE(SUM(CASE WHEN dpb.status <> 'CANCELLED' THEN dpb."totalAmount" ELSE 0 END), 0)::double precision AS "totalSpent",
+      COALESCE(SUM(CASE WHEN dpb.status <> 'CANCELLED' THEN GREATEST(0, dpb."totalAmount" - dpb.paid) ELSE 0 END), 0)::double precision AS "dueAmount",
+      MIN(dpb."createdAt") AS "firstBookingAt"
+    FROM distinct_passenger_bookings dpb
+    GROUP BY dpb."firstName", dpb."lastName", dpb.phone
+  ), passengers AS (
     SELECT p."firstName", p."lastName", p.phone, COUNT(*)::int AS bookings,
       (array_agg(p.email ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))[1] AS email,
-      (jsonb_agg(jsonb_build_object('pnr', b.pnr, 'status', b.status, 'createdAt', b."createdAt", 'route', r.source || ' → ' || r.destination, 'branchName', booking_branch.name, 'addedBy', NULLIF(trim(booker."firstName" || ' ' || booker."lastName"), '')) ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))->0 AS "latestBooking"
+      (jsonb_agg(jsonb_build_object('pnr', b.pnr, 'status', b.status, 'createdAt', b."createdAt", 'route', r.source || ' → ' || r.destination, 'branchName', booking_branch.name, 'addedBy', NULLIF(trim(booker."firstName" || ' ' || booker."lastName"), '')) ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))->0 AS "latestBooking",
+      pa."totalSpent", pa."dueAmount", pa."firstBookingAt"
     FROM "BookingPassenger" p JOIN "Booking" b ON b.id = p."bookingId"
     JOIN "Trip" t ON t.id = b."tripId" JOIN "Route" r ON r.id = t."routeId"
     LEFT JOIN "Branch" booking_branch ON booking_branch.id = b."branchId"
     LEFT JOIN "User" booker ON booker.id = b."bookedById"
-    WHERE ${bookingScope} ${targetPassengerScope} GROUP BY p."firstName", p."lastName", p.phone
+    LEFT JOIN passenger_amounts pa ON pa."firstName" = p."firstName" AND pa."lastName" = p."lastName" AND pa.phone = p.phone
+    WHERE ${bookingScope} ${targetPassengerScope} GROUP BY p."firstName", p."lastName", p.phone, pa."totalSpent", pa."dueAmount", pa."firstBookingAt"
   ), profiles AS (
     SELECT c.*, customer_branch.name AS "branchName", creator.name AS "addedBy", CASE WHEN t.id IS NULL THEN NULL ELSE jsonb_build_object('id',t.id,'tripCode',t."tripCode",'route',r.source || ' → ' || r.destination,'travelDate',t."travelDate") END AS trip
     FROM "Customer" c LEFT JOIN "Trip" t ON t.id = c."tripId" LEFT JOIN "Route" r ON r.id = t."routeId"
@@ -215,14 +296,32 @@ export async function listCustomers(
     LEFT JOIN LATERAL (SELECT NULLIF(trim(u."firstName" || ' ' || u."lastName"), '') AS name FROM "AuditLog" a JOIN "User" u ON u.id = a."actorId" WHERE a."entityType" = 'Customer' AND a.action = 'CUSTOMER_CREATED' AND a."entityId" = c.id ORDER BY a."createdAt" ASC LIMIT 1) creator ON TRUE
     WHERE ${customerScope} AND c."deletedAt" IS NULL ${targetProfileScope}
   ), combined AS (
-    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, COALESCE(c.email,p.email) AS email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(p.bookings,0)::int AS bookings, p."latestBooking", c.trip, COALESCE(c."branchName", p."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", p."latestBooking"->>'addedBy') AS "addedBy"
+    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, COALESCE(c.email,p.email) AS email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(p.bookings,0)::int AS bookings, COALESCE(p."totalSpent",0)::double precision AS "totalSpent", COALESCE(p."dueAmount",0)::double precision AS "dueAmount", COALESCE(c."createdAt", p."firstBookingAt") AS "createdAt", p."latestBooking", c.trip, COALESCE(c."branchName", p."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", p."latestBooking"->>'addedBy') AS "addedBy", COALESCE(NULLIF(trim(c.address), ''), c."branchName", p."latestBooking"->>'branchName') AS city
     FROM profiles c LEFT JOIN passengers p ON p."firstName"=c."firstName" AND p."lastName"=c."lastName" AND p.phone=c.phone
     UNION ALL
-    SELECT p.phone || ':' || p."firstName" || ':' || p."lastName" AS id, NULL AS "profileId", p."firstName", p."lastName", p.phone, p.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, p.bookings, p."latestBooking", NULL, p."latestBooking"->>'branchName', p."latestBooking"->>'addedBy'
+    SELECT p.phone || ':' || p."firstName" || ':' || p."lastName" AS id, NULL AS "profileId", p."firstName", p."lastName", p.phone, p.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, p.bookings, COALESCE(p."totalSpent",0)::double precision AS "totalSpent", COALESCE(p."dueAmount",0)::double precision AS "dueAmount", p."firstBookingAt" AS "createdAt", p."latestBooking", NULL, p."latestBooking"->>'branchName', p."latestBooking"->>'addedBy', (p."latestBooking"->>'branchName') AS city
     FROM passengers p WHERE NOT EXISTS(SELECT 1 FROM "Customer" c WHERE c."firstName"=p."firstName" AND c."lastName"=p."lastName" AND c.phone=p.phone)
   )`;
   const conditions = [Prisma.sql`TRUE`];
   if (query.id) conditions.push(Prisma.sql`c.id = ${query.id}`);
+  if (query.type === "COMPANY") {
+    conditions.push(
+      Prisma.sql`(c."leadDetails" ILIKE '%[TYPE:COMPANY]%' OR c."leadDetails" ILIKE '%[GST:%')`,
+    );
+  } else if (query.type === "INDIVIDUAL") {
+    conditions.push(
+      Prisma.sql`(c."leadDetails" IS NULL OR (c."leadDetails" NOT ILIKE '%[TYPE:COMPANY]%' AND c."leadDetails" NOT ILIKE '%[GST:%'))`,
+    );
+  }
+  if (query.city?.trim()) {
+    const cityTerm = `%${query.city.trim().replace(/[\\%_]/g, "\\$&")}%`;
+    conditions.push(Prisma.sql`c.city ILIKE ${cityTerm}`);
+  }
+  if (query.leadStatus === "NEW") {
+    conditions.push(Prisma.sql`c.bookings = 0`);
+  } else if (query.leadStatus === "BOOKED") {
+    conditions.push(Prisma.sql`c.bookings > 0`);
+  }
   if (query.branch?.trim()) {
     const bTerm = `%${query.branch.trim().replace(/[\\%_]/g, "\\$&")}%`;
     conditions.push(Prisma.sql`c."branchName" ILIKE ${bTerm}`);
@@ -259,8 +358,20 @@ export async function listCustomers(
     case "phone":
       sortSql = Prisma.sql`ORDER BY c.phone ${orderDirection}, c.id ${orderDirection}`;
       break;
+    case "email":
+      sortSql = Prisma.sql`ORDER BY lower(COALESCE(c.email, '')) ${orderDirection}, c.id ${orderDirection}`;
+      break;
+    case "city":
+      sortSql = Prisma.sql`ORDER BY lower(COALESCE(c.city, '')) ${orderDirection}, c.id ${orderDirection}`;
+      break;
     case "bookings":
       sortSql = Prisma.sql`ORDER BY c.bookings ${orderDirection}, c.id ${orderDirection}`;
+      break;
+    case "totalSpent":
+      sortSql = Prisma.sql`ORDER BY c."totalSpent" ${orderDirection}, c.id ${orderDirection}`;
+      break;
+    case "leadSource":
+      sortSql = Prisma.sql`ORDER BY c."leadSource" ${orderDirection}, c.id ${orderDirection}`;
       break;
     case "branch":
       sortSql = Prisma.sql`ORDER BY c."branchName" ${orderDirection} NULLS LAST, c.id ${orderDirection}`;
@@ -268,9 +379,10 @@ export async function listCustomers(
     case "employee":
       sortSql = Prisma.sql`ORDER BY c."addedBy" ${orderDirection} NULLS LAST, c.id ${orderDirection}`;
       break;
+    case "latest":
     case "createdAt":
     default:
-      sortSql = Prisma.sql`ORDER BY (c."latestBooking"->>'createdAt') ${orderDirection} NULLS LAST, c.id ${orderDirection}`;
+      sortSql = Prisma.sql`ORDER BY COALESCE((c."latestBooking"->>'createdAt')::timestamptz, c."createdAt") ${orderDirection} NULLS LAST, c.id ${orderDirection}`;
       break;
   }
 
@@ -286,13 +398,58 @@ export async function listCustomers(
 
   const total = totalRows[0]?.count ?? 0;
   return {
-    data,
+    data: data.map((row) => {
+      const meta = extractCustomerMeta(row.leadDetails);
+      return {
+        ...row,
+        customerType: meta.customerType,
+        gstNumber: meta.gstNumber,
+        leadDetails: meta.cleanLeadDetails,
+        totalSpent: Number(row.totalSpent ?? 0),
+        dueAmount: Number(row.dueAmount ?? 0),
+      };
+    }),
     meta: {
       page,
       limit,
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
+  };
+}
+
+async function customerFinancialSummary(where: Prisma.BookingWhereInput) {
+  const bookings = await prisma.booking.findMany({
+    where,
+    select: {
+      status: true,
+      totalAmount: true,
+      createdAt: true,
+      payments: { select: { amount: true } },
+    },
+  });
+  let totalSpent = 0;
+  let dueAmount = 0;
+  let earliestAt: Date | null = null;
+  for (const row of bookings) {
+    if (
+      row.createdAt instanceof Date &&
+      (!earliestAt || row.createdAt < earliestAt)
+    ) {
+      earliestAt = row.createdAt;
+    }
+    if (row.status === "CANCELLED") continue;
+    const total = Number(row.totalAmount ?? 0);
+    const paid = Array.isArray(row.payments)
+      ? row.payments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0)
+      : 0;
+    totalSpent += total;
+    dueAmount += Math.max(0, total - paid);
+  }
+  return {
+    totalSpent,
+    dueAmount,
+    earliestBookingAt: earliestAt ? earliestAt.toISOString() : null,
   };
 }
 
@@ -318,7 +475,7 @@ export async function getCustomer(context: AuthContext, id: string) {
         },
       },
     };
-    const [booking, count] = await Promise.all([
+    const [booking, count, financials] = await Promise.all([
       prisma.booking.findFirst({
         where,
         orderBy: { createdAt: "desc" },
@@ -334,6 +491,7 @@ export async function getCustomer(context: AuthContext, id: string) {
         },
       }),
       prisma.booking.count({ where }),
+      customerFinancialSummary(where),
     ]);
     const names = await actorAndBranchNames(
       [booking?.bookedById].filter((id): id is string => Boolean(id)),
@@ -341,6 +499,15 @@ export async function getCustomer(context: AuthContext, id: string) {
         Boolean(id),
       ),
     );
+    const meta = extractCustomerMeta(profile.leadDetails);
+    const branchName =
+      (profile.branchId ? names.branches.get(profile.branchId) : null) ??
+      (booking?.branchId ? names.branches.get(booking.branchId) : null) ??
+      null;
+    const createdAtValue =
+      profile.createdAt instanceof Date
+        ? profile.createdAt.toISOString()
+        : financials.earliestBookingAt;
     return {
       id: profile.id,
       profileId: profile.id,
@@ -349,14 +516,17 @@ export async function getCustomer(context: AuthContext, id: string) {
       phone: profile.phone,
       email: profile.email ?? booking?.passengers[0]?.email ?? null,
       leadSource: profile.leadSource,
-      leadDetails: profile.leadDetails,
+      leadDetails: meta.cleanLeadDetails,
+      customerType: meta.customerType,
+      gstNumber: meta.gstNumber,
       address: profile.address,
+      city: profile.address?.trim() || branchName,
       notes: profile.notes,
       bookings: count,
-      branchName:
-        (profile.branchId ? names.branches.get(profile.branchId) : null) ??
-        (booking?.branchId ? names.branches.get(booking.branchId) : null) ??
-        null,
+      totalSpent: financials.totalSpent,
+      dueAmount: financials.dueAmount,
+      createdAt: createdAtValue,
+      branchName,
       addedBy: booking?.bookedById
         ? (names.actors.get(booking.bookedById) ?? null)
         : null,
@@ -400,7 +570,7 @@ export async function getCustomer(context: AuthContext, id: string) {
       : {}),
     passengers: { some: { phone, firstName, lastName } },
   };
-  const [booking, count] = await Promise.all([
+  const [booking, count, financials] = await Promise.all([
     prisma.booking.findFirst({
       where,
       orderBy: { createdAt: "desc" },
@@ -410,12 +580,14 @@ export async function getCustomer(context: AuthContext, id: string) {
       },
     }),
     prisma.booking.count({ where }),
+    customerFinancialSummary(where),
   ]);
   if (!booking) fail(404, "Customer not found");
   const names = await actorAndBranchNames(
     [booking.bookedById],
     [booking.branchId],
   );
+  const branchName = names.branches.get(booking.branchId) ?? null;
   return {
     id: normalizedId,
     profileId: null,
@@ -425,10 +597,16 @@ export async function getCustomer(context: AuthContext, id: string) {
     email: booking.passengers[0]?.email ?? null,
     leadSource: "BOOKING",
     leadDetails: null,
+    customerType: "INDIVIDUAL" as const,
+    gstNumber: null,
     address: null,
+    city: branchName,
     notes: null,
     bookings: count,
-    branchName: names.branches.get(booking.branchId) ?? null,
+    totalSpent: financials.totalSpent,
+    dueAmount: financials.dueAmount,
+    createdAt: financials.earliestBookingAt,
+    branchName,
     addedBy: names.actors.get(booking.bookedById) ?? null,
     latestBooking: {
       pnr: booking.pnr,
@@ -478,6 +656,8 @@ export async function updateCustomer(
       phone: input.phone ?? passenger.phone,
       email: input.email ?? passenger.email ?? "",
       leadSource: input.leadSource ?? "OTHER",
+      customerType: input.customerType,
+      gstNumber: input.gstNumber,
       leadDetails: input.leadDetails ?? "",
       address: input.address ?? "",
       notes: input.notes ?? "",
@@ -524,12 +704,37 @@ export async function updateCustomer(
     if (!trip)
       fail(404, "The selected trip is not available in your workspace");
   }
+  const {
+    customerType,
+    gstNumber,
+    leadDetails: rawLeadDetails,
+    ...updateFields
+  } = input;
+  const shouldUpdateLeadDetails =
+    customerType !== undefined ||
+    gstNumber !== undefined ||
+    rawLeadDetails !== undefined;
+  const currentMeta = extractCustomerMeta(existing.leadDetails);
+  const packedLeadDetails = shouldUpdateLeadDetails
+    ? packCustomerLeadDetails(
+        rawLeadDetails !== undefined
+          ? rawLeadDetails
+          : (currentMeta.cleanLeadDetails ?? ""),
+        customerType ?? currentMeta.customerType,
+        gstNumber !== undefined
+          ? gstNumber
+          : (currentMeta.gstNumber ?? undefined),
+      )
+    : undefined;
   try {
     return await prisma.$transaction(async (tx) => {
       const updated = await tx.customer.update({
         where: { id },
         data: {
-          ...input,
+          ...updateFields,
+          ...(shouldUpdateLeadDetails
+            ? { leadDetails: packedLeadDetails || null }
+            : {}),
           ...(input.email !== undefined ? { email: input.email || null } : {}),
           ...(input.tripId !== undefined
             ? { tripId: input.tripId || null }
