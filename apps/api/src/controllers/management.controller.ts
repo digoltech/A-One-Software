@@ -207,7 +207,11 @@ export async function deleteAgencyController(
 ) {
   try {
     const agencyId = idParam.parse(request.params.id);
-    const agency = await deleteManagementRecord(request.auth!, "agencies", agencyId);
+    const agency = await deleteManagementRecord(
+      request.auth!,
+      "agencies",
+      agencyId,
+    );
     return response.json({ success: true, data: agency });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -223,13 +227,21 @@ export async function listBranchesController(
   try {
     const agencyId = idParam.parse(request.params.agencyId);
     const query = querySchema
-      .extend({ status: z.string().optional() })
+      .extend({
+        status: z.string().optional(),
+        city: z.string().optional(),
+        sortBy: z.string().optional(),
+        sortDirection: z.enum(["asc", "desc"]).optional(),
+      })
       .parse(request.query);
     const result = await listBranches(request.auth!, agencyId, {
       page: query.page,
       limit: query.limit,
       search: query.search,
       status: normalizeStatus(query.status),
+      city: query.city,
+      sortBy: query.sortBy,
+      sortDirection: query.sortDirection,
       visibility: query.visibility,
     });
     return response.json({ success: true, ...result });
@@ -356,7 +368,11 @@ export async function deleteBranchController(
 ) {
   try {
     const branchId = idParam.parse(request.params.id);
-    const branch = await deleteManagementRecord(request.auth!, "branches", branchId);
+    const branch = await deleteManagementRecord(
+      request.auth!,
+      "branches",
+      branchId,
+    );
     return response.json({ success: true, data: branch });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -410,7 +426,10 @@ export async function getAgentController(request: Request, response: Response) {
   }
 }
 
-export async function getAgentPerformanceController(request: Request, response: Response) {
+export async function getAgentPerformanceController(
+  request: Request,
+  response: Response,
+) {
   try {
     const agentId = idParam.parse(request.params.id);
     const performance = await getAgentPerformance(request.auth!, agentId);
@@ -531,7 +550,11 @@ export async function deleteAgentController(
 ) {
   try {
     const agentId = idParam.parse(request.params.id);
-    const agent = await deleteManagementRecord(request.auth!, "agents", agentId);
+    const agent = await deleteManagementRecord(
+      request.auth!,
+      "agents",
+      agentId,
+    );
     return response.json({ success: true, data: agent });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -540,16 +563,42 @@ export async function deleteAgentController(
   }
 }
 
-export async function restoreManagementController(request: Request, response: Response) {
+export async function restoreManagementController(
+  request: Request,
+  response: Response,
+) {
   try {
-    const resource = z.enum(["agencies", "branches", "agents"]).parse(request.params.resource);
+    const resource = z
+      .enum(["agencies", "branches", "agents"])
+      .parse(request.params.resource);
     const id = idParam.parse(request.params.id);
-    const permission = { agencies: "agency:delete", branches: "branch:delete", agents: "agent:delete" }[resource];
-    if (request.auth!.role !== "SUPER_ADMIN" && !request.auth!.permissions.includes(permission))
-      return sendError(response, 403, "FORBIDDEN", "You do not have permission to restore this record");
-    return response.json({ success: true, data: await restoreManagementRecord(request.auth!, resource, id) });
+    const permission = {
+      agencies: "agency:delete",
+      branches: "branch:delete",
+      agents: "agent:delete",
+    }[resource];
+    if (
+      request.auth!.role !== "SUPER_ADMIN" &&
+      !request.auth!.permissions.includes(permission)
+    )
+      return sendError(
+        response,
+        403,
+        "FORBIDDEN",
+        "You do not have permission to restore this record",
+      );
+    return response.json({
+      success: true,
+      data: await restoreManagementRecord(request.auth!, resource, id),
+    });
   } catch (error) {
-    if (error instanceof z.ZodError) return sendError(response, 400, "INVALID_REQUEST", "Invalid restore request");
+    if (error instanceof z.ZodError)
+      return sendError(
+        response,
+        400,
+        "INVALID_REQUEST",
+        "Invalid restore request",
+      );
     return handleServiceError(response, error);
   }
 }
