@@ -21,6 +21,7 @@ import {
   type ConfirmationOptions,
 } from "../../ui/ConfirmationModal";
 import { Button } from "../../ui/Button";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { Card } from "../../ui/Card";
 import { Skeleton } from "../../ui/Skeleton";
 import type { ExportFormat } from "../../ui/table-export";
@@ -600,14 +601,13 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
           <div className="finance-download-wrap" ref={exportMenuRef}>
             <button
               type="button"
-              className="finance-soft-pink-btn"
+              className="icon-action-btn is-lg is-soft-brand"
               aria-expanded={exportMenuOpen}
+              title="Export (Excel/PDF)"
+              aria-label="Export (Excel/PDF)"
               onClick={() => setExportMenuOpen((c) => !c)}
             >
-              <Download size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Export (Excel/PDF)" />
-              </span>
+              <Download size={17} aria-hidden="true" />
             </button>
             {exportMenuOpen && (
               <div className="finance-download-menu" role="menu">
@@ -898,13 +898,12 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             </div>
             <button
               type="button"
-              className="finance-soft-pink-btn"
+              className="icon-action-btn is-lg is-soft-brand"
+              title="Open"
+              aria-label="Open"
               onClick={() => handleTabChange("ledger")}
             >
-              <ArrowRight size={15} aria-hidden="true" />
-              <span>
-                <Translate text="Open" />
-              </span>
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
         </>
@@ -1010,7 +1009,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 <span>
                   <Translate text="Agency" />
                 </span>
-                <select
+                <CustomSelect
                   value={agencyId}
                   onChange={(event) => setAgencyId(event.target.value)}
                 >
@@ -1020,7 +1019,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       {agency.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
             </div>
           )}
@@ -1109,7 +1108,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       <label htmlFor="policy-gst-basis">
                         GST calculation basis
                       </label>
-                      <select
+                      <CustomSelect
                         id="policy-gst-basis"
                         value={String(settings.gstAfterDiscount)}
                         onChange={(event) =>
@@ -1121,7 +1120,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       >
                         <option value="true">After discount</option>
                         <option value="false">Before discount</option>
-                      </select>
+                      </CustomSelect>
                     </div>
                   </div>
                 </Card>
@@ -1134,7 +1133,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       <label htmlFor="policy-commission-model">
                         Commission model
                       </label>
-                      <select
+                      <CustomSelect
                         id="policy-commission-model"
                         value={settings.commissionType}
                         onChange={(event) =>
@@ -1147,7 +1146,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                       >
                         <option value="PERCENTAGE">Percentage of fare</option>
                         <option value="FIXED">Fixed amount per seat</option>
-                      </select>
+                      </CustomSelect>
                     </div>
                     <div className="finance-policy-field">
                       <label htmlFor="policy-commission-value">
@@ -1259,7 +1258,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                           <label htmlFor="policy-discount-type">
                             Discount limit type
                           </label>
-                          <select
+                          <CustomSelect
                             id="policy-discount-type"
                             value={discountCapType}
                             disabled={!discountCapReady}
@@ -1275,7 +1274,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                             <option value="PERCENTAGE">
                               Percentage of fare
                             </option>
-                          </select>
+                          </CustomSelect>
                         </div>
                         <div className="finance-policy-field">
                           <label htmlFor="policy-discount-value">
