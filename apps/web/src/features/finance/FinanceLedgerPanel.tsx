@@ -30,6 +30,7 @@ import {
 } from "./finance-format";
 import { FinanceSelectionBar, FinanceSortButton } from "./FinanceTableControls";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 
 export type LedgerEntryRow = {
   id: string;
@@ -77,7 +78,7 @@ type PersonOption = { id: string; firstName: string; lastName: string };
 type DatePreset = "month" | "today" | "week" | "custom";
 type EntryTypeFilter = "" | "PAYMENT" | "REFUND" | "SETTLEMENT";
 type LedgerSortKey =
-  "date" | "type" | "reference" | "name" | "credit" | "debit";
+  "date" | "type" | "reference" | "name" | "credit" | "debit" | "branch";
 
 function entryKindLabel(type: string | undefined): {
   label: string;
@@ -264,6 +265,11 @@ export function FinanceLedgerPanel({
           break;
         case "debit":
           cmp = a.debit - b.debit;
+          break;
+        case "branch":
+          cmp =
+            (a.branchName ?? "").localeCompare(b.branchName ?? "") ||
+            (a.employeeName ?? "").localeCompare(b.employeeName ?? "");
           break;
       }
       return cmp * factor;
@@ -793,6 +799,28 @@ export function FinanceLedgerPanel({
                         }}
                       />
                     </th>
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortKey === "branch"
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <FinanceSortButton
+                        label="Branch · Added by"
+                        columnKey="branch"
+                        sortKey={sortKey}
+                        sortDir={sortDir}
+                        onToggle={(key) => {
+                          const next = nextSortState(sortKey, sortDir, key);
+                          setSortKey(next.key);
+                          setSortDir(next.dir);
+                        }}
+                      />
+                    </th>
                     <th scope="col" className="is-right">
                       <span className="sr-only">Action</span>
                     </th>
@@ -837,6 +865,12 @@ export function FinanceLedgerPanel({
                           {entry.credit > 0 ? formatInr(entry.credit) : ""}
                         </td>
                         <td>{entry.debit > 0 ? formatInr(entry.debit) : ""}</td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchName={entry.branchName ?? "Main Agency"}
+                            addedBy={entry.employeeName}
+                          />
+                        </td>
                         <td className="is-right">
                           <div className="icon-actions-group">
                             <Link

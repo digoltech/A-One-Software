@@ -830,9 +830,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 handleTabChange("payments");
               }}
             >
-              <span className="finance-nav-icon is-green" aria-hidden="true">
-                <CreditCard size={20} />
-              </span>
+              <div className="finance-nav-card-top">
+                <span className="finance-nav-icon is-green" aria-hidden="true">
+                  <CreditCard size={20} />
+                </span>
+                <span
+                  className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
+                  aria-hidden="true"
+                >
+                  <ArrowRight size={17} />
+                </span>
+              </div>
               <div>
                 <strong>
                   <Translate text="Payments" />
@@ -850,9 +858,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 handleTabChange(canCancellations ? "cancellations" : "payments")
               }
             >
-              <span className="finance-nav-icon is-amber" aria-hidden="true">
-                <RotateCcw size={20} />
-              </span>
+              <div className="finance-nav-card-top">
+                <span className="finance-nav-icon is-amber" aria-hidden="true">
+                  <RotateCcw size={20} />
+                </span>
+                <span
+                  className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
+                  aria-hidden="true"
+                >
+                  <ArrowRight size={17} />
+                </span>
+              </div>
               <div>
                 <strong>
                   <Translate text="Cancellations / Refunds" />
@@ -868,9 +884,17 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               className="finance-nav-card"
               onClick={() => handleTabChange("commission")}
             >
-              <span className="finance-nav-icon is-blue" aria-hidden="true">
-                <Tag size={20} />
-              </span>
+              <div className="finance-nav-card-top">
+                <span className="finance-nav-icon is-blue" aria-hidden="true">
+                  <Tag size={20} />
+                </span>
+                <span
+                  className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
+                  aria-hidden="true"
+                >
+                  <ArrowRight size={17} />
+                </span>
+              </div>
               <div>
                 <strong>
                   <Translate text="Commission" />
@@ -880,30 +904,31 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
                 </span>
               </div>
             </button>
-          </div>
 
-          <div className="finance-ledger-banner">
-            <div className="finance-ledger-banner-left">
-              <span className="finance-nav-icon is-red" aria-hidden="true">
-                <BarChart3 size={20} />
-              </span>
+            <button
+              type="button"
+              className="finance-nav-card"
+              onClick={() => handleTabChange("ledger")}
+            >
+              <div className="finance-nav-card-top">
+                <span className="finance-nav-icon is-red" aria-hidden="true">
+                  <BarChart3 size={20} />
+                </span>
+                <span
+                  className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
+                  aria-hidden="true"
+                >
+                  <ArrowRight size={17} />
+                </span>
+              </div>
               <div>
                 <strong>
                   <Translate text="Ledger & reports" />
                 </strong>
-                <p>
+                <span>
                   <Translate text="Filter by date and download reports" />
-                </p>
+                </span>
               </div>
-            </div>
-            <button
-              type="button"
-              className="icon-action-btn is-lg is-soft-brand"
-              title="Open"
-              aria-label="Open"
-              onClick={() => handleTabChange("ledger")}
-            >
-              <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
         </>

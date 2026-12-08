@@ -35,13 +35,14 @@ import {
 } from "./finance-format";
 import { FinanceSelectionBar, FinanceSortButton } from "./FinanceTableControls";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 
 type BranchOption = { id: string; name: string };
 type PeriodFilter = "" | "today" | "week" | "month";
 type DueFilter = "" | "due" | "paid";
 type MethodFilter = "" | "CASH" | "UPI" | "CARD";
 type PaymentSortKey =
-  "pnr" | "customer" | "package" | "total" | "paid" | "balance";
+  "pnr" | "customer" | "package" | "total" | "paid" | "balance" | "branch";
 
 const TAKE_PAYMENT_METHODS: { id: FinanceMethod; label: string }[] = [
   { id: "CASH", label: "Cash" },
@@ -204,6 +205,11 @@ export function FinancePaymentsPanel({
           break;
         case "balance":
           cmp = a.balance - b.balance;
+          break;
+        case "branch":
+          cmp =
+            (a.branchName ?? "").localeCompare(b.branchName ?? "") ||
+            (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
           break;
       }
       return cmp * factor;
@@ -761,6 +767,28 @@ export function FinancePaymentsPanel({
                         }}
                       />
                     </th>
+                    <th
+                      scope="col"
+                      aria-sort={
+                        sortKey === "branch"
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <FinanceSortButton
+                        label="Branch · Added by"
+                        columnKey="branch"
+                        sortKey={sortKey}
+                        sortDir={sortDir}
+                        onToggle={(key) => {
+                          const next = nextSortState(sortKey, sortDir, key);
+                          setSortKey(next.key);
+                          setSortDir(next.dir);
+                        }}
+                      />
+                    </th>
                     <th scope="col" className="is-right">
                       <span className="sr-only">Actions</span>
                     </th>
@@ -797,6 +825,12 @@ export function FinancePaymentsPanel({
                         <td>{formatInr(row.totalAmount)}</td>
                         <td>{formatInr(row.paidAmount)}</td>
                         <td>{formatInr(row.balance)}</td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchName={row.branchName}
+                            addedBy={row.addedBy}
+                          />
+                        </td>
                         <td className="is-right">
                           <div className="icon-actions-group">
                             {row.balance > 0.01 && canCollect && (
