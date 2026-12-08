@@ -29,10 +29,11 @@ import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmpl
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { parseRouteMeta, routeDisplayLabel } from "./route-formatters";
 import "../../styles/routes-hub.css";
 
-type RouteSortId = "route" | "stops" | "status" | "updatedAt";
+type RouteSortId = "route" | "stops" | "branch" | "status" | "updatedAt";
 
 const PAGE_SIZE = 15;
 
@@ -670,6 +671,16 @@ export function RoutesHubView() {
                     <th>
                       <button
                         type="button"
+                        className={`routes-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
                         className={`routes-sort-btn ${sort.id === "status" ? "is-sorted" : ""}`}
                         onClick={() => toggleSort("status")}
                       >
@@ -681,7 +692,21 @@ export function RoutesHubView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((route) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const branchA =
+                          (a.branchNames ?? []).filter(Boolean).join(" ") ||
+                          "Agency-wide";
+                        const branchB =
+                          (b.branchNames ?? []).filter(Boolean).join(" ") ||
+                          "Agency-wide";
+                        const cmp =
+                          branchA.localeCompare(branchB) ||
+                          (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((route) => {
                     const checked = selectedIds.includes(route.id);
                     const meta = parseRouteMeta(route.description);
                     const stopCount = route._count?.stops ?? 0;
@@ -719,6 +744,13 @@ export function RoutesHubView() {
                         </td>
                         <td>
                           {stopCount} {stopCount === 1 ? t("stop") : t("stops")}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={route.branchNames}
+                            agencyWide
+                            addedBy={route.addedBy}
+                          />
                         </td>
                         <td>
                           <span

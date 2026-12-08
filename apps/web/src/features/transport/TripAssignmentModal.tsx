@@ -243,7 +243,17 @@ export function TripAssignmentModal({
               </span>
               <CustomSelect
                 value={busId}
-                onChange={(event) => setBusId(event.target.value)}
+                onChange={(event) => {
+                  if (event.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/buses/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  setBusId(event.target.value);
+                }}
                 disabled={loading || !primaryBranchId}
               >
                 <option value="">No bus assigned</option>
@@ -255,6 +265,7 @@ export function TripAssignmentModal({
                       : ""}
                   </option>
                 ))}
+                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
             <label className="trip-assignment-field">
@@ -263,7 +274,17 @@ export function TripAssignmentModal({
               </span>
               <CustomSelect
                 value={driverId}
-                onChange={(event) => setDriverId(event.target.value)}
+                onChange={(event) => {
+                  if (event.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/drivers/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  setDriverId(event.target.value);
+                }}
                 disabled={loading || !primaryBranchId}
               >
                 <option value="">No driver assigned</option>
@@ -272,6 +293,7 @@ export function TripAssignmentModal({
                     {driver.firstName} {driver.lastName}
                   </option>
                 ))}
+                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
           </div>

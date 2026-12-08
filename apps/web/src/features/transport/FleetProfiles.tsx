@@ -403,7 +403,7 @@ export function OperatorProfile({ name }: { name: string }) {
           <>
             {!isSelf && (
               <RecordSection title="Contact and business details">
-                <dl className="operator-contact-grid">
+                <dl className="record-fields">
                   <div>
                     <dt>Contact person</dt>
                     <dd>{operator?.contactPerson || "Not provided"}</dd>

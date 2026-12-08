@@ -29,6 +29,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -40,7 +41,8 @@ import {
 } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
 
-type DriverSortId = "name" | "phone" | "license" | "status" | "updatedAt";
+type DriverSortId =
+  "name" | "phone" | "license" | "branch" | "status" | "updatedAt";
 
 const PAGE_SIZE = 15;
 
@@ -744,6 +746,16 @@ export function DriversHubView() {
                     <th>
                       <button
                         type="button"
+                        className={`fleet-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
                         className={`fleet-sort-btn ${sort.id === "status" ? "is-sorted" : ""}`}
                         onClick={() => toggleSort("status")}
                       >
@@ -755,7 +767,23 @@ export function DriversHubView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((driver) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const branchA =
+                          (a.branchNames ?? []).filter(Boolean).join(" ") ||
+                          a.branch?.name ||
+                          "";
+                        const branchB =
+                          (b.branchNames ?? []).filter(Boolean).join(" ") ||
+                          b.branch?.name ||
+                          "";
+                        const cmp =
+                          branchA.localeCompare(branchB) ||
+                          (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((driver) => {
                     const checked = selectedIds.includes(driver.id);
                     const fullName = driverFullName(driver);
                     const expiryYear = driverLicenseYear(
@@ -790,6 +818,13 @@ export function DriversHubView() {
                           {expiryYear
                             ? `${t("License")} ${expiryYear}`
                             : driver.licenseNumber}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={driver.branchNames}
+                            branchName={driver.branch?.name}
+                            addedBy={driver.addedBy}
+                          />
                         </td>
                         <td>
                           <span

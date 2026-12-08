@@ -274,7 +274,17 @@ export function FleetBusForm({
             <CustomSelect
               className="fleet-editor-select"
               value={operatorId}
-              onChange={(event) => setOperatorId(event.target.value)}
+              onChange={(event) => {
+                if (event.target.value === "__add_new__") {
+                  window.open(
+                    "/dashboard/operators/new",
+                    "_blank",
+                    "noopener,noreferrer",
+                  );
+                  return;
+                }
+                setOperatorId(event.target.value);
+              }}
             >
               <option value="">{t("Self (Agency owned)")}</option>
               {operators.map((op) => (
@@ -282,6 +292,7 @@ export function FleetBusForm({
                   {op.name}
                 </option>
               ))}
+              <option value="__add_new__">+ Add new operator</option>
             </CustomSelect>
           </label>
 

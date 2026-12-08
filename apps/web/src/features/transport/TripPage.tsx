@@ -2,6 +2,7 @@
 import { BulkDeleteButton } from "../../ui/BulkDeleteButton";
 import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useTablePageSize } from "../../ui/useTablePageSize";
@@ -52,7 +53,6 @@ import {
   createRecurringTrips,
   getBuses,
   getBranches,
-  getAgencies,
   getDrivers,
   getRoutes,
   getTrips,
@@ -70,7 +70,8 @@ import {
 } from "../auth/services/api-client";
 
 type TripPeriodFilter = "" | "week" | "month" | "upcoming";
-type TripSortKey = "code" | "package" | "route" | "date" | "places" | "status";
+type TripSortKey =
+  "code" | "package" | "route" | "date" | "places" | "branch" | "status";
 
 function todayInIndia() {
   return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -168,7 +169,7 @@ export function TripPage({
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const { branches: hookBranches, employees } = useAgencyBranchesAndEmployees();
-  const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
+  const [agencies] = useState<{ id: string; name: string }[]>([]);
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<TripPeriodFilter>("");
   const [status, setStatus] = useState("");
@@ -321,18 +322,9 @@ export function TripPage({
         getRoutes({ limit: "100", status: tripId ? "" : "ACTIVE" }),
         getBuses({ limit: "100", status: tripId ? "" : "ACTIVE" }),
         getDrivers({ limit: "100", status: tripId ? "" : "ACTIVE" }),
-        user?.agencyId
-          ? getBranches(user.agencyId)
-          : user?.role === "SUPER_ADMIN"
-            ? getAgencies().then((rows) => {
-                const values = rows as { id: string; name: string }[];
-                setAgencies(values);
-                if (!tripId) update("agencyId", values[0]?.id ?? "");
-                return Promise.all(
-                  values.map((agency) => getBranches(agency.id)),
-                ).then((lists) => lists.flat());
-              })
-            : Promise.resolve([]),
+        user?.id
+          ? getBranches(user.agencyId || "default").catch(() => [])
+          : Promise.resolve([]),
       ])
         .then(([routePage, busPage, driverPage, branchRows]) => {
           setRoutes(routePage.data);
@@ -350,7 +342,7 @@ export function TripPage({
         );
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [mode, tripId, user?.agencyId, user?.role]);
+  }, [mode, tripId, user?.id, user?.agencyId]);
   async function save() {
     if (!can(editingId ? "update" : "create") || !optionsReady || !recordReady)
       return;
@@ -523,7 +515,7 @@ export function TripPage({
     return () => {
       active = false;
     };
-  }, [mode, tripId, user?.agencyId]);
+  }, [mode, tripId, user?.id, user?.agencyId]);
   const branchOptions = branches.length > 0 ? branches : hookBranches;
   const sortedTrips = useMemo(() => {
     if (!sortKey) return trips;
@@ -558,6 +550,20 @@ export function TripPage({
             b.bus?.totalSeats ??
             0;
           cmp = placesA - placesB;
+          break;
+        }
+        case "branch": {
+          const branchA =
+            (a.branchNames ?? []).filter(Boolean).join(" ") ||
+            a.branch?.name ||
+            "";
+          const branchB =
+            (b.branchNames ?? []).filter(Boolean).join(" ") ||
+            b.branch?.name ||
+            "";
+          cmp =
+            branchA.localeCompare(branchB) ||
+            (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
           break;
         }
         case "status":
@@ -864,7 +870,17 @@ export function TripPage({
               <Translate text={"Bus"} />
               <CustomSelect
                 value={form.busId ?? ""}
-                onChange={(e) => update("busId", e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/buses/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  update("busId", e.target.value);
+                }}
               >
                 <option value="">
                   <Translate text={"Select active bus"} />
@@ -884,13 +900,24 @@ export function TripPage({
                       {bus.busNumber} · {bus.registrationNumber}
                     </option>
                   ))}
+                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
             <label>
               <Translate text={"Driver"} />
               <CustomSelect
                 value={form.driverId ?? ""}
-                onChange={(e) => update("driverId", e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/drivers/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  update("driverId", e.target.value);
+                }}
               >
                 <option value="">
                   <Translate text={"Select active driver"} />
@@ -910,6 +937,7 @@ export function TripPage({
                       {driver.firstName} {driver.lastName}
                     </option>
                   ))}
+                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
             <label>
@@ -1534,6 +1562,25 @@ export function TripPage({
                         <th
                           scope="col"
                           aria-sort={
+                            sortKey === "branch"
+                              ? sortDir === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                        >
+                          <button
+                            type="button"
+                            className={`trips-sort-btn ${sortKey === "branch" ? "is-active" : ""}`}
+                            onClick={() => toggleSort("branch")}
+                          >
+                            <span>Branch · Added by</span>
+                            {renderSortIcon("branch")}
+                          </button>
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={
                             sortKey === "status"
                               ? sortDir === "asc"
                                 ? "ascending"
@@ -1605,6 +1652,13 @@ export function TripPage({
                             </td>
                             <td className="trips-cell-places">
                               {tripPlacesLabel(trip)}
+                            </td>
+                            <td>
+                              <RecordOwnershipCell
+                                branchNames={trip.branchNames}
+                                branchName={trip.branch?.name}
+                                addedBy={trip.addedBy}
+                              />
                             </td>
                             <td>
                               <span className={cn("trip-pill", pill.tone)}>
