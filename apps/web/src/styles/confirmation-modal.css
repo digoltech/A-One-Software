@@ -8,6 +8,7 @@
   color: var(--ink);
   background: hsl(var(--card));
   box-shadow: 0 24px 80px rgb(0 0 0 / 22%);
+  text-align: left;
   overflow: auto;
 }
 .confirmation-modal::backdrop {
@@ -58,6 +59,7 @@
 }
 .confirmation-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 28px;

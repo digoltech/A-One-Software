@@ -10,6 +10,7 @@ import {
   visibilityWhere,
   type Visibility,
 } from "./soft-delete.service.js";
+import { recordAttribution } from "./record-attribution.service.js";
 import {
   assertTeamManager,
   assertActiveBranch,
@@ -90,8 +91,9 @@ export async function listRoles(
   const counts = new Map<string, number>();
   for (const user of users)
     counts.set(user.roleId, (counts.get(user.roleId) ?? 0) + 1);
-  return {
-    roles: roles.map((role) => ({
+  const attributedRoles = await recordAttribution(
+    "Role",
+    roles.map((role) => ({
       id: role.id,
       code: role.code,
       name: standardRoleNames[role.code] ?? role.name,
@@ -102,6 +104,9 @@ export async function listRoles(
       deletedAt: role.deletedAt,
       purgeAt: role.purgeAt,
     })),
+  );
+  return {
+    roles: attributedRoles,
     permissions,
     users: users.map(({ branch, ...user }) => ({
       ...user,

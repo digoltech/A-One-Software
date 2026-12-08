@@ -218,7 +218,7 @@ export function EntityRecordPage({
 }) {
   const t = useTranslations();
   const locale = useFormattingLocale();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const router = useRouter();
   const confirm = useConfirmation();
   const config = configurations[resource];
@@ -691,6 +691,7 @@ export function EntityRecordPage({
         resource as "agencies" | "branches" | "agents",
         id,
       );
+      if (resource === "branches") await refreshUser();
       router.replace(base);
       router.refresh();
     } catch (cause) {
@@ -1170,9 +1171,17 @@ export function EntityRecordPage({
                       <CustomSelect
                         value={form.operatorId ?? ""}
                         disabled={operatorsLoading}
-                        onChange={(event) =>
-                          update("operatorId", event.target.value)
-                        }
+                        onChange={(event) => {
+                          if (event.target.value === "__add_new__") {
+                            window.open(
+                              "/dashboard/operators/new",
+                              "_blank",
+                              "noopener,noreferrer",
+                            );
+                            return;
+                          }
+                          update("operatorId", event.target.value);
+                        }}
                       >
                         <option value="">Self (our fleet)</option>
                         {operators.map((operator) => (
@@ -1180,6 +1189,7 @@ export function EntityRecordPage({
                             {operator.name}
                           </option>
                         ))}
+                        <option value="__add_new__">+ Add new operator</option>
                       </CustomSelect>
                     </label>
                   )}

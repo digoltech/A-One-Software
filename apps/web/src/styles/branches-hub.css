@@ -332,16 +332,16 @@
 }
 
 .branches-table th {
-  padding: 13px 16px;
+  padding: 11px 10px;
   border-bottom: 1px solid #efe7e5;
   color: #6b5e5c;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .branches-table td {
-  padding: 15px 16px;
+  padding: 12px 10px;
   border-bottom: 1px solid #f4eeec;
   color: #181414;
   vertical-align: middle;

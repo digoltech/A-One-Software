@@ -26,9 +26,11 @@ import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import "../../styles/branches-hub.css";
 
-type BranchSortId = "name" | "code" | "city" | "team" | "status" | "updatedAt";
+type BranchSortId =
+  "name" | "code" | "city" | "team" | "branch" | "status" | "updatedAt";
 
 const PAGE_SIZE = 15;
 
@@ -36,7 +38,7 @@ export function BranchesHubView() {
   const t = useTranslations();
   const locale = useLocale();
   const confirm = useConfirmation();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const [rows, setRows] = useState<ManagementRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -303,7 +305,7 @@ export function BranchesHubView() {
         await deleteManagementRecord("branches", item.id);
       }
       setSelectedIds([]);
-      await loadBranches();
+      await Promise.all([loadBranches(), refreshUser()]);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -331,7 +333,7 @@ export function BranchesHubView() {
     try {
       await deleteManagementRecord("branches", branch.id);
       setSelectedIds((prev) => prev.filter((id) => id !== branch.id));
-      await loadBranches();
+      await Promise.all([loadBranches(), refreshUser()]);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove branch",
@@ -655,6 +657,16 @@ export function BranchesHubView() {
                     <th>
                       <button
                         type="button"
+                        className={`branches-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
                         className={`branches-sort-btn ${sort.id === "status" ? "is-sorted" : ""}`}
                         onClick={() => toggleSort("status")}
                       >
@@ -666,7 +678,19 @@ export function BranchesHubView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((branch) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const cmp =
+                          String(a.name ?? "").localeCompare(
+                            String(b.name ?? ""),
+                          ) ||
+                          String(a.addedBy ?? "").localeCompare(
+                            String(b.addedBy ?? ""),
+                          );
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((branch) => {
                     const checked = selectedIds.includes(branch.id);
                     const count = memberCountOf(branch);
                     const isActive = branch.status === "ACTIVE";
@@ -697,6 +721,13 @@ export function BranchesHubView() {
                         <td>{branch.city?.trim() || "—"}</td>
                         <td>
                           {count} {count === 1 ? t("member") : t("members")}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchName={name}
+                            addedBy={branch.addedBy}
+                            fallbackActor="Owner"
+                          />
                         </td>
                         <td>
                           <span

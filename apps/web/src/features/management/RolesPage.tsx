@@ -28,13 +28,14 @@ import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import {
   roleScopeLabel,
   summarizeRoleCapabilities,
 } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
 
-type RoleSortId = "name" | "scope" | "userCount";
+type RoleSortId = "name" | "scope" | "userCount" | "branch";
 
 export function RolesPage() {
   const t = useTranslations();
@@ -146,6 +147,16 @@ export function RolesPage() {
       }
       if (sort.id === "scope") {
         return a.scope.localeCompare(b.scope) * mult;
+      }
+      if (sort.id === "branch") {
+        const branchA =
+          (a.branchNames ?? []).filter(Boolean).join(" ") || "Agency-wide";
+        const branchB =
+          (b.branchNames ?? []).filter(Boolean).join(" ") || "Agency-wide";
+        return (
+          (branchA.localeCompare(branchB) ||
+            (a.addedBy ?? "").localeCompare(b.addedBy ?? "")) * mult
+        );
       }
       return a.name.localeCompare(b.name) * mult;
     });
@@ -605,6 +616,16 @@ export function RolesPage() {
                     </button>
                   </th>
                   <th>{t("What they can do")}</th>
+                  <th>
+                    <button
+                      type="button"
+                      className={`team-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                      onClick={() => toggleSort("branch")}
+                    >
+                      <span>{t("Branch · Added by")}</span>
+                      {renderSortIcon("branch")}
+                    </button>
+                  </th>
                   <th />
                 </tr>
               </thead>
@@ -639,6 +660,14 @@ export function RolesPage() {
                         {role.userCount === 1 ? t("member") : t("members")}
                       </td>
                       <td>{capabilities}</td>
+                      <td>
+                        <RecordOwnershipCell
+                          branchNames={role.branchNames}
+                          agencyWide
+                          addedBy={role.addedBy}
+                          fallbackActor="System"
+                        />
+                      </td>
                       <td>
                         <div className="icon-actions-group">
                           <Link

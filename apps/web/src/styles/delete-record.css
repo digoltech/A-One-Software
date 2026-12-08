@@ -4,62 +4,117 @@
   gap: 8px;
 }
 .delete-record-dialog {
-  width: min(580px, calc(100vw - 32px));
+  width: min(520px, calc(100vw - 32px));
+  text-align: left;
+  white-space: normal;
+  border-radius: 16px;
+}
+.delete-record-dialog .delete-record-content {
+  padding: 22px 24px;
+  text-align: left;
+}
+.delete-record-dialog .confirmation-modal-close {
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+}
+.delete-record-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 40px;
+}
+.delete-record-heading {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .delete-record-icon {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: var(--brand-soft, #fff0ef);
   color: var(--brand, #b4232b);
-  margin-bottom: 18px;
+  margin: 0;
 }
 .delete-record-dialog .delete-record-eyebrow {
-  margin: 0 0 8px;
+  margin: 0 0 3px;
   color: var(--brand, #b4232b);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+.delete-record-dialog h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
 }
 .delete-record-name {
-  padding: 12px 14px;
-  margin: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 14px 0 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-subtle, #f6f8f7);
   color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 700;
   overflow-wrap: anywhere;
+}
+.delete-record-kind {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface, #ffffff);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.delete-record-dialog .delete-record-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .delete-record-warnings {
   display: grid;
-  gap: 8px;
-  padding: 14px 14px 14px 30px;
-  margin: 18px 0;
+  gap: 6px;
+  padding: 10px 12px 10px 26px;
+  margin: 12px 0;
   border: 1px solid var(--brand-border, #efc8c5);
   border-radius: 10px;
   background: var(--brand-soft, #fff4f1);
   color: var(--ink);
-  font-size: 12px;
-  line-height: 1.65;
+  font-size: 12.5px;
+  line-height: 1.45;
   list-style: disc;
 }
 .delete-record-impact {
-  margin-top: 22px;
+  margin-top: 14px;
 }
 .delete-record-impact h3 {
-  margin: 0 0 10px;
-  font-size: 13px;
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
   color: var(--ink);
 }
 .delete-record-impact ul {
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
   list-style: none;
 }
@@ -67,8 +122,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 13px 15px;
+  gap: 14px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--line);
 }
 .delete-record-impact li:last-child {
@@ -76,55 +131,63 @@
 }
 .delete-record-impact li > span {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 .delete-record-impact strong {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
+  line-height: 1.3;
 }
 .delete-record-impact small {
   color: var(--muted);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.35;
 }
 .delete-record-impact b {
-  min-width: 30px;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 28px;
+  padding: 3px 8px;
   text-align: center;
   font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   border-radius: 7px;
   background: var(--surface-subtle, #f6f8f7);
   color: var(--ink);
 }
 .delete-record-acknowledgement {
   display: flex;
-  gap: 11px;
+  gap: 10px;
   align-items: flex-start;
-  margin-top: 22px;
+  margin-top: 14px;
   font-size: 12px;
-  line-height: 1.65;
+  line-height: 1.45;
   color: var(--ink);
   cursor: pointer;
 }
 .delete-record-acknowledgement input {
   flex-shrink: 0;
-  margin-top: 4px;
+  margin-top: 3px;
   accent-color: var(--brand, #b4232b);
 }
 .delete-record-dialog .delete-record-unlinked {
-  padding-top: 16px;
-  font-size: 12px;
+  padding-top: 12px;
+  font-size: 12.5px;
 }
 .delete-record-error {
   color: var(--brand, #b4232b);
   font-size: 12px;
-  line-height: 1.6;
-  max-width: 480px;
+  line-height: 1.5;
+  max-width: 100%;
 }
 .delete-record-dialog .delete-record-error {
-  margin-top: 16px;
-  padding: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
   border: 1px solid var(--brand-border, #efc8c5);
   border-radius: 10px;
 }
@@ -136,11 +199,35 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-top: 8px;
-  min-height: 36px;
+  margin-top: 6px;
+  min-height: 32px;
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+.delete-record-dialog .confirmation-modal-actions {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+.delete-record-dialog .confirmation-modal-actions .button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.delete-record-dialog .confirmation-modal-actions .button-secondary {
+  border: 1px solid var(--line);
+  background: var(--surface, #ffffff);
+  color: var(--ink);
+}
+.delete-record-dialog
+  .confirmation-modal-actions
+  .button-secondary:hover:not(:disabled) {
+  background: var(--surface-subtle, #f4f7f8);
+  color: var(--ink);
 }
 .button-destructive,
 .delete-record-control .button-destructive,

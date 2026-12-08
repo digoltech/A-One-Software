@@ -453,7 +453,7 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!user?.id || !user?.agencyId) {
+    if (!user?.id) {
       const timer = window.setTimeout(() => setBranches([]), 0);
       return () => window.clearTimeout(timer);
     }
@@ -468,7 +468,7 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [user?.id, user?.agencyId]);
+  }, [user?.id, user?.branchId, pathname]);
   useEffect(() => {
     if (!branchMenuOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
@@ -560,11 +560,15 @@ export function Shell({ children }: { children: ReactNode }) {
               ? rawRole.replaceAll("_", " ")
               : "Staff";
 
+  const isGlobalAdmin =
+    ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"].includes(rawRole) ||
+    user?.roleScope === "GLOBAL";
   const activeBranch =
     branches.find((branch) => branch.id === user?.branchId) ??
     branches[0] ??
     null;
-  const canSwitchBranch = branches.length > 1;
+  const canSwitchBranch =
+    branches.length > 1 || (isGlobalAdmin && branches.length > 0);
   const activeBranchShort = activeBranch
     ? (activeBranch.code || activeBranch.name)
         .replace(/[^A-Za-z0-9]/g, "")
@@ -574,7 +578,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   async function handleSwitchBranch(branch: AccessibleBranch) {
     if (switchingBranchId) return;
-    if (branch.id === activeBranch?.id) {
+    if (branch.id === user?.branchId) {
       setBranchMenuOpen(false);
       return;
     }

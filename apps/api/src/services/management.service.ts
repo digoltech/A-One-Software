@@ -429,23 +429,23 @@ export async function listBranches(
     }),
   ]);
 
-  return parseListResponse(
+  const attributedBranches = await recordAttribution(
+    "Branch",
     branches.map((branch) => ({
       ...branch,
+      branchId: branch.id,
       agentCount: branch._count.users,
       branchAdmins: branch.users,
     })),
-    page,
-    limit,
-    total,
   );
+
+  return parseListResponse(attributedBranches, page, limit, total);
 }
 
 export async function getBranch(context: AuthContext, branchId: string) {
   const branch = await prisma.branch.findUnique({
     where: { id: branchId },
     include: {
-      agency: { select: { id: true, name: true } },
       _count: { select: { users: true } },
       users: {
         where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } },
@@ -587,7 +587,7 @@ export async function updateBranch(
   try {
     const updated = await prisma.$transaction(async (tx) => {
       if (data.status === RecordStatus.INACTIVE)
-        await assertBranchHasNoActiveOwner(tx, branchId);
+        await reassignOrGuardActiveOwners(tx, branchId);
       const result = await tx.branch.update({
         where: { id: branchId },
         data: nextData,
@@ -642,7 +642,7 @@ export async function deactivateBranch(context: AuthContext, branchId: string) {
   }
   ensureBranchAccess(context, "default", branch.id);
   const updated = await prisma.$transaction(async (tx) => {
-    await assertBranchHasNoActiveOwner(tx, branchId);
+    await reassignOrGuardActiveOwners(tx, branchId);
     const result = await tx.branch.update({
       where: { id: branchId },
       data: { status: RecordStatus.INACTIVE },
@@ -1474,7 +1474,7 @@ export async function deleteManagementRecord(
   resource: ManagementDeletionResource,
   id: string,
 ) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const deletion = deletionData(now);
     if (resource === "agencies") {
@@ -1502,49 +1502,35 @@ export async function deleteManagementRecord(
       teamError("Only administrators can delete a branch", 403);
     if (branch) {
       ensureBranchAccess(context, "default", branch.id);
-      await assertBranchHasNoActiveOwner(tx, branch.id);
+      await assertBranchCanDelete(tx, branch.id, now);
+      await reassignOrGuardActiveOwners(tx, branch.id);
     }
     if (member) {
       ensureBranchAccess(context, "default", member.branchId);
       assertManagedMember(context, member);
       await protectLastOwner(tx, "default", id, { status: "INACTIVE" });
     }
-    const tripWhere: Prisma.TripWhereInput =
-      resource === "branches" ? { branchId: id } : { id: "__none__" };
-    if (resource !== "agents") {
-      const activeTrips = await tx.trip.count({
-        where: { ...tripWhere, deletedAt: null, status: "IN_PROGRESS" },
-      });
-      const tourHolds = await tx.tourHold.count({
-        where: { trip: tripWhere, expiresAt: { gt: now } },
-      });
-      const confirmedBookings = await tx.booking.count({
-        where: {
-          trip: { ...tripWhere, status: "SCHEDULED", deletedAt: null },
-          status: "CONFIRMED",
-        },
-      });
-      if (activeTrips || tourHolds || confirmedBookings)
-        teamError(
-          "Resolve active journeys and reservations before deleting",
-          409,
-        );
-    }
     if (branch) {
       const members = await tx.user.findMany({
-        where: { branchId: id, deletedAt: null },
+        where: {
+          branchId: id,
+          deletedAt: null,
+          role: { code: { notIn: [...GLOBAL_ADMIN_ROLES] } },
+        },
         select: { id: true },
       });
       const memberIds = members.map((item) => item.id);
-      await tx.userDocument.updateMany({
-        where: { userId: { in: memberIds }, deletedAt: null },
-        data: deletion,
-      });
+      if (memberIds.length) {
+        await tx.userDocument.updateMany({
+          where: { userId: { in: memberIds }, deletedAt: null },
+          data: deletion,
+        });
+        await tx.user.updateMany({
+          where: { id: { in: memberIds }, deletedAt: null },
+          data: deletion,
+        });
+      }
       await tx.notification.updateMany({
-        where: { branchId: id, deletedAt: null },
-        data: deletion,
-      });
-      await tx.user.updateMany({
         where: { branchId: id, deletedAt: null },
         data: deletion,
       });
@@ -1561,10 +1547,12 @@ export async function deleteManagementRecord(
         data: deletion,
       });
       await tx.branch.update({ where: { id }, data: deletion });
-      await tx.session.updateMany({
-        where: { userId: { in: memberIds }, revokedAt: null },
-        data: { revokedAt: now },
-      });
+      if (memberIds.length) {
+        await tx.session.updateMany({
+          where: { userId: { in: memberIds }, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
     }
     if (member) {
       await tx.userDocument.updateMany({
@@ -1596,6 +1584,8 @@ export async function deleteManagementRecord(
       purgeAt: deletion.purgeAt,
     };
   });
+  if (resource === "branches") appCache.delete(`branch:${id}`);
+  return result;
 }
 
 export async function restoreManagementRecord(
@@ -1691,20 +1681,124 @@ export async function restoreManagementRecord(
   });
 }
 
-async function assertBranchHasNoActiveOwner(
+const GLOBAL_ADMIN_ROLES = ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"] as const;
+
+/** Blocks branch deletion only for in-progress trips, active holds, or today/upcoming scheduled trips with confirmed bookings. */
+export async function assertBranchCanDelete(
+  tx: Pick<Prisma.TransactionClient, "trip" | "tourHold">,
+  branchId: string,
+  now = new Date(),
+) {
+  const todayUtcStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const activeTrips = await tx.trip.findMany({
+    where: { branchId, deletedAt: null, status: "IN_PROGRESS" },
+    select: { tripCode: true },
+  });
+  const activeHolds = await tx.tourHold.count({
+    where: { trip: { branchId, deletedAt: null }, expiresAt: { gt: now } },
+  });
+  const upcomingBookedTrips = await tx.trip.findMany({
+    where: {
+      branchId,
+      deletedAt: null,
+      status: "SCHEDULED",
+      OR: [
+        { travelDate: { gte: todayUtcStart } },
+        { returnDate: { gte: todayUtcStart } },
+      ],
+      bookings: { some: { status: "CONFIRMED" } },
+    },
+    select: {
+      tripCode: true,
+      travelDate: true,
+      _count: {
+        select: { bookings: { where: { status: "CONFIRMED" } } },
+      },
+    },
+    orderBy: { travelDate: "asc" },
+  });
+
+  if (!activeTrips.length && !activeHolds && !upcomingBookedTrips.length) {
+    return;
+  }
+
+  const reasons: string[] = [];
+  if (activeTrips.length) {
+    const codes = activeTrips
+      .slice(0, 3)
+      .map((trip) => trip.tripCode)
+      .join(", ");
+    reasons.push(
+      `${activeTrips.length} in-progress ${activeTrips.length === 1 ? "journey" : "journeys"} (${codes}${activeTrips.length > 3 ? "…" : ""})`,
+    );
+  }
+  if (activeHolds) {
+    reasons.push(
+      `${activeHolds} active seat ${activeHolds === 1 ? "hold" : "holds"}`,
+    );
+  }
+  if (upcomingBookedTrips.length) {
+    const totalConfirmed = upcomingBookedTrips.reduce(
+      (sum, trip) => sum + trip._count.bookings,
+      0,
+    );
+    const codes = upcomingBookedTrips
+      .slice(0, 3)
+      .map(
+        (trip) =>
+          `${trip.tripCode} (${trip.travelDate.toISOString().slice(0, 10)})`,
+      )
+      .join(", ");
+    reasons.push(
+      `${totalConfirmed} confirmed ${totalConfirmed === 1 ? "booking" : "bookings"} on ${upcomingBookedTrips.length} upcoming ${upcomingBookedTrips.length === 1 ? "journey" : "journeys"} (${codes}${upcomingBookedTrips.length > 3 ? "…" : ""})`,
+    );
+  }
+
+  teamError(
+    `Resolve active journeys and reservations before deleting: ${reasons.join("; ")}`,
+    409,
+  );
+}
+
+/** Reassigns global admin workspace selections to another active branch, blocking only if no other active branch exists. */
+async function reassignOrGuardActiveOwners(
   tx: Prisma.TransactionClient,
   branchId: string,
 ) {
-  const owners = await tx.user.count({
-    where: {
-      branchId,
-      status: RecordStatus.ACTIVE,
-      role: { code: { in: ["ADMIN", "AGENCY_ADMIN"] } },
-    },
+  const ownerFilter: Prisma.UserWhereInput = {
+    branchId,
+    deletedAt: null,
+    role: { code: { in: [...GLOBAL_ADMIN_ROLES] } },
+  };
+  const activeOwners = await tx.user.count({
+    where: { ...ownerFilter, status: RecordStatus.ACTIVE },
   });
-  if (owners)
+  const totalOwners =
+    activeOwners || (await tx.user.count({ where: ownerFilter }));
+  if (!totalOwners) return null;
+
+  const fallbackBranch = await tx.branch.findFirst({
+    where: {
+      id: { not: branchId },
+      status: RecordStatus.ACTIVE,
+      deletedAt: null,
+    },
+    orderBy: [{ createdAt: "asc" }],
+    select: { id: true },
+  });
+
+  if (activeOwners && !fallbackBranch) {
     teamError(
       "Move the administrator to an active branch before deactivating this branch",
       400,
     );
+  }
+
+  await tx.user.updateMany({
+    where: ownerFilter,
+    data: { branchId: fallbackBranch?.id ?? null },
+  });
+  return fallbackBranch?.id ?? null;
 }
