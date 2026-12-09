@@ -955,6 +955,15 @@ export type ManagementRecord = Record<string, unknown> & {
   name?: string;
   firstName?: string;
   lastName?: string;
+  email?: string;
+  phone?: string | null;
+  roleId?: string;
+  roleName?: string;
+  roleCode?: string;
+  branchIds?: string[];
+  branchName?: string | null;
+  branchNames?: string[];
+  invited?: boolean;
   branch?: Branch | null;
   role?: WorkspaceRole | null;
 };
@@ -1078,9 +1087,29 @@ export function getAgentsPage(
   status = "",
   branchId = "",
   visibility = "active",
+  options?: {
+    limit?: number;
+    roleId?: string;
+    inviteStatus?: "ACTIVE" | "INVITED" | "INACTIVE";
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+  },
 ) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(options?.limit ?? 100),
+    search,
+    status,
+    branchId,
+    visibility,
+  });
+  if (options?.roleId) params.set("roleId", options.roleId);
+  if (options?.inviteStatus) params.set("inviteStatus", options.inviteStatus);
+  if (options?.sortBy) params.set("sortBy", options.sortBy);
+  if (options?.sortDirection)
+    params.set("sortDirection", options.sortDirection);
   return requestListPage<ManagementRecord>(
-    `/api/agencies/${encodeURIComponent(agencyId)}/agents?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}&visibility=${visibility}`,
+    `/api/agencies/${encodeURIComponent(agencyId)}/agents?${params}`,
   );
 }
 export function getFinancePeople(agencyId: string) {
@@ -1098,16 +1127,17 @@ export function createAgent(
   agencyId: string,
   data: {
     firstName: string;
-    lastName: string;
+    lastName?: string;
     email: string;
     password?: string;
     phone?: string;
     branchId?: string | null;
+    branchIds?: string[];
     roleId?: string;
     status?: string;
   },
 ) {
-  return request<unknown>(`/api/agencies/${agencyId}/agents`, {
+  return request<{ id: string }>(`/api/agencies/${agencyId}/agents`, {
     method: "POST",
     body: JSON.stringify(data),
   });
@@ -1141,6 +1171,9 @@ export type AgentPerformance = {
   totalCommission: number;
   cancellationRate: number;
   averageBookingValue: number;
+  thisMonthBookings?: number;
+  thisMonthSales?: number;
+  cancelRequestsSent?: number;
   monthly: {
     month: string;
     bookings: number;
@@ -2530,6 +2563,8 @@ export type TeamMemberProfile = {
   createdAt: string;
   updatedAt: string;
   emailVerifiedAt: string | null;
+  lastLoginAt?: string | null;
+  invited?: boolean;
   onboardingCompleted: boolean;
   personalDetails: UserPersonalDetails | null;
   agency: {

@@ -207,7 +207,11 @@ export async function deleteAgencyController(
 ) {
   try {
     const agencyId = idParam.parse(request.params.id);
-    const agency = await deleteManagementRecord(request.auth!, "agencies", agencyId);
+    const agency = await deleteManagementRecord(
+      request.auth!,
+      "agencies",
+      agencyId,
+    );
     return response.json({ success: true, data: agency });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -356,7 +360,11 @@ export async function deleteBranchController(
 ) {
   try {
     const branchId = idParam.parse(request.params.id);
-    const branch = await deleteManagementRecord(request.auth!, "branches", branchId);
+    const branch = await deleteManagementRecord(
+      request.auth!,
+      "branches",
+      branchId,
+    );
     return response.json({ success: true, data: branch });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -375,6 +383,10 @@ export async function listAgentsController(
       .extend({
         branchId: z.string().optional(),
         status: z.string().optional(),
+        roleId: z.string().optional(),
+        inviteStatus: z.enum(["ACTIVE", "INVITED", "INACTIVE"]).optional(),
+        sortBy: z.string().optional(),
+        sortDirection: z.enum(["asc", "desc"]).optional(),
       })
       .parse(request.query);
     const result = await listAgents(request.auth!, agencyId, {
@@ -384,6 +396,10 @@ export async function listAgentsController(
       status: normalizeStatus(query.status),
       visibility: query.visibility,
       branchId: query.branchId,
+      roleId: query.roleId,
+      inviteStatus: query.inviteStatus,
+      sortBy: query.sortBy,
+      sortDirection: query.sortDirection,
     });
     return response.json({ success: true, ...result });
   } catch (error) {
@@ -410,7 +426,10 @@ export async function getAgentController(request: Request, response: Response) {
   }
 }
 
-export async function getAgentPerformanceController(request: Request, response: Response) {
+export async function getAgentPerformanceController(
+  request: Request,
+  response: Response,
+) {
   try {
     const agentId = idParam.parse(request.params.id);
     const performance = await getAgentPerformance(request.auth!, agentId);
@@ -430,8 +449,8 @@ export async function createAgentController(
     const agencyId = idParam.parse(request.params.agencyId);
     const payload = z
       .object({
-        firstName: z.string().min(1),
-        lastName: z.string().min(1),
+        firstName: z.string().trim().min(1),
+        lastName: z.string().trim().default(""),
         email: z.string().email(),
         phone: z.string().optional(),
         branchId: z.string().optional(),
@@ -446,7 +465,8 @@ export async function createAgentController(
       lastName: payload.lastName,
       email: payload.email,
       phone: payload.phone || null,
-      branchId: payload.branchId || null,
+      branchId: payload.branchId || payload.branchIds?.[0] || null,
+      branchIds: payload.branchIds,
       password: payload.password,
       status: payload.status
         ? RecordStatus[payload.status as keyof typeof RecordStatus]
@@ -474,8 +494,8 @@ export async function updateAgentController(
     const agentId = idParam.parse(request.params.id);
     const payload = z
       .object({
-        firstName: z.string().min(1).optional(),
-        lastName: z.string().min(1).optional(),
+        firstName: z.string().trim().min(1).optional(),
+        lastName: z.string().trim().optional(),
         email: z.email().optional(),
         phone: z.string().optional(),
         branchId: z.string().nullable().optional(),
@@ -490,6 +510,7 @@ export async function updateAgentController(
       email: payload.email,
       phone: payload.phone || null,
       branchId: payload.branchId,
+      branchIds: payload.branchIds,
       status: payload.status
         ? RecordStatus[payload.status as keyof typeof RecordStatus]
         : undefined,
@@ -531,7 +552,11 @@ export async function deleteAgentController(
 ) {
   try {
     const agentId = idParam.parse(request.params.id);
-    const agent = await deleteManagementRecord(request.auth!, "agents", agentId);
+    const agent = await deleteManagementRecord(
+      request.auth!,
+      "agents",
+      agentId,
+    );
     return response.json({ success: true, data: agent });
   } catch (error) {
     if (error instanceof z.ZodError)
@@ -540,16 +565,42 @@ export async function deleteAgentController(
   }
 }
 
-export async function restoreManagementController(request: Request, response: Response) {
+export async function restoreManagementController(
+  request: Request,
+  response: Response,
+) {
   try {
-    const resource = z.enum(["agencies", "branches", "agents"]).parse(request.params.resource);
+    const resource = z
+      .enum(["agencies", "branches", "agents"])
+      .parse(request.params.resource);
     const id = idParam.parse(request.params.id);
-    const permission = { agencies: "agency:delete", branches: "branch:delete", agents: "agent:delete" }[resource];
-    if (request.auth!.role !== "SUPER_ADMIN" && !request.auth!.permissions.includes(permission))
-      return sendError(response, 403, "FORBIDDEN", "You do not have permission to restore this record");
-    return response.json({ success: true, data: await restoreManagementRecord(request.auth!, resource, id) });
+    const permission = {
+      agencies: "agency:delete",
+      branches: "branch:delete",
+      agents: "agent:delete",
+    }[resource];
+    if (
+      request.auth!.role !== "SUPER_ADMIN" &&
+      !request.auth!.permissions.includes(permission)
+    )
+      return sendError(
+        response,
+        403,
+        "FORBIDDEN",
+        "You do not have permission to restore this record",
+      );
+    return response.json({
+      success: true,
+      data: await restoreManagementRecord(request.auth!, resource, id),
+    });
   } catch (error) {
-    if (error instanceof z.ZodError) return sendError(response, 400, "INVALID_REQUEST", "Invalid restore request");
+    if (error instanceof z.ZodError)
+      return sendError(
+        response,
+        400,
+        "INVALID_REQUEST",
+        "Invalid restore request",
+      );
     return handleServiceError(response, error);
   }
 }
