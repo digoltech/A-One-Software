@@ -1366,6 +1366,30 @@ export function BookingHistory({
                     >
                       <div className="tickets-mobile-top">
                         <span className="tickets-pnr-link">{row.pnr}</span>
+                      </div>
+                      <div className="tickets-mobile-kv">
+                        <span>Customer</span>
+                        <strong>{primaryPassengerName(row)}</strong>
+                      </div>
+                      <div className="tickets-mobile-kv">
+                        <span>Tour package</span>
+                        <strong>
+                          {packageLabel(row)} ·{" "}
+                          {formatShortDate(row.trip.travelDate, locale)}
+                        </strong>
+                      </div>
+                      <div className="tickets-mobile-kv">
+                        <span>Passengers</span>
+                        <strong>{passengersSummary(row)}</strong>
+                      </div>
+                      <div className="tickets-mobile-kv">
+                        <span>Amount</span>
+                        <strong>
+                          ₹{Number(row.totalAmount).toLocaleString(locale)}
+                        </strong>
+                      </div>
+                      <div className="tickets-mobile-kv">
+                        <span>Status</span>
                         {hasCancelRequest ? (
                           <span className="ticket-status is-cancel-req">
                             Cancel request
@@ -1383,19 +1407,6 @@ export function BookingHistory({
                             Confirmed
                           </span>
                         )}
-                      </div>
-                      <div className="tickets-mobile-mid">
-                        <strong>{primaryPassengerName(row)}</strong>
-                        <span>
-                          ₹{Number(row.totalAmount).toLocaleString(locale)}
-                        </span>
-                      </div>
-                      <div className="tickets-mobile-foot">
-                        <span>
-                          {packageLabel(row)} ·{" "}
-                          {formatShortDate(row.trip.travelDate, locale)}
-                        </span>
-                        <span>{passengersSummary(row)}</span>
                       </div>
                     </Link>
                   </div>

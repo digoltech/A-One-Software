@@ -1332,8 +1332,9 @@
   }
 
   .account-open-heading {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 1.25;
+    overflow-wrap: break-word;
   }
 
   .account-open-input-box {
@@ -1348,5 +1349,66 @@
     min-height: 52px;
     border-radius: 999px;
     font-weight: 700;
+  }
+
+  .account-branch-list {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .account-branch-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    border-radius: 20px;
+    border: 1px solid #e7e1da;
+    background: #ffffff;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(24, 24, 27, 0.03);
+  }
+
+  .account-branch-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: #141923;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .account-branch-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .account-branch-meta strong {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #141923;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .account-branch-meta span {
+    font-size: 13px;
+    color: #6b7280;
+  }
+
+  .account-branch-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }

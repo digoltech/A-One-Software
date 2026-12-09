@@ -1063,3 +1063,59 @@ html[data-theme="dark"] .tickets-sort-btn.is-sorted {
 html[data-theme="dark"] .tickets-mobile-card-row {
   border-bottom-color: var(--line);
 }
+
+@media (max-width: 720px) {
+  .tickets-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .tickets-mobile-card-row {
+    position: relative;
+    display: block;
+    padding: 16px;
+    border: 1px solid #e7e1da;
+    border-radius: 18px;
+    background: #ffffff;
+  }
+
+  .tickets-mobile-card-row .tickets-checkbox {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+
+  .tickets-mobile-card-body {
+    gap: 10px;
+  }
+
+  .tickets-mobile-top {
+    padding-right: 28px;
+  }
+
+  .tickets-mobile-top .tickets-pnr-link {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .tickets-mobile-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .tickets-mobile-kv > span:first-child {
+    color: var(--muted, #6b7280);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .tickets-mobile-kv > strong {
+    color: var(--ink, #141923);
+    font-weight: 600;
+    text-align: right;
+  }
+}

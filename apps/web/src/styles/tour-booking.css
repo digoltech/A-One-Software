@@ -98,8 +98,13 @@
 }
 
 @keyframes pulse-urgent {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.3); }
-  50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+  }
 }
 
 .tour-capacity-indicator {
@@ -419,18 +424,61 @@
   border-radius: 12px;
   background: var(--surface-subtle, #f8fafc);
 }
-.tour-discount-field { display: grid; gap: 8px; width: min(240px, 100%); font-size: 13px; font-weight: 600; }
-.tour-discount-preview { padding-bottom: 12px; color: var(--muted, #64748b); font-size: 12px; }
-.tour-discount-input { display: flex; align-items: center; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
-.tour-discount-input > span { padding-left: 10px; color: var(--muted, #64748b); }
-.tour-discount-input input { width: 100%; min-width: 0; min-height: 38px; padding: 7px 10px; border: 0; background: transparent; }
-.tour-discount-input:focus-within { border-color: var(--brand, #c62828); outline: 2px solid color-mix(in srgb, var(--brand, #c62828) 25%, transparent); }
-.tour-discount-error { width: 100%; color: #a52a2a; font-size: 12px; }
+.tour-discount-field {
+  display: grid;
+  gap: 8px;
+  width: min(240px, 100%);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tour-discount-preview {
+  padding-bottom: 12px;
+  color: var(--muted, #64748b);
+  font-size: 12px;
+}
+.tour-discount-input {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+}
+.tour-discount-input > span {
+  padding-left: 10px;
+  color: var(--muted, #64748b);
+}
+.tour-discount-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+}
+.tour-discount-input:focus-within {
+  border-color: var(--brand, #c62828);
+  outline: 2px solid color-mix(in srgb, var(--brand, #c62828) 25%, transparent);
+}
+.tour-discount-error {
+  width: 100%;
+  color: #a52a2a;
+  font-size: 12px;
+}
 
 @media (max-width: 620px) {
-  .tour-fare-options { grid-template-columns: 1fr; max-width: 420px; }
-  .tour-discount-panel { align-items: stretch; flex-direction: column; gap: 8px; }
-  .tour-discount-preview { padding-bottom: 0; }
+  .tour-fare-options {
+    grid-template-columns: 1fr;
+    max-width: 420px;
+  }
+  .tour-discount-panel {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tour-discount-preview {
+    padding-bottom: 0;
+  }
 }
 
 .tour-stepper-control {
@@ -561,7 +609,8 @@
   padding: 16px 18px;
   border-radius: 12px;
   background: var(--brand-soft, #fff5f5);
-  border: 1px solid color-mix(in srgb, var(--brand, #c62828) 25%, var(--line, #cbd5e1));
+  border: 1px solid
+    color-mix(in srgb, var(--brand, #c62828) 25%, var(--line, #cbd5e1));
 }
 
 .tour-total-highlight span.total-label {
@@ -651,7 +700,14 @@
   background: linear-gradient(180deg, #fffafa 0%, #ffffff 100%);
   box-shadow: 0 4px 16px rgba(198, 40, 40, 0.05);
 }
-.tour-traveller-category-badge { padding: 4px 8px; border-radius: 999px; background: var(--brand-soft, #fff1f1); color: var(--brand); font-size: 11px; font-weight: 700; }
+.tour-traveller-category-badge {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft, #fff1f1);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+}
 
 .tour-traveller-card-header {
   display: flex;
@@ -977,13 +1033,41 @@
   cursor: pointer;
   transition: all 0.15s ease;
 }
-.tour-method-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 25px; width: 25px; height: 25px; border-radius: 6px; background: #eef2f7; color: #26648b; }
-.tour-method-icon img { display: block; width: 19px; height: 19px; object-fit: contain; }
-.tour-method-icon-upi { flex-basis: 38px; width: 38px; background: #fff; }
-.tour-method-icon-upi img { width: 36px; height: 21px; }
-.tour-method-icon-card { background: #eaf0ff; }
-.tour-method-icon-bank_transfer { background: #e8f5ef; }
-.tour-method-icon-other { background: #eef0f3; }
+.tour-method-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  background: #eef2f7;
+  color: #26648b;
+}
+.tour-method-icon img {
+  display: block;
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+}
+.tour-method-icon-upi {
+  flex-basis: 38px;
+  width: 38px;
+  background: #fff;
+}
+.tour-method-icon-upi img {
+  width: 36px;
+  height: 21px;
+}
+.tour-method-icon-card {
+  background: #eaf0ff;
+}
+.tour-method-icon-bank_transfer {
+  background: #e8f5ef;
+}
+.tour-method-icon-other {
+  background: #eef0f3;
+}
 
 .tour-method-chip:hover {
   border-color: #94a3b8;
@@ -996,7 +1080,10 @@
   color: var(--brand, #c62828);
   box-shadow: 0 2px 8px rgba(198, 40, 40, 0.1);
 }
-.tour-method-chip:focus-visible { outline: 2px solid var(--brand, #c62828); outline-offset: 2px; }
+.tour-method-chip:focus-visible {
+  outline: 2px solid var(--brand, #c62828);
+  outline-offset: 2px;
+}
 
 /* Partial Payment Balance Box */
 .tour-balance-banner {
@@ -1032,5 +1119,59 @@
     transform: rotate(90deg);
   }
 }
-.tour-category-choice { grid-column: 1 / -1; display: grid; gap: 7px; font-weight: 700; }
-.tour-category-choice select { width: 100%; }
+.tour-category-choice {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 7px;
+  font-weight: 700;
+}
+.tour-category-choice select {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .tour-booking-shell,
+  .tour-booking-card,
+  .tour-step-card,
+  .tour-catalog-grid {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .tour-catalog-grid,
+  .tour-passenger-grid,
+  .tour-form-grid,
+  .tour-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .tour-booking-card,
+  .tour-step-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .tour-booking-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .tour-booking-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tour-category-choice select,
+  .tour-booking-card input:not([type="checkbox"]):not([type="radio"]),
+  .tour-booking-card select,
+  .tour-booking-card textarea {
+    width: 100%;
+    max-width: 100%;
+    min-height: 46px;
+    box-sizing: border-box;
+  }
+}

@@ -309,10 +309,10 @@ export function WorkspaceDashboard({
                             {item.name}
                           </Link>
                         </td>
-                        <td className="home-cell-muted">
+                        <td data-label="Date" className="home-cell-muted">
                           {formatShortDate(item.travelDate, locale)}
                         </td>
-                        <td>
+                        <td data-label="Seats">
                           {isFull ? (
                             <span className="home-seats-full">
                               <Translate text="Full" />
@@ -385,10 +385,10 @@ export function WorkspaceDashboard({
                           {booking.pnr}
                         </Link>
                       </td>
-                      <td className="home-cell-customer">
+                      <td data-label="Customer" className="home-cell-customer">
                         {booking.customerName}
                       </td>
-                      <td className="home-cell-amount">
+                      <td data-label="Amount" className="home-cell-amount">
                         ₹{booking.totalAmount.toLocaleString(locale)}
                       </td>
                     </tr>

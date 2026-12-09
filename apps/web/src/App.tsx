@@ -970,7 +970,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <header className={cn("topbar")}>
             <div className={cn("topbar-page-meta")} aria-live="polite">
               <h1 className="mobile-page-title">
-                {workspaceHeading?.title ?? breadcrumbParts.at(-1)?.label}
+                <img
+                  src="/aone-logo.png"
+                  alt="A-One Tourism"
+                  style={{ height: 30, width: "auto", display: "block" }}
+                />
               </h1>
               {pathParts.length > 2 && (
                 <Link
@@ -1178,7 +1182,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <WalkthroughController />
           <footer className="dashboard-footer">
             <span>
-              © {new Date().getFullYear()} DigolTech · Traos by DigolTech
+              © {new Date().getFullYear()} DigolTech · A-One by DigolTech
             </span>
             <nav aria-label="Support and legal">
               <Link href="/contact">

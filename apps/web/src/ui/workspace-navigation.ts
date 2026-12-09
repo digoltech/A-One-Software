@@ -68,7 +68,7 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
         permission: "booking:read",
       },
       {
-        label: "Tour packages",
+        label: "Tours",
         path: "/dashboard/trips",
         icon: Bus,
         permission: "trip:read",

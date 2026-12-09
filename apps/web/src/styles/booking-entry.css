@@ -2388,7 +2388,8 @@ html[data-theme="dark"] .traveller-gender-btn.is-selected {
 
 @media (max-width: 600px) {
   .review-package-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
   }
 }
 
@@ -3296,4 +3297,148 @@ html[data-theme="dark"] .leave-draft-keep-btn {
 
 .booking-submit-alert-link:hover {
   background: #b9091e;
+}
+
+@media (max-width: 767px) {
+  .booking-entry-page,
+  .booking-wizard-card,
+  .places-booking-shell,
+  .places-step-panel,
+  .new-booking-page,
+  .new-booking-shell,
+  .new-booking-header,
+  .new-booking-stepper,
+  .new-booking-step-track {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  .new-booking-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .new-booking-title-group {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .new-booking-title-group h1 {
+    font-size: 20px;
+  }
+
+  .new-booking-step-list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+
+  .new-booking-step {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    font-size: 10.5px;
+    white-space: normal;
+  }
+
+  .new-booking-step-btn {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 2px;
+  }
+
+  .new-booking-step-label {
+    font-size: 10.5px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .places-package-grid,
+  .places-meta-grid,
+  .places-form-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .traveller-field-group,
+  .traveller-phone-box {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .traveller-phone-box {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  .traveller-phone-box input {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .places-age-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .places-age-card-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 2px;
+  }
+
+  .places-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .places-counter-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .booking-step-actions,
+  .places-step-footer,
+  .places-header-row,
+  .places-filters-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .booking-step-actions > button,
+  .places-step-footer > button {
+    width: 100%;
+    justify-content: center;
+  }
 }

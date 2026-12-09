@@ -2282,7 +2282,7 @@ export function TourBookingFlow({
                     <dt>Plan</dt>
                     <dd>{selectedPlan?.label || "Not selected"}</dd>
                   </div>
-                  <div>
+                  <div className="review-grid-full">
                     <dt>Pickup</dt>
                     <dd>{resolvedPickupPoint}</dd>
                   </div>
