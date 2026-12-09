@@ -40,9 +40,9 @@ export type ListQuery = {
   type?: string;
   busModel?: string;
   licenseStatus?: "EXPIRING" | "VALID";
+  city?: string;
   sortBy?: string;
   sortDirection?: "asc" | "desc";
-  city?: string;
   employee?: string;
 };
 

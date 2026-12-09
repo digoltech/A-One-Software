@@ -89,7 +89,7 @@ type HistorySortKey =
   "date" | "operator" | "period" | "amount" | "method" | "branch";
 
 export function CommissionWorkspace({
-  agencies: _agencies,
+  agencies,
   branches,
   agents,
   onViewLedger,
@@ -111,20 +111,20 @@ export function CommissionWorkspace({
     [],
   );
 
-  const [agencyId] = useState("");
+  const [agencyId, setAgencyId] = useState("");
   const [scopeBranches, setScopeBranches] = useState<Option[]>(branches);
   const [scopeAgents, setScopeAgents] = useState<Person[]>(agents);
   const [branchId, setBranchId] = useState("");
   const [agentFilterId, setAgentFilterId] = useState("");
   const [bookingStatusFilter, setBookingStatusFilter] = useState<
-    "" | "CONFIRMED" | "CANCELLED"
+    "" | "CONFIRMED" | "CANCELLED" | "PENDING" | "SETTLED"
   >("");
   const [search, setSearch] = useState("");
   const [customFrom, setCustomFrom] = useState(monthChips[0].from);
   const [customTo, setCustomTo] = useState(monthChips[0].to);
-  const [periodPreset, setPeriodPreset] = useState<"this" | "last" | "all">(
-    "this",
-  );
+  const [periodPreset, setPeriodPreset] = useState<
+    "this" | "last" | "older" | "all"
+  >("this");
   const [viewMode, setViewMode] = useState<"summary" | "settled">("summary");
   const [page, setPage] = useState(1);
 
@@ -218,8 +218,6 @@ export function CommissionWorkspace({
   const userRole = user?.role;
   const userId = user?.id;
   const selectedAgency = userRole === "SUPER_ADMIN" ? agencyId : undefined;
-  void _agencies;
-
   const closeSettlement = useCallback(() => {
     if (!saving) {
       previewRequestRef.current++;
@@ -462,7 +460,15 @@ export function CommissionWorkspace({
   const filteredBookingRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = (report?.rows ?? []).filter((row) => {
-      if (bookingStatusFilter && row.status !== bookingStatusFilter)
+      if (
+        (bookingStatusFilter === "CONFIRMED" ||
+          bookingStatusFilter === "CANCELLED") &&
+        row.status !== bookingStatusFilter
+      )
+        return false;
+      if (bookingStatusFilter === "PENDING" && row.remaining <= 0.01)
+        return false;
+      if (bookingStatusFilter === "SETTLED" && row.remaining > 0.01)
         return false;
       if (q) {
         const hay =
@@ -1127,6 +1133,31 @@ export function CommissionWorkspace({
       </div>
 
       <div className="finance-commission-filters">
+        {user?.role === "SUPER_ADMIN" && (
+          <label className="finance-commission-field">
+            <span>
+              <Translate text="Agency" />
+            </span>
+            <CustomSelect
+              value={agencyId}
+              onChange={(event) => {
+                setAgencyId(event.target.value);
+                setBranchId("");
+                setAgentFilterId("");
+                setSelectedSummaryMap({});
+                setSelectedHistoryMap({});
+                setPage(1);
+              }}
+            >
+              <option value="">{t("Select agency")}</option>
+              {agencies.map((agency) => (
+                <option key={agency.id} value={agency.id}>
+                  {agency.name}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+        )}
         <label className="finance-commission-field">
           <span>
             <Translate text="Date from" />
@@ -1228,6 +1259,18 @@ export function CommissionWorkspace({
           </button>
           <button
             type="button"
+            className={`finance-chip ${periodPreset === "older" ? "is-active" : ""}`}
+            onClick={() => {
+              setPeriodPreset("older");
+              setCustomFrom(monthChips[2].from);
+              setCustomTo(monthChips[2].to);
+              setPage(1);
+            }}
+          >
+            {monthChips[2].label}
+          </button>
+          <button
+            type="button"
             className={`finance-chip ${periodPreset === "all" ? "is-active" : ""}`}
             onClick={() => {
               setPeriodPreset("all");
@@ -1280,7 +1323,8 @@ export function CommissionWorkspace({
           value={bookingStatusFilter}
           onChange={(event) => {
             setBookingStatusFilter(
-              event.target.value as "" | "CONFIRMED" | "CANCELLED",
+              event.target.value as
+                "" | "CONFIRMED" | "CANCELLED" | "PENDING" | "SETTLED",
             );
             setPage(1);
           }}
@@ -1288,6 +1332,8 @@ export function CommissionWorkspace({
           <option value="">{t("All statuses")}</option>
           <option value="CONFIRMED">{t("Confirmed")}</option>
           <option value="CANCELLED">{t("Cancelled")}</option>
+          <option value="PENDING">{t("Pending")}</option>
+          <option value="SETTLED">{t("Settled")}</option>
         </CustomSelect>
 
         <CustomSelect
@@ -1308,7 +1354,6 @@ export function CommissionWorkspace({
           <option value="earned">{t("Earned")}</option>
           <option value="remaining">{t("Remaining")}</option>
         </CustomSelect>
-
         <button
           type="button"
           className="finance-secondary-pill"
@@ -1319,7 +1364,6 @@ export function CommissionWorkspace({
           {bookingSortDir === "asc" ? t("Ascending") : t("Descending")}
         </button>
       </div>
-
       <FinanceSelectionBar
         selectedCount={selectedIds.length}
         exporting={exporting}
