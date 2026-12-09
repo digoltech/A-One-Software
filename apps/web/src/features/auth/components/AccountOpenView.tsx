@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  User,
+} from "lucide-react";
 import { register } from "../services/api-client";
 import { AccountSplitShell } from "./AccountSplitShell";
 
@@ -91,6 +99,13 @@ export function AccountOpenView() {
 
   return (
     <AccountSplitShell formLabelledBy="account-open-title">
+      <Link
+        href="/auth/login"
+        className="account-mobile-back"
+        aria-label="Back to sign in"
+      >
+        <ArrowLeft size={18} strokeWidth={2} />
+      </Link>
       <h2 id="account-open-title" className="account-open-heading">
         Create your account
       </h2>
@@ -164,13 +179,18 @@ export function AccountOpenView() {
               name="phone"
               type="tel"
               inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={10}
               autoComplete="tel-national"
-              placeholder="98250 12345"
+              placeholder="9825012345"
               className="account-open-input"
               value={form.phone}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, phone: event.target.value }))
-              }
+              onChange={(event) => {
+                const digits = event.target.value
+                  .replace(/\D/g, "")
+                  .slice(0, 10);
+                setForm((prev) => ({ ...prev, phone: digits }));
+              }}
               disabled={loading}
             />
           </div>

@@ -1259,3 +1259,94 @@
     border-radius: 12px;
   }
 }
+
+.account-mobile-back {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .account-open-shell {
+    background: #faf8f5;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .account-open-brand-panel {
+    background: transparent;
+    padding: 20px 18px 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .account-open-brand-inner {
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .account-open-logo-wrap {
+    margin-bottom: 0;
+    justify-content: center;
+  }
+
+  .account-open-logo-img {
+    height: 44px;
+    width: auto;
+  }
+
+  .account-open-hero-title,
+  .account-open-hero-sub,
+  .account-open-features {
+    display: none;
+  }
+
+  .account-open-form-panel {
+    background: transparent;
+    padding: 8px 18px 36px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .account-open-form-wrap {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .account-mobile-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: #eeece8;
+    color: #141923;
+    margin-bottom: 14px;
+    text-decoration: none;
+  }
+
+  .account-open-heading {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  .account-open-input-box {
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    min-height: 52px;
+  }
+
+  .account-open-submit {
+    width: 100%;
+    min-height: 52px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+}
