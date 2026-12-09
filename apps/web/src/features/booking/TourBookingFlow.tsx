@@ -22,6 +22,7 @@ import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useStepFocus } from "../../ui/useStepFocus";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { Button } from "../../ui/Button";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { PageHeader } from "../../ui/PageHeader";
 import { Translate } from "../../i18n/Translate";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -1181,7 +1182,7 @@ export function TourBookingFlow({
         <span className="field-caption">
           Gender <span className="record-optional">(Optional)</span>
         </span>
-        <select
+        <CustomSelect
           value={p.gender}
           onChange={(e) => updatePassenger(index, "gender", e.target.value)}
         >
@@ -1189,14 +1190,14 @@ export function TourBookingFlow({
           <option>Female</option>
           <option>Male</option>
           <option>Other</option>
-        </select>
+        </CustomSelect>
       </label>
 
       <label>
         <span className="field-caption">
           Document type <span className="record-optional">(Optional)</span>
         </span>
-        <select
+        <CustomSelect
           value={p.documentType ?? ""}
           onChange={(e) =>
             updatePassenger(index, "documentType", e.target.value)
@@ -1209,7 +1210,7 @@ export function TourBookingFlow({
           <option value="Voter ID">Voter ID</option>
           <option value="Driving Licence">Driving Licence</option>
           <option value="Other">Other</option>
-        </select>
+        </CustomSelect>
       </label>
 
       <label>
@@ -2008,7 +2009,7 @@ export function TourBookingFlow({
                 <div className="traveller-two-col">
                   <div className="traveller-field-group">
                     <label htmlFor="traveller-pickup-point">Pickup point</label>
-                    <select
+                    <CustomSelect
                       id="traveller-pickup-point"
                       value={resolvedPickupPoint}
                       onChange={(e) => setPickupPoint(e.target.value)}
@@ -2018,7 +2019,7 @@ export function TourBookingFlow({
                           {option}
                         </option>
                       ))}
-                    </select>
+                    </CustomSelect>
                   </div>
 
                   <div className="traveller-field-group">

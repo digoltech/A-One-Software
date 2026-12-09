@@ -24,6 +24,7 @@ import {
 import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 
@@ -689,7 +690,7 @@ export function TourCatalog({
             <div className="new-booking-advanced-filters">
               <label>
                 <span>Bus type</span>
-                <select
+                <CustomSelect
                   value={climateFilter}
                   onChange={(e) =>
                     setClimateFilter(e.target.value as ClimateFilter)
@@ -698,11 +699,11 @@ export function TourCatalog({
                   <option value="ALL">All bus types</option>
                   <option value="AC">AC only</option>
                   <option value="NON_AC">Non-AC only</option>
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>Availability</span>
-                <select
+                <CustomSelect
                   value={seatsFilter}
                   onChange={(e) =>
                     setSeatsFilter(e.target.value as SeatsFilter)
@@ -714,11 +715,11 @@ export function TourCatalog({
                   <option value="10">10+ places</option>
                   <option value="20">20+ places</option>
                   <option value="UNLIMITED">No limit</option>
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>Month</span>
-                <select
+                <CustomSelect
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
                 >
@@ -728,7 +729,7 @@ export function TourCatalog({
                       {m.label}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>Exact date</span>
@@ -740,13 +741,13 @@ export function TourCatalog({
               </label>
               <label>
                 <span>Layout</span>
-                <select
+                <CustomSelect
                   value={viewMode}
                   onChange={(e) => setViewMode(e.target.value as ViewMode)}
                 >
                   <option value="grid">Cards view</option>
                   <option value="table">Table view</option>
-                </select>
+                </CustomSelect>
               </label>
               {activeFiltersCount > 0 && (
                 <button
