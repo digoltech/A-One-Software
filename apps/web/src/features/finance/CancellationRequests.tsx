@@ -34,6 +34,7 @@ import {
   type CancellationCharge,
 } from "./CancellationChargePicker";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import {
   CancellationDetailModal,
   type CancellationDetail,
@@ -62,6 +63,7 @@ type UnifiedRefundRow = {
   customerName: string;
   packageName: string;
   branchName: string;
+  addedBy?: string | null;
   refundAmount: number | null;
   statusKey: "PENDING" | "APPROVED" | "REJECTED";
   statusLabel: string;
@@ -74,7 +76,8 @@ type UnifiedRefundRow = {
 
 type StatusChip = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 type DateChip = "" | "week" | "month";
-type CancellationSortKey = "pnr" | "customer" | "package" | "refund" | "status";
+type CancellationSortKey =
+  "pnr" | "customer" | "package" | "refund" | "branch" | "status";
 
 export function CancellationRequests({
   filters = {},
@@ -285,6 +288,7 @@ export function CancellationRequests({
         customerName,
         packageName,
         branchName: reqRow.branchName,
+        addedBy: reqRow.requestedByName ?? reqRow.bookedByName,
         refundAmount,
         statusKey,
         statusLabel,
@@ -321,6 +325,7 @@ export function CancellationRequests({
         customerName,
         packageName,
         branchName: act.branchName,
+        addedBy: act.recordedByName ?? act.requestedByName ?? act.bookedByName,
         refundAmount: refundedTotal > 0 ? refundedTotal : eligible,
         statusKey: "APPROVED",
         statusLabel:
@@ -375,6 +380,11 @@ export function CancellationRequests({
           break;
         case "refund":
           cmp = (a.refundAmount ?? -1) - (b.refundAmount ?? -1);
+          break;
+        case "branch":
+          cmp =
+            (a.branchName ?? "").localeCompare(b.branchName ?? "") ||
+            (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
           break;
         case "status":
           cmp = a.statusLabel.localeCompare(b.statusLabel);
@@ -882,6 +892,28 @@ export function CancellationRequests({
                     <th
                       scope="col"
                       aria-sort={
+                        sortKey === "branch"
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <FinanceSortButton
+                        label="Branch · Added by"
+                        columnKey="branch"
+                        sortKey={sortKey}
+                        sortDir={sortDir}
+                        onToggle={(key) => {
+                          const next = nextSortState(sortKey, sortDir, key);
+                          setSortKey(next.key);
+                          setSortDir(next.dir);
+                        }}
+                      />
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={
                         sortKey === "status"
                           ? sortDir === "asc"
                             ? "ascending"
@@ -956,6 +988,12 @@ export function CancellationRequests({
                           {row.refundAmount == null
                             ? "—"
                             : formatInr(row.refundAmount)}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchName={row.branchName}
+                            addedBy={row.addedBy}
+                          />
                         </td>
                         <td>
                           <span

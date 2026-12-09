@@ -12,7 +12,6 @@ import {
   LoaderCircle,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Tag,
   Wallet,
   X,
@@ -24,6 +23,7 @@ import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { useModalFocus } from "../../ui/useModalFocus";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getBranches,
@@ -64,6 +64,8 @@ type OperatorSummaryRow = {
   agentName: string;
   branchId: string;
   branchName: string;
+  bookingId?: string;
+  pnr?: string;
   monthKey: string;
   monthLabel: string;
   from: string;
@@ -83,7 +85,8 @@ type RecordedSettlementBanner = {
 type CommissionSortKey =
   "operator" | "month" | "branch" | "commission" | "status";
 
-type HistorySortKey = "date" | "operator" | "period" | "amount" | "method";
+type HistorySortKey =
+  "date" | "operator" | "period" | "amount" | "method" | "branch";
 
 export function CommissionWorkspace({
   agencies,
@@ -111,20 +114,35 @@ export function CommissionWorkspace({
   const [agencyId, setAgencyId] = useState("");
   const [scopeBranches, setScopeBranches] = useState<Option[]>(branches);
   const [scopeAgents, setScopeAgents] = useState<Person[]>(agents);
-  const [selectedMonth, setSelectedMonth] = useState<string>(monthChips[0].id);
   const [branchId, setBranchId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"" | "PENDING" | "SETTLED">(
-    "",
-  );
+  const [agentFilterId, setAgentFilterId] = useState("");
+  const [bookingStatusFilter, setBookingStatusFilter] = useState<
+    "" | "CONFIRMED" | "CANCELLED" | "PENDING" | "SETTLED"
+  >("");
   const [search, setSearch] = useState("");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [customFrom, setCustomFrom] = useState(monthChips[0].from);
+  const [customTo, setCustomTo] = useState(monthChips[0].to);
+  const [periodPreset, setPeriodPreset] = useState<
+    "this" | "last" | "older" | "all"
+  >("this");
   const [viewMode, setViewMode] = useState<"summary" | "settled">("summary");
   const [page, setPage] = useState(1);
 
-  const [sortKey, setSortKey] = useState<CommissionSortKey | null>(null);
-  const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const [bookingSortKey, setBookingSortKey] = useState<
+    | "date"
+    | "pnr"
+    | "branch"
+    | "employee"
+    | "collected"
+    | "eligibleBase"
+    | "earned"
+    | "remaining"
+    | "status"
+  >("date");
+  const [bookingSortDir, setBookingSortDir] = useState<SortDirection>("desc");
+
+  const [sortKey] = useState<CommissionSortKey | null>(null);
+  const [sortDir] = useState<SortDirection>("asc");
   const [historySortKey, setHistorySortKey] = useState<HistorySortKey | null>(
     null,
   );
@@ -156,9 +174,12 @@ export function CommissionWorkspace({
   const [selectedSettlement, setSelectedSettlement] =
     useState<CommissionSettlement | null>(null);
   const [openModal, setOpenModal] = useState(false);
+  const [modalStep, setModalStep] = useState<1 | 2 | 3>(1);
   const [settlementScope, setSettlementScope] = useState<{
     agentId: string;
     branchId: string;
+    bookingId?: string;
+    pnr?: string;
     from: string;
     to: string;
   } | null>(null);
@@ -184,7 +205,7 @@ export function CommissionWorkspace({
   const previewRequestRef = useRef(0);
 
   const canSettle =
-    (["AGENCY_ADMIN", "BRANCH_ADMIN"].includes(user?.role ?? "") &&
+    (["ADMIN", "AGENCY_ADMIN", "BRANCH_ADMIN"].includes(user?.role ?? "") &&
       Boolean(user?.permissions.includes("finance:settlement"))) ||
     user?.role === "SUPER_ADMIN";
   const selfOnly =
@@ -197,17 +218,6 @@ export function CommissionWorkspace({
   const userRole = user?.role;
   const userId = user?.id;
   const selectedAgency = userRole === "SUPER_ADMIN" ? agencyId : undefined;
-
-  const activeRange = useMemo(() => {
-    if (customFrom || customTo) {
-      return { from: customFrom || undefined, to: customTo || undefined };
-    }
-    const found = monthChips.find((m) => m.id === selectedMonth);
-    return found
-      ? { from: found.from, to: found.to }
-      : { from: undefined, to: undefined };
-  }, [customFrom, customTo, monthChips, selectedMonth]);
-
   const closeSettlement = useCallback(() => {
     if (!saving) {
       previewRequestRef.current++;
@@ -220,26 +230,25 @@ export function CommissionWorkspace({
 
   useEffect(() => {
     if (selfOnly) return;
-    const selectedId = user?.role === "SUPER_ADMIN" ? agencyId : user?.agencyId;
+    const selectedId =
+      user?.role === "SUPER_ADMIN"
+        ? agencyId
+        : user?.agencyId || (user?.id ? "default" : "");
     if (!selectedId) return;
     let active = true;
-    void Promise.all([getBranches(selectedId), getFinancePeople(selectedId)])
-      .then(([b, a]) => {
-        if (active) {
-          setScopeBranches(b as Option[]);
-          setScopeAgents(a as Person[]);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setScopeBranches([]);
-          setScopeAgents([]);
-        }
-      });
+    void Promise.all([
+      getBranches(selectedId).catch(() => []),
+      getFinancePeople(selectedId).catch(() => []),
+    ]).then(([b, a]) => {
+      if (active) {
+        setScopeBranches(b as Option[]);
+        setScopeAgents(a as Person[]);
+      }
+    });
     return () => {
       active = false;
     };
-  }, [selfOnly, user?.role, user?.agencyId, agencyId]);
+  }, [selfOnly, user?.role, user?.agencyId, user?.id, agencyId]);
 
   useEffect(() => {
     if (!downloadOpen) return;
@@ -275,9 +284,9 @@ export function CommissionWorkspace({
       const common: CommissionFilters = {
         agencyId: selectedAgency,
         branchId: selfOnly ? undefined : branchId || undefined,
-        agentId: selfOnly ? userId : undefined,
-        from: activeRange.from,
-        to: activeRange.to,
+        agentId: selfOnly ? userId : agentFilterId || undefined,
+        from: periodPreset === "all" ? undefined : customFrom || undefined,
+        to: periodPreset === "all" ? undefined : customTo || undefined,
         page: 1,
         limit: 100,
         timezone,
@@ -306,8 +315,10 @@ export function CommissionWorkspace({
     selectedAgency,
     selfOnly,
     branchId,
-    activeRange.from,
-    activeRange.to,
+    agentFilterId,
+    periodPreset,
+    customFrom,
+    customTo,
     timezone,
   ]);
 
@@ -363,7 +374,6 @@ export function CommissionWorkspace({
   const filteredSummary = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = summaryRows.filter((row) => {
-      if (statusFilter && row.statusKey !== statusFilter) return false;
       if (q) {
         const hay =
           `${row.agentName} ${row.branchName} ${row.monthLabel}`.toLowerCase();
@@ -397,7 +407,7 @@ export function CommissionWorkspace({
       }
       return cmp * factor;
     });
-  }, [search, statusFilter, summaryRows, sortKey, sortDir]);
+  }, [search, summaryRows, sortKey, sortDir]);
 
   const sortedHistory = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -428,15 +438,112 @@ export function CommissionWorkspace({
         case "method":
           cmp = a.method.localeCompare(b.method);
           break;
+        case "branch": {
+          const branchA =
+            (a.branchNames ?? []).filter(Boolean).join(" ") ||
+            a.branchName ||
+            "";
+          const branchB =
+            (b.branchNames ?? []).filter(Boolean).join(" ") ||
+            b.branchName ||
+            "";
+          cmp =
+            branchA.localeCompare(branchB) ||
+            (a.recordedBy ?? "").localeCompare(b.recordedBy ?? "");
+          break;
+        }
       }
       return cmp * factor;
     });
   }, [history?.rows, search, historySortKey, historySortDir]);
 
+  const filteredBookingRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = (report?.rows ?? []).filter((row) => {
+      if (
+        (bookingStatusFilter === "CONFIRMED" ||
+          bookingStatusFilter === "CANCELLED") &&
+        row.status !== bookingStatusFilter
+      )
+        return false;
+      if (bookingStatusFilter === "PENDING" && row.remaining <= 0.01)
+        return false;
+      if (bookingStatusFilter === "SETTLED" && row.remaining > 0.01)
+        return false;
+      if (q) {
+        const hay =
+          `${row.pnr} ${row.agentName} ${row.branchName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const factor = bookingSortDir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      switch (bookingSortKey) {
+        case "date":
+          cmp =
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          break;
+        case "pnr":
+          cmp = a.pnr.localeCompare(b.pnr);
+          break;
+        case "branch":
+          cmp =
+            a.branchName.localeCompare(b.branchName) ||
+            a.agentName.localeCompare(b.agentName);
+          break;
+        case "employee":
+          cmp = a.agentName.localeCompare(b.agentName);
+          break;
+        case "collected":
+          cmp = a.collected - b.collected;
+          break;
+        case "eligibleBase":
+          cmp = a.eligibleBase - b.eligibleBase;
+          break;
+        case "earned":
+          cmp = a.earned - b.earned;
+          break;
+        case "remaining":
+          cmp = a.remaining - b.remaining;
+          break;
+        case "status": {
+          const statusA =
+            a.status === "CANCELLED"
+              ? "Cancelled"
+              : (a.earned > 0.01 || a.paid > 0.01) && a.remaining <= 0.01
+                ? "Settled"
+                : "Confirmed";
+          const statusB =
+            b.status === "CANCELLED"
+              ? "Cancelled"
+              : (b.earned > 0.01 || b.paid > 0.01) && b.remaining <= 0.01
+                ? "Settled"
+                : "Confirmed";
+          cmp = statusA.localeCompare(statusB);
+          break;
+        }
+      }
+      return cmp * factor;
+    });
+  }, [
+    report?.rows,
+    bookingStatusFilter,
+    search,
+    bookingSortKey,
+    bookingSortDir,
+  ]);
+
   const activeListLength =
-    viewMode === "summary" ? filteredSummary.length : sortedHistory.length;
+    viewMode === "summary" ? filteredBookingRows.length : sortedHistory.length;
   const totalPages = Math.max(1, Math.ceil(activeListLength / pageSize));
   const safePage = Math.min(page, totalPages);
+  const pagedBookingRows = useMemo(
+    () =>
+      filteredBookingRows.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredBookingRows, safePage, pageSize],
+  );
   const pagedSummary = useMemo(
     () => filteredSummary.slice((safePage - 1) * pageSize, safePage * pageSize),
     [filteredSummary, safePage, pageSize],
@@ -577,6 +684,7 @@ export function CommissionWorkspace({
         agencyId: selectedAgency,
         branchId: scope.branchId || undefined,
         agentId: scope.agentId,
+        bookingId: scope.bookingId,
         from: scope.from,
         to: scope.to,
         timezone,
@@ -605,6 +713,8 @@ export function CommissionWorkspace({
     const scope = {
       agentId: row.agentId,
       branchId: row.branchId,
+      bookingId: row.bookingId,
+      pnr: row.pnr,
       from: row.from,
       to: row.to,
     };
@@ -616,12 +726,14 @@ export function CommissionWorkspace({
     setPeriodReport(null);
     setMode("AMOUNT");
     setValue("");
+    setModalStep(1);
     setOpenModal(true);
     try {
       const result = await getCommissionReport({
         agencyId: selectedAgency,
         branchId: scope.branchId || undefined,
         agentId: scope.agentId,
+        bookingId: scope.bookingId,
         from: scope.from,
         to: scope.to,
         page: 1,
@@ -663,6 +775,7 @@ export function CommissionWorkspace({
         agencyId: selectedAgency,
         branchId: settlementScope.branchId || undefined,
         agentId: settlementScope.agentId,
+        bookingId: settlementScope.bookingId,
         from: settlementScope.from,
         to: settlementScope.to,
         timezone,
@@ -792,54 +905,385 @@ export function CommissionWorkspace({
     (a) => a.id === settlementScope?.agentId,
   );
 
-  // Screenshot 7: Settlement recorded success view
-  if (recordedSuccess) {
-    return (
-      <div className="finance-success-screen" role="status">
-        <span className="finance-success-check" aria-hidden="true">
-          <Check size={28} />
-        </span>
-        <h2>
-          <Translate text="Settlement recorded" />
-        </h2>
-        <p>
-          {recordedSuccess.agentName} · {formatInr(recordedSuccess.amount)} ·{" "}
-          <Translate text="Ledger entry created" />
-        </p>
-        <div className="finance-success-actions">
-          <button
-            type="button"
-            className="finance-primary-pill"
-            onClick={() => {
-              setRecordedSuccess(null);
-              onViewLedger?.();
-            }}
-          >
-            <Translate text="View in ledger" />
-          </button>
-          <button
-            type="button"
-            className="finance-secondary-pill"
-            onClick={() => setRecordedSuccess(null)}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>
-              <Translate text="Commission list" />
-            </span>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const totals = report?.totals;
+  const allocatedSum = useMemo(
+    () => (report?.rows ?? []).reduce((sum, r) => sum + r.earned, 0),
+    [report?.rows],
+  );
 
   const rangeStart = activeListLength === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const rangeEnd = Math.min(safePage * pageSize, activeListLength);
-  const hasAdvancedFilter = Boolean(
-    customFrom || customTo || viewMode === "settled" || agencyId,
-  );
 
   return (
     <div className="finance-hub">
+      <div className="finance-commission-header">
+        <div>
+          <h2>
+            <Translate text="Commission handling" />
+          </h2>
+          <p>
+            <Translate text="Review booking earnings, settle an employee, and trace every payout." />
+          </p>
+        </div>
+        <div className="finance-commission-header-actions">
+          <button
+            type="button"
+            className="finance-secondary-pill"
+            disabled={loading}
+            onClick={() => void refresh()}
+          >
+            <RefreshCw
+              size={15}
+              className={loading ? "spin" : undefined}
+              aria-hidden="true"
+            />
+            <span>
+              <Translate text="Refresh" />
+            </span>
+          </button>
+          <div className="finance-download-wrap" ref={downloadRef}>
+            <button
+              type="button"
+              className="finance-secondary-pill"
+              disabled={exporting}
+              aria-expanded={downloadOpen}
+              onClick={() => setDownloadOpen((current) => !current)}
+            >
+              <Download size={15} aria-hidden="true" />
+              <span>{exporting ? t("Downloading…") : t("Download")}</span>
+            </button>
+            {downloadOpen && (
+              <div className="finance-download-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExport("csv")}
+                >
+                  CSV (.csv)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExport("xlsx")}
+                >
+                  Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleExport("pdf")}
+                >
+                  PDF (.pdf)
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="finance-commission-kpi-grid">
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Bookings" />
+          </span>
+          <strong>{(totals?.bookings ?? 0).toLocaleString(locale)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Cancellations" />
+          </span>
+          <strong>{(totals?.cancellations ?? 0).toLocaleString(locale)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Gross bookings" />
+          </span>
+          <strong>{formatInr(totals?.gross ?? 0)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Collected" />
+          </span>
+          <strong>{formatInr(totals?.collected ?? 0)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Refunds" />
+          </span>
+          <strong>{formatInr(totals?.refunds ?? 0)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Eligible sales" />
+          </span>
+          <strong>{formatInr(totals?.eligibleBase ?? 0)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Earned" />
+          </span>
+          <strong>{formatInr(totals?.earned ?? 0)}</strong>
+        </div>
+        <div className="finance-commission-kpi-card">
+          <span>
+            <Translate text="Received in period" />
+          </span>
+          <strong>{formatInr(totals?.received ?? 0)}</strong>
+        </div>
+      </div>
+
+      {(selfOnly || agentFilterId) && (
+        <div className="finance-commission-balance">
+          <Translate text="Employee ledger balance" />:{" "}
+          <strong>{formatInr(report?.overallBalance ?? 0)}</strong> ·{" "}
+          {formatInr(allocatedSum)}{" "}
+          <Translate text="allocated to these bookings" />
+        </div>
+      )}
+
+      <div className="finance-commission-viewbar">
+        <div className="finance-chip-row" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "summary"}
+            className={`finance-chip ${viewMode === "summary" ? "is-active" : ""}`}
+            onClick={() => {
+              setViewMode("summary");
+              setSelectedHistoryMap({});
+              setPage(1);
+            }}
+          >
+            <Translate text="Booking report" />
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "settled"}
+            className={`finance-chip ${viewMode === "settled" ? "is-active" : ""}`}
+            onClick={() => {
+              setViewMode("settled");
+              setSelectedSummaryMap({});
+              setPage(1);
+            }}
+          >
+            <Translate text="Settled" />
+          </button>
+        </div>
+        {canSettle &&
+          filteredBookingRows.some(
+            (row) =>
+              !(
+                (row.earned > 0.01 || row.paid > 0.01) &&
+                row.remaining <= 0.01
+              ),
+          ) && (
+            <button
+              type="button"
+              className="finance-primary-pill"
+              onClick={() => {
+                const firstTarget =
+                  filteredSummary.find((r) => r.statusKey === "PENDING") ??
+                  filteredSummary[0];
+                if (firstTarget) {
+                  void beginSettlement(firstTarget);
+                } else if (agentFilterId || scopeAgents[0]?.id) {
+                  void beginSettlement({
+                    key: "manual",
+                    agentId: agentFilterId || scopeAgents[0]!.id,
+                    agentName:
+                      scopeAgents.find((a) => a.id === agentFilterId)
+                        ?.firstName ?? "Employee",
+                    branchId: branchId || scopeBranches[0]?.id || "",
+                    branchName:
+                      scopeBranches.find((b) => b.id === branchId)?.name ??
+                      "Branch",
+                    monthKey: monthChips[0].id,
+                    monthLabel: monthChips[0].label,
+                    from: customFrom || monthChips[0].from,
+                    to: customTo || monthChips[0].to,
+                    earned: totals?.earned ?? 0,
+                    paid: totals?.paid ?? 0,
+                    remaining: Math.max(
+                      0,
+                      (totals?.earned ?? 0) - (totals?.paid ?? 0),
+                    ),
+                    statusKey: "PENDING",
+                    bookingCount: totals?.bookings ?? 0,
+                  });
+                }
+              }}
+            >
+              <Wallet size={15} aria-hidden="true" />
+              <span>
+                <Translate text="Settle commission" />
+              </span>
+            </button>
+          )}
+        {canSettle &&
+          filteredBookingRows.length > 0 &&
+          filteredBookingRows.every(
+            (row) =>
+              (row.earned > 0.01 || row.paid > 0.01) && row.remaining <= 0.01,
+          ) && (
+            <span className="finance-status-pill is-done">
+              <Translate text="All settled" />
+            </span>
+          )}
+      </div>
+
+      <div className="finance-commission-filters">
+        {user?.role === "SUPER_ADMIN" && (
+          <label className="finance-commission-field">
+            <span>
+              <Translate text="Agency" />
+            </span>
+            <CustomSelect
+              value={agencyId}
+              onChange={(event) => {
+                setAgencyId(event.target.value);
+                setBranchId("");
+                setAgentFilterId("");
+                setSelectedSummaryMap({});
+                setSelectedHistoryMap({});
+                setPage(1);
+              }}
+            >
+              <option value="">{t("Select agency")}</option>
+              {agencies.map((agency) => (
+                <option key={agency.id} value={agency.id}>
+                  {agency.name}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+        )}
+        <label className="finance-commission-field">
+          <span>
+            <Translate text="Date from" />
+          </span>
+          <input
+            type="date"
+            value={customFrom}
+            onChange={(event) => {
+              setCustomFrom(event.target.value);
+              setPeriodPreset("this");
+              setPage(1);
+            }}
+          />
+        </label>
+        <label className="finance-commission-field">
+          <span>
+            <Translate text="Date to" />
+          </span>
+          <input
+            type="date"
+            value={customTo}
+            onChange={(event) => {
+              setCustomTo(event.target.value);
+              setPeriodPreset("this");
+              setPage(1);
+            }}
+          />
+        </label>
+        {!selfOnly && scopeBranches.length > 0 && (
+          <label className="finance-commission-field">
+            <span>
+              <Translate text="Branch" />
+            </span>
+            <CustomSelect
+              value={branchId}
+              onChange={(event) => {
+                setBranchId(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All branches")}</option>
+              {scopeBranches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+        )}
+        {!selfOnly && scopeAgents.length > 0 && (
+          <label className="finance-commission-field">
+            <span>
+              <Translate text="Employee" />
+            </span>
+            <CustomSelect
+              value={agentFilterId}
+              onChange={(event) => {
+                setAgentFilterId(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All employees")}</option>
+              {scopeAgents.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {`${person.firstName} ${person.lastName}`.trim()}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+        )}
+        <div
+          className="finance-chip-row"
+          role="group"
+          aria-label="Period presets"
+        >
+          <button
+            type="button"
+            className={`finance-chip ${periodPreset === "this" ? "is-active" : ""}`}
+            onClick={() => {
+              setPeriodPreset("this");
+              setCustomFrom(monthChips[0].from);
+              setCustomTo(monthChips[0].to);
+              setPage(1);
+            }}
+          >
+            <Translate text="This month" />
+          </button>
+          <button
+            type="button"
+            className={`finance-chip ${periodPreset === "last" ? "is-active" : ""}`}
+            onClick={() => {
+              setPeriodPreset("last");
+              setCustomFrom(monthChips[1].from);
+              setCustomTo(monthChips[1].to);
+              setPage(1);
+            }}
+          >
+            <Translate text="Last month" />
+          </button>
+          <button
+            type="button"
+            className={`finance-chip ${periodPreset === "older" ? "is-active" : ""}`}
+            onClick={() => {
+              setPeriodPreset("older");
+              setCustomFrom(monthChips[2].from);
+              setCustomTo(monthChips[2].to);
+              setPage(1);
+            }}
+          >
+            {monthChips[2].label}
+          </button>
+          <button
+            type="button"
+            className={`finance-chip ${periodPreset === "all" ? "is-active" : ""}`}
+            onClick={() => {
+              setPeriodPreset("all");
+              setCustomFrom("");
+              setCustomTo("");
+              setPage(1);
+            }}
+          >
+            <Translate text="All time" />
+          </button>
+        </div>
+      </div>
+
       <div className="finance-sub-toolbar">
         <div className="finance-search-wrap">
           <Search
@@ -855,8 +1299,8 @@ export function CommissionWorkspace({
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder={t("Search operator or employee")}
-            aria-label={t("Search operator or employee")}
+            placeholder={t("Search PNR")}
+            aria-label={t("Search PNR")}
           />
           {search && (
             <button
@@ -873,185 +1317,53 @@ export function CommissionWorkspace({
           )}
         </div>
 
-        <div className="finance-download-wrap" ref={downloadRef}>
-          <button
-            type="button"
-            className="icon-action-btn is-lg is-soft-brand"
-            disabled={exporting}
-            aria-expanded={downloadOpen}
-            title={exporting ? "Downloading…" : "Download"}
-            aria-label={exporting ? "Downloading…" : "Download"}
-            onClick={() => setDownloadOpen((current) => !current)}
-          >
-            <Download size={17} aria-hidden="true" />
-          </button>
-          {downloadOpen && (
-            <div className="finance-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div
-        className="finance-dropdown-row"
-        role="group"
-        aria-label="Commission filters"
-      >
         <CustomSelect
-          className={`finance-dropdown ${selectedMonth && !customFrom && !customTo ? "is-active" : ""}`}
-          aria-label={t("Month")}
-          value={selectedMonth}
-          onChange={(event) => {
-            setCustomFrom("");
-            setCustomTo("");
-            setSelectedMonth(event.target.value);
-            setPage(1);
-          }}
-        >
-          {monthChips.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-          <option value="">{t("All months")}</option>
-        </CustomSelect>
-
-        {!selfOnly && scopeBranches.length > 0 && (
-          <CustomSelect
-            className={`finance-dropdown ${branchId ? "is-active" : ""}`}
-            aria-label={t("Branch")}
-            value={branchId}
-            onChange={(event) => {
-              setBranchId(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">{t("All branches")}</option>
-            {scopeBranches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </CustomSelect>
-        )}
-
-        <CustomSelect
-          className={`finance-dropdown ${statusFilter ? "is-active" : ""}`}
+          className={`finance-dropdown ${bookingStatusFilter ? "is-active" : ""}`}
           aria-label={t("Status")}
-          value={statusFilter}
+          value={bookingStatusFilter}
           onChange={(event) => {
-            setStatusFilter(event.target.value as "" | "PENDING" | "SETTLED");
+            setBookingStatusFilter(
+              event.target.value as
+                "" | "CONFIRMED" | "CANCELLED" | "PENDING" | "SETTLED",
+            );
             setPage(1);
           }}
         >
           <option value="">{t("All statuses")}</option>
+          <option value="CONFIRMED">{t("Confirmed")}</option>
+          <option value="CANCELLED">{t("Cancelled")}</option>
           <option value="PENDING">{t("Pending")}</option>
           <option value="SETTLED">{t("Settled")}</option>
         </CustomSelect>
 
+        <CustomSelect
+          className="finance-dropdown"
+          aria-label={t("Sort")}
+          value={bookingSortKey}
+          onChange={(event) =>
+            setBookingSortKey(
+              event.target.value as
+                "date" | "pnr" | "branch" | "employee" | "earned" | "remaining",
+            )
+          }
+        >
+          <option value="date">{t("Date")}</option>
+          <option value="pnr">PNR</option>
+          <option value="branch">{t("Branch")}</option>
+          <option value="employee">{t("Employee")}</option>
+          <option value="earned">{t("Earned")}</option>
+          <option value="remaining">{t("Remaining")}</option>
+        </CustomSelect>
         <button
           type="button"
-          className={`icon-action-btn is-lg ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
-          aria-expanded={filterOpen}
-          title="Filter"
-          aria-label="Filter"
-          style={{ marginLeft: "auto" }}
-          onClick={() => setFilterOpen((current) => !current)}
+          className="finance-secondary-pill"
+          onClick={() =>
+            setBookingSortDir((d) => (d === "asc" ? "desc" : "asc"))
+          }
         >
-          <SlidersHorizontal size={16} aria-hidden="true" />
+          {bookingSortDir === "asc" ? t("Ascending") : t("Descending")}
         </button>
       </div>
-
-      {filterOpen && (
-        <div className="finance-filter-drawer">
-          {user?.role === "SUPER_ADMIN" && (
-            <label>
-              <span>
-                <Translate text="Agency" />
-              </span>
-              <CustomSelect
-                value={agencyId}
-                onChange={(event) => {
-                  setAgencyId(event.target.value);
-                  setBranchId("");
-                }}
-              >
-                <option value="">{t("Select agency")}</option>
-                {agencies.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </CustomSelect>
-            </label>
-          )}
-          <label>
-            <span>
-              <Translate text="From date" />
-            </span>
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(event) => {
-                setCustomFrom(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-          <label>
-            <span>
-              <Translate text="To date" />
-            </span>
-            <input
-              type="date"
-              value={customTo}
-              onChange={(event) => {
-                setCustomTo(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-          <label>
-            <span>
-              <Translate text="View" />
-            </span>
-            <CustomSelect
-              value={viewMode}
-              onChange={(event) => {
-                setViewMode(event.target.value as "summary" | "settled");
-                setSelectedSummaryMap({});
-                setSelectedHistoryMap({});
-                setPage(1);
-              }}
-            >
-              <option value="summary">{t("Commission summary")}</option>
-              <option value="settled">{t("Settlement history")}</option>
-            </CustomSelect>
-          </label>
-        </div>
-      )}
-
       <FinanceSelectionBar
         selectedCount={selectedIds.length}
         exporting={exporting}
@@ -1093,126 +1405,47 @@ export function CommissionWorkspace({
                 <table className="finance-table">
                   <thead>
                     <tr>
-                      <th scope="col" className="finance-checkbox-col">
-                        <input
-                          ref={selectAllRef}
-                          type="checkbox"
-                          className="finance-checkbox"
-                          aria-label="Select all operators on page"
-                          checked={allPageSelected}
-                          onChange={toggleAllPage}
-                        />
-                      </th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          sortKey === "operator"
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <FinanceSortButton
-                          label="Operator"
-                          columnKey="operator"
-                          sortKey={sortKey}
-                          sortDir={sortDir}
-                          onToggle={(key) => {
-                            const next = nextSortState(sortKey, sortDir, key);
-                            setSortKey(next.key);
-                            setSortDir(next.dir);
-                          }}
-                        />
-                      </th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          sortKey === "month"
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <FinanceSortButton
-                          label="Month"
-                          columnKey="month"
-                          sortKey={sortKey}
-                          sortDir={sortDir}
-                          onToggle={(key) => {
-                            const next = nextSortState(sortKey, sortDir, key);
-                            setSortKey(next.key);
-                            setSortDir(next.dir);
-                          }}
-                        />
-                      </th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          sortKey === "branch"
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <FinanceSortButton
-                          label="Branch"
-                          columnKey="branch"
-                          sortKey={sortKey}
-                          sortDir={sortDir}
-                          onToggle={(key) => {
-                            const next = nextSortState(sortKey, sortDir, key);
-                            setSortKey(next.key);
-                            setSortDir(next.dir);
-                          }}
-                        />
-                      </th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          sortKey === "commission"
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <FinanceSortButton
-                          label="Commission"
-                          columnKey="commission"
-                          sortKey={sortKey}
-                          sortDir={sortDir}
-                          onToggle={(key) => {
-                            const next = nextSortState(sortKey, sortDir, key);
-                            setSortKey(next.key);
-                            setSortDir(next.dir);
-                          }}
-                        />
-                      </th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          sortKey === "status"
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <FinanceSortButton
-                          label="Status"
-                          columnKey="status"
-                          sortKey={sortKey}
-                          sortDir={sortDir}
-                          onToggle={(key) => {
-                            const next = nextSortState(sortKey, sortDir, key);
-                            setSortKey(next.key);
-                            setSortDir(next.dir);
-                          }}
-                        />
-                      </th>
+                      {(
+                        [
+                          ["pnr", "PNR"],
+                          ["date", "Date"],
+                          ["employee", "Employee"],
+                          ["branch", "Branch · Added by"],
+                          ["collected", "Collected"],
+                          ["eligibleBase", "Eligible sales"],
+                          ["earned", "Earned"],
+                          ["remaining", "Remaining"],
+                          ["status", "Status"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <th
+                          key={key}
+                          scope="col"
+                          aria-sort={
+                            bookingSortKey === key
+                              ? bookingSortDir === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                        >
+                          <FinanceSortButton
+                            label={label}
+                            columnKey={key}
+                            sortKey={bookingSortKey}
+                            sortDir={bookingSortDir}
+                            onToggle={(nextKey) => {
+                              const next = nextSortState(
+                                bookingSortKey,
+                                bookingSortDir,
+                                nextKey,
+                              );
+                              setBookingSortKey(next.key ?? "date");
+                              setBookingSortDir(next.dir);
+                            }}
+                          />
+                        </th>
+                      ))}
                       {canSettle && (
                         <th scope="col" className="is-right">
                           <span className="sr-only">Action</span>
@@ -1221,76 +1454,100 @@ export function CommissionWorkspace({
                     </tr>
                   </thead>
                   <tbody>
-                    {pagedSummary.map((row) => {
-                      const isSelected = Boolean(selectedSummaryMap[row.key]);
+                    {pagedBookingRows.map((row) => {
+                      const isSettled =
+                        (row.earned > 0.01 || row.paid > 0.01) &&
+                        row.remaining <= 0.01;
                       return (
-                        <tr
-                          key={row.key}
-                          className={isSelected ? "is-selected-row" : undefined}
-                        >
-                          <td className="finance-checkbox-col">
-                            <input
-                              type="checkbox"
-                              className="finance-checkbox"
-                              aria-label={`Select ${row.agentName}`}
-                              checked={isSelected}
-                              onChange={() => toggleRowSelection(row.key, row)}
+                        <tr key={row.id}>
+                          <td>
+                            <Link
+                              prefetch={false}
+                              href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                              className="finance-pnr-link"
+                            >
+                              {row.pnr}
+                            </Link>
+                          </td>
+                          <td>{formatShortDate(row.createdAt, locale)}</td>
+                          <td>
+                            <strong>{row.agentName}</strong>
+                          </td>
+                          <td>
+                            <RecordOwnershipCell
+                              branchName={row.branchName}
+                              addedBy={row.agentName}
+                              actorLabel="Agent"
                             />
                           </td>
-                          <td>
-                            {canSettle ? (
-                              <button
-                                type="button"
-                                className="finance-pnr-btn"
-                                onClick={() => void beginSettlement(row)}
-                              >
-                                {row.agentName}
-                              </button>
-                            ) : (
-                              <strong>{row.agentName}</strong>
-                            )}
-                          </td>
-                          <td>{row.monthLabel}</td>
-                          <td>{row.branchName}</td>
-                          <td>
-                            {formatInr(
-                              row.statusKey === "PENDING"
-                                ? row.remaining
-                                : row.earned,
-                            )}
-                          </td>
+                          <td>{formatInr(row.collected)}</td>
+                          <td>{formatInr(row.eligibleBase)}</td>
+                          <td>{formatInr(row.earned)}</td>
+                          <td>{formatInr(row.remaining)}</td>
                           <td>
                             <span
-                              className={`finance-status-pill ${row.statusKey === "PENDING" ? "is-pending" : "is-done"}`}
+                              className={`finance-status-pill ${row.status === "CANCELLED" ? "is-muted" : isSettled ? "is-done" : "is-pending"}`}
                             >
                               <Translate
                                 text={
-                                  row.statusKey === "PENDING"
-                                    ? "Pending"
-                                    : "Settled"
+                                  row.status === "CANCELLED"
+                                    ? "Cancelled"
+                                    : isSettled
+                                      ? "Settled"
+                                      : "Confirmed"
                                 }
                               />
                             </span>
                           </td>
                           {canSettle && (
                             <td className="is-right">
-                              <button
-                                type="button"
-                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
-                                title={
-                                  row.statusKey === "PENDING"
-                                    ? "Settle"
-                                    : "Adjust"
-                                }
-                                aria-label={
-                                  row.statusKey === "PENDING"
-                                    ? "Settle"
-                                    : "Adjust"
-                                }
-                                onClick={() => void beginSettlement(row)}
-                              >
-                                <Wallet size={15} aria-hidden="true" />
-                              </button>
+                              {isSettled ? (
+                                <span className="finance-status-pill is-done">
+                                  <Translate text="Settled" />
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="commission-action"
+                                  title="Commission"
+                                  aria-label={`Commission for ${row.pnr}`}
+                                  onClick={() => {
+                                    const bookingDate = row.createdAt.slice(
+                                      0,
+                                      10,
+                                    );
+                                    void beginSettlement({
+                                      key: row.id,
+                                      agentId: row.agentId,
+                                      agentName: row.agentName,
+                                      branchId: row.branchId,
+                                      branchName: row.branchName,
+                                      bookingId: row.id,
+                                      pnr: row.pnr,
+                                      monthKey: row.createdAt.slice(0, 7),
+                                      monthLabel: formatMonthYear(
+                                        row.createdAt,
+                                        locale,
+                                      ),
+                                      from: bookingDate,
+                                      to: bookingDate,
+                                      earned: row.earned,
+                                      paid: row.paid,
+                                      remaining: row.remaining,
+                                      statusKey:
+                                        row.remaining > 0.01
+                                          ? "PENDING"
+                                          : "SETTLED",
+                                      bookingCount: 1,
+                                    });
+                                  }}
+                                >
+                                  <Wallet size={14} aria-hidden="true" />
+                                  <span>
+                                    <Translate text="Commission" />
+                                  </span>
+                                </button>
+                              )}
                             </td>
                           )}
                         </tr>
@@ -1515,6 +1772,32 @@ export function CommissionWorkspace({
                       }}
                     />
                   </th>
+                  <th
+                    scope="col"
+                    aria-sort={
+                      historySortKey === "branch"
+                        ? historySortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <FinanceSortButton
+                      label="Branch · Added by"
+                      columnKey="branch"
+                      sortKey={historySortKey}
+                      sortDir={historySortDir}
+                      onToggle={(key) => {
+                        const next = nextSortState(
+                          historySortKey,
+                          historySortDir,
+                          key,
+                        );
+                        setHistorySortKey(next.key);
+                        setHistorySortDir(next.dir);
+                      }}
+                    />
+                  </th>
                   <th scope="col" className="is-right">
                     <span className="sr-only">Details</span>
                   </th>
@@ -1548,6 +1831,14 @@ export function CommissionWorkspace({
                       </td>
                       <td>{formatInr(r.amount)}</td>
                       <td>{r.method.replaceAll("_", " ")}</td>
+                      <td>
+                        <RecordOwnershipCell
+                          branchNames={r.branchNames}
+                          branchName={r.branchName ?? t("All branches")}
+                          addedBy={r.recordedBy}
+                          actorLabel="Settled by"
+                        />
+                      </td>
                       <td className="is-right">
                         <button
                           type="button"
@@ -1615,6 +1906,62 @@ export function CommissionWorkspace({
         </div>
       )}
 
+      {recordedSuccess && (
+        <div
+          className="commission-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setRecordedSuccess(null);
+          }}
+        >
+          <section
+            className="commission-modal"
+            role="dialog"
+            aria-modal="true"
+            style={{ maxWidth: 460 }}
+          >
+            <div
+              className="finance-success-screen"
+              role="status"
+              style={{ margin: 0, padding: "24px 16px" }}
+            >
+              <span className="finance-success-check" aria-hidden="true">
+                <Check size={28} />
+              </span>
+              <h2>
+                <Translate text="Settlement recorded" />
+              </h2>
+              <p>
+                {recordedSuccess.agentName} ·{" "}
+                {formatInr(recordedSuccess.amount)} ·{" "}
+                <Translate text="Ledger entry created" />
+              </p>
+              <div className="finance-success-actions">
+                <button
+                  type="button"
+                  className="finance-primary-pill"
+                  onClick={() => {
+                    setRecordedSuccess(null);
+                    onViewLedger?.();
+                  }}
+                >
+                  <Translate text="View in ledger" />
+                </button>
+                <button
+                  type="button"
+                  className="finance-secondary-pill"
+                  onClick={() => setRecordedSuccess(null)}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  <span>
+                    <Translate text="Commission list" />
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {openModal && (
         <div
           className="commission-backdrop"
@@ -1639,7 +1986,9 @@ export function CommissionWorkspace({
                     {formatShortDate(settlementScope?.to, locale)}
                   </span>
                   <span className="commission-header-chip">
-                    {periodReport?.totals.bookings ?? "…"} bookings
+                    {settlementScope?.pnr
+                      ? `PNR ${settlementScope.pnr}`
+                      : `${periodReport?.totals.bookings ?? "…"} bookings`}
                   </span>
                 </div>
                 <h2 id="commission-modal-title">
@@ -1658,123 +2007,296 @@ export function CommissionWorkspace({
                 <X size={20} />
               </button>
             </header>
+            <div
+              className="commission-steps"
+              role="tablist"
+              aria-label="Settlement steps"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalStep === 1}
+                className={`commission-step-btn ${modalStep === 1 ? "is-active" : "is-done"}`}
+                onClick={() => setModalStep(1)}
+              >
+                <span className="commission-step-num">1</span>
+                <span>Booking summary</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalStep === 2}
+                className={`commission-step-btn ${modalStep === 2 ? "is-active" : modalStep > 2 ? "is-done" : ""}`}
+                onClick={() => setModalStep(2)}
+              >
+                <span className="commission-step-num">2</span>
+                <span>Set commission</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalStep === 3}
+                disabled={!preview}
+                className={`commission-step-btn ${modalStep === 3 ? "is-active" : ""}`}
+                onClick={() => {
+                  if (preview) setModalStep(3);
+                }}
+              >
+                <span className="commission-step-num">3</span>
+                <span>Payout details</span>
+              </button>
+            </div>
             <div className="commission-modal-body">
-              <section
-                className="commission-modal-section"
-                aria-label="Commission calculation"
-              >
-                <div className="commission-section-heading">
-                  <h3>Set commission</h3>
-                  <span>Choose a rule, then recalculate the payout.</span>
-                </div>
-                <div className="commission-rule-row">
-                  <label>
-                    Commission type
-                    <CustomSelect
-                      value={mode}
-                      onChange={(e) => {
-                        setMode(e.target.value as typeof mode);
-                        markCalculationDirty();
+              {modalStep === 1 && (
+                <section
+                  className="commission-modal-section"
+                  aria-label="Booking summary"
+                >
+                  <h3>Booking summary</h3>
+                  <div className="commission-modal-stats">
+                    <div>
+                      <span>Gross bookings</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.gross)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>GST</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.tax)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Eligible sales</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.eligibleBase)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Collected</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.collected)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Cancellation fees</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.cancellationFees)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Refunds</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.refunds)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Settlement amount</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.remaining)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div
+                      style={{
+                        background: "#ecfdf5",
+                        borderColor: "#bbf7d0",
                       }}
                     >
-                      <option value="PERCENTAGE">
-                        Percentage of eligible sales
-                      </option>
-                      <option value="AMOUNT">Manual total amount</option>
-                    </CustomSelect>
-                  </label>
-                  <label>
-                    {mode === "PERCENTAGE"
-                      ? "Percentage (%)"
-                      : "Commission amount (₹)"}
-                    <input
-                      type="number"
-                      min="0"
-                      max={mode === "PERCENTAGE" ? "100" : undefined}
-                      step="0.01"
-                      value={value}
-                      onChange={(e) => {
-                        setValue(e.target.value);
-                        markCalculationDirty();
+                      <span style={{ color: "#166534" }}>Total commission</span>
+                      <strong style={{ color: "#15803d" }}>
+                        {periodReport
+                          ? formatInr(periodReport.totals.earned)
+                          : "—"}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {modalStep === 2 && (
+                <section
+                  className="commission-modal-section"
+                  aria-label="Commission calculation"
+                >
+                  <div className="commission-section-heading">
+                    <h3>Set commission</h3>
+                    <span>Choose a rule, then recalculate the payout.</span>
+                  </div>
+                  <div className="commission-rule-row">
+                    <label>
+                      Commission type
+                      <CustomSelect
+                        value={mode}
+                        onChange={(e) => {
+                          setMode(e.target.value as typeof mode);
+                          markCalculationDirty();
+                        }}
+                      >
+                        <option value="PERCENTAGE">
+                          Percentage of eligible sales
+                        </option>
+                        <option value="AMOUNT">Manual total amount</option>
+                      </CustomSelect>
+                    </label>
+                    <label>
+                      {mode === "PERCENTAGE"
+                        ? "Percentage (%)"
+                        : "Commission amount (₹)"}
+                      <input
+                        type="number"
+                        min="0"
+                        max={mode === "PERCENTAGE" ? "100" : undefined}
+                        step="0.01"
+                        value={value}
+                        onChange={(e) => {
+                          setValue(e.target.value);
+                          markCalculationDirty();
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="commission-recalculate"
+                      disabled={previewLoading || !value.trim()}
+                      onClick={() => void recalculate()}
+                      style={{
+                        height: 44,
+                        padding: "0 18px",
+                        borderRadius: 12,
+                        border: "1px solid #dc2626",
+                        background: "#fef2f2",
+                        color: "#b91c1c",
+                        fontWeight: 600,
+                        fontSize: 13,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        cursor: "pointer",
+                        alignSelf: "end",
+                        whiteSpace: "nowrap",
                       }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="commission-recalculate"
-                    disabled={previewLoading || !value.trim()}
-                    onClick={() => void recalculate()}
-                  >
-                    <RefreshCw
-                      size={15}
-                      className={previewLoading ? "commission-spinning" : ""}
-                    />{" "}
-                    {previewLoading ? "Calculating…" : "Recalculate"}
-                  </button>
-                </div>
-                <div className="commission-calculation">
-                  <div>
-                    <span>New earned commission</span>
-                    <strong>{preview ? formatInr(preview.target) : "—"}</strong>
-                  </div>
-                  <div>
-                    <span>Already paid on these bookings</span>
-                    <strong>
-                      {preview ? formatInr(preview.alreadyPaid) : "—"}
-                    </strong>
-                  </div>
-                  <div className="total">
-                    <span>Available to pay now</span>
-                    <strong>
-                      {preview ? formatInr(preview.available) : "—"}
-                    </strong>
-                  </div>
-                </div>
-              </section>
-              <section
-                className="commission-modal-section"
-                aria-label="Payout details"
-              >
-                <h3>Payout details</h3>
-                <div className="commission-modal-fields">
-                  <label>
-                    Payout now (₹)
-                    <input
-                      type="number"
-                      min="0"
-                      max={preview?.available}
-                      step="0.01"
-                      value={payout}
-                      disabled={!preview}
-                      onChange={(e) => setPayout(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Payment method
-                    <CustomSelect
-                      value={method}
-                      onChange={(e) =>
-                        setMethod(e.target.value as typeof method)
-                      }
                     >
-                      <option value="BANK_TRANSFER">Bank transfer</option>
-                      <option value="UPI">UPI</option>
-                      <option value="CASH">Cash</option>
-                      <option value="CARD">Card</option>
-                      <option value="OTHER">Other</option>
-                    </CustomSelect>
-                  </label>
-                  <label className="wide">
-                    Payment reference (optional)
-                    <input
-                      value={reference}
-                      maxLength={200}
-                      onChange={(e) => setReference(e.target.value)}
-                      placeholder="Transfer ID, voucher, or note"
-                    />
-                  </label>
-                </div>
-              </section>
+                      <RefreshCw
+                        size={15}
+                        className={previewLoading ? "commission-spinning" : ""}
+                      />{" "}
+                      {previewLoading ? "Calculating…" : "Recalculate"}
+                    </button>
+                  </div>
+                  <div className="commission-calculation">
+                    <div>
+                      <span>Based on 5% commission</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.earned)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Already paid on these bookings</span>
+                      <strong>
+                        {preview ? formatInr(preview.alreadyPaid) : "—"}
+                      </strong>
+                    </div>
+                    <div className="total">
+                      <span>Available to pay now</span>
+                      <strong>
+                        {preview ? formatInr(preview.available) : "—"}
+                      </strong>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {modalStep === 3 && (
+                <section
+                  className="commission-modal-section"
+                  aria-label="Payout details"
+                >
+                  <h3>Payout details</h3>
+                  <div className="commission-modal-fields">
+                    <label>
+                      Payout now (₹)
+                      <input
+                        type="number"
+                        min="0"
+                        max={preview?.available}
+                        step="0.01"
+                        value={payout}
+                        disabled={!preview}
+                        onChange={(e) => setPayout(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Payment method
+                      <CustomSelect
+                        value={method}
+                        onChange={(e) =>
+                          setMethod(e.target.value as typeof method)
+                        }
+                      >
+                        <option value="BANK_TRANSFER">Bank transfer</option>
+                        <option value="UPI">UPI</option>
+                        <option value="CASH">Cash</option>
+                        <option value="CARD">Card</option>
+                        <option value="OTHER">Other</option>
+                      </CustomSelect>
+                    </label>
+                    <label className="wide">
+                      Payment reference (optional)
+                      <input
+                        value={reference}
+                        maxLength={200}
+                        onChange={(e) => setReference(e.target.value)}
+                        placeholder="Transfer ID, voucher, or note"
+                      />
+                    </label>
+                  </div>
+                </section>
+              )}
+              <div
+                className="commission-pay-highlight"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  width: "100%",
+                  padding: "14px 18px",
+                  borderRadius: 14,
+                  background:
+                    "linear-gradient(90deg, #ecfdf5 0%, #f0fdf4 100%)",
+                  border: "1px solid #bbf7d0",
+                  marginTop: 12,
+                }}
+              >
+                <span
+                  style={{ fontSize: 13, fontWeight: 600, color: "#166534" }}
+                >
+                  Total earned
+                </span>
+                <strong
+                  style={{ fontSize: 18, fontWeight: 700, color: "#15803d" }}
+                >
+                  {formatInr(
+                    preview
+                      ? preview.target
+                      : (periodReport?.totals.earned ?? 0),
+                  )}
+                </strong>
+              </div>
               {modalError && (
                 <p role="alert" className="commission-error">
                   {modalError}
@@ -1785,28 +2307,52 @@ export function CommissionWorkspace({
               <button
                 type="button"
                 className="button button-secondary"
-                onClick={closeSettlement}
+                onClick={() => {
+                  if (modalStep === 1) closeSettlement();
+                  else setModalStep((s) => (s === 3 ? 2 : 1));
+                }}
                 disabled={saving}
               >
-                Cancel
+                {modalStep === 1 ? "Cancel" : "Back"}
               </button>
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={
-                  saving ||
-                  previewLoading ||
-                  !preview ||
-                  (preview.available <= 0 && preview.adjustment === 0)
-                }
-                onClick={() => void submitSettlement()}
-              >
-                {saving
-                  ? "Recording…"
-                  : Number(payout) === 0
-                    ? "Record adjustment"
-                    : `Record payout ${formatInr(payout)}`}
-              </button>
+              {modalStep === 1 && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setModalStep(2)}
+                >
+                  Next: Set commission
+                </button>
+              )}
+              {modalStep === 2 && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={!preview || previewLoading}
+                  onClick={() => setModalStep(3)}
+                >
+                  Next: Payout details
+                </button>
+              )}
+              {modalStep === 3 && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={
+                    saving ||
+                    previewLoading ||
+                    !preview ||
+                    (preview.available <= 0 && preview.adjustment === 0)
+                  }
+                  onClick={() => void submitSettlement()}
+                >
+                  {saving
+                    ? "Recording…"
+                    : Number(payout) === 0
+                      ? "Record adjustment"
+                      : `Record payout ${formatInr(payout)}`}
+                </button>
+              )}
             </footer>
           </section>
         </div>

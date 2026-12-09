@@ -1508,7 +1508,7 @@ export async function listBookingPayments(
   });
 
   const branchNames = await actorAndBranchNames(
-    [],
+    bookings.map((b) => b.bookedById),
     [...new Set(bookings.map((b) => b.branchId))],
   );
 
@@ -1540,6 +1540,7 @@ export async function listBookingPayments(
         tripCode: b.trip.tripCode,
         branchId: b.branchId,
         branchName: branchNames.branches.get(b.branchId) ?? b.branchId,
+        addedBy: branchNames.actors.get(b.bookedById) ?? null,
         createdAt: b.createdAt.toISOString(),
         totalAmount,
         paidAmount,
