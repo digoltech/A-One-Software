@@ -29,6 +29,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -36,7 +37,7 @@ import { busTypeLabel } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
 
 type BusSortId =
-  "busNumber" | "busType" | "totalSeats" | "status" | "updatedAt";
+  "busNumber" | "busType" | "totalSeats" | "branch" | "status" | "updatedAt";
 
 const PAGE_SIZE = 15;
 
@@ -742,6 +743,16 @@ export function BusesHubView() {
                     <th>
                       <button
                         type="button"
+                        className={`fleet-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
+                    <th>
+                      <button
+                        type="button"
                         className={`fleet-sort-btn ${sort.id === "status" ? "is-sorted" : ""}`}
                         onClick={() => toggleSort("status")}
                       >
@@ -753,7 +764,23 @@ export function BusesHubView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((bus) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const branchA =
+                          (a.branchNames ?? []).filter(Boolean).join(" ") ||
+                          a.branch?.name ||
+                          "";
+                        const branchB =
+                          (b.branchNames ?? []).filter(Boolean).join(" ") ||
+                          b.branch?.name ||
+                          "";
+                        const cmp =
+                          branchA.localeCompare(branchB) ||
+                          (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((bus) => {
                     const checked = selectedIds.includes(bus.id);
                     const isActive = bus.status === "ACTIVE";
                     return (
@@ -783,6 +810,13 @@ export function BusesHubView() {
                           {bus.totalSeats === 1 ? t("seat") : t("seats")}
                         </td>
                         <td>{bus.assignedDriver?.name ?? "—"}</td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={bus.branchNames}
+                            branchName={bus.branch?.name}
+                            addedBy={bus.addedBy}
+                          />
+                        </td>
                         <td>
                           <span
                             className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}

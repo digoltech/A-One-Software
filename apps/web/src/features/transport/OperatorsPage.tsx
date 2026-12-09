@@ -26,6 +26,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -36,7 +37,7 @@ import {
 } from "./operator-formatters";
 import "../../styles/operators-hub.css";
 
-type OperatorSortId = "name" | "phone" | "buses";
+type OperatorSortId = "name" | "phone" | "buses" | "branch";
 
 const PAGE_SIZE = 15;
 
@@ -718,12 +719,36 @@ export function OperatorsPage() {
                         {renderSortIcon("buses")}
                       </button>
                     </th>
+                    <th>
+                      <button
+                        type="button"
+                        className={`operators-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
                     <th>{t("Status")}</th>
                     <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((operator) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const branchA =
+                          (a.branchNames ?? []).filter(Boolean).join(" ") ||
+                          "Agency-wide";
+                        const branchB =
+                          (b.branchNames ?? []).filter(Boolean).join(" ") ||
+                          "Agency-wide";
+                        const cmp =
+                          branchA.localeCompare(branchB) ||
+                          (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((operator) => {
                     const checked = selectedIds.includes(operator.id);
                     const busCount = operator._count?.buses ?? 0;
                     const paused = operatorIsPaused(operator);
@@ -752,6 +777,13 @@ export function OperatorsPage() {
                         <td>{formatOperatorPhone(operator.contactPhone)}</td>
                         <td>
                           {busCount} {busCount === 1 ? t("bus") : t("buses")}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={operator.branchNames}
+                            agencyWide
+                            addedBy={operator.addedBy}
+                          />
                         </td>
                         <td>
                           <span

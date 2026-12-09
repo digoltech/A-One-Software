@@ -226,7 +226,7 @@ export async function buildDeletionPlan(
     warnings.push("A linked trip is currently in progress.");
   if (confirmedBookings && trips.some((trip) => trip.status === "SCHEDULED"))
     warnings.push(
-      "Cancel or complete confirmed bookings before deleting scheduled trips.",
+      "Cancel or mark scheduled trips as completed (or cancel their confirmed bookings) before deleting.",
     );
   if (
     resource !== "trips" &&
