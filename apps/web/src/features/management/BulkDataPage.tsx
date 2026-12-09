@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Button } from "../../ui/Button";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { Card } from "../../ui/Card";
 import { ExtraTabs } from "../../ui/ExtraTabs";
 import { PageHeader } from "../../ui/PageHeader";
@@ -288,7 +289,7 @@ function BulkDataWorkspace() {
           {user?.role === "SUPER_ADMIN" && (
             <label>
               <Translate text={"Agency"} />
-              <select
+              <CustomSelect
                 value={agencyId}
                 disabled={busy !== null}
                 onChange={(event) => {
@@ -306,12 +307,12 @@ function BulkDataWorkspace() {
                     {agency.name}
                   </option>
                 ))}
-              </select>
+              </CustomSelect>
             </label>
           )}
           <label>
             <Translate text={"Record type"} />
-            <select
+            <CustomSelect
               value={entity}
               disabled={busy !== null}
               onChange={(event) => {
@@ -326,7 +327,7 @@ function BulkDataWorkspace() {
                   {t(item.label)}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
         </div>
         <div className="data-card-actions">

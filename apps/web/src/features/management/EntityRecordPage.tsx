@@ -4,6 +4,7 @@ import { RequiredMark } from "../../ui/RequiredMark";
 import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -1057,7 +1058,7 @@ export function EntityRecordPage({
                           {t("Agency")}
                           <RequiredMark required />
                         </span>
-                        <select
+                        <CustomSelect
                           required
                           value={agencyId}
                           disabled={mode === "edit"}
@@ -1076,7 +1077,7 @@ export function EntityRecordPage({
                               {agency.name}
                             </option>
                           ))}
-                        </select>
+                        </CustomSelect>
                       </label>
                     )}
                   {editableFields.map((field) => (
@@ -1166,7 +1167,7 @@ export function EntityRecordPage({
                   {resource === "drivers" && (
                     <label>
                       <span>{t("Operator")}</span>
-                      <select
+                      <CustomSelect
                         value={form.operatorId ?? ""}
                         disabled={operatorsLoading}
                         onChange={(event) =>
@@ -1179,7 +1180,7 @@ export function EntityRecordPage({
                             {operator.name}
                           </option>
                         ))}
-                      </select>
+                      </CustomSelect>
                     </label>
                   )}
                   {(resource === "agents" || resource === "drivers") && (
@@ -1302,7 +1303,7 @@ export function EntityRecordPage({
                   {resource === "agents" && (
                     <label>
                       {t("Role")}
-                      <select
+                      <CustomSelect
                         value={form.roleId ?? ""}
                         disabled={
                           optionsLoading || user?.role === "BRANCH_ADMIN"
@@ -1325,7 +1326,7 @@ export function EntityRecordPage({
                               {t(standardRoleNames[role.code] ?? role.name)}
                             </option>
                           ))}
-                      </select>
+                      </CustomSelect>
                       <small>
                         {t(
                           standardRoleDescriptions[
@@ -1339,7 +1340,7 @@ export function EntityRecordPage({
                   {mode === "edit" && (
                     <label>
                       {t("Status")}
-                      <select
+                      <CustomSelect
                         value={form.status}
                         onChange={(event) =>
                           update("status", event.target.value)
@@ -1347,7 +1348,7 @@ export function EntityRecordPage({
                       >
                         <option value="ACTIVE">{t("Active")}</option>
                         <option value="INACTIVE">{t("Inactive")}</option>
-                      </select>
+                      </CustomSelect>
                     </label>
                   )}
                 </div>

@@ -355,6 +355,9 @@ export async function listBranches(
     page?: number;
     limit?: number;
     search?: string;
+    city?: string;
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
     branchStatus?: RecordStatus | "ALL";
     status?: RecordStatus | "ALL";
   },
@@ -371,6 +374,7 @@ export async function listBranches(
         OR: [
           { name: { contains: search, mode: "insensitive" } },
           { code: { contains: search, mode: "insensitive" } },
+          { city: { contains: search, mode: "insensitive" } },
           { email: { contains: search, mode: "insensitive" } },
         ],
       }
@@ -388,8 +392,25 @@ export async function listBranches(
         }
       : {}),
     ...(status && status !== "ALL" ? { status } : {}),
+    ...(query.city?.trim()
+      ? { city: { contains: query.city.trim(), mode: "insensitive" } }
+      : {}),
     ...searchClause,
   };
+
+  const dir: Prisma.SortOrder = query.sortDirection === "asc" ? "asc" : "desc";
+  const orderBy: Prisma.BranchOrderByWithRelationInput[] =
+    query.sortBy === "name"
+      ? [{ name: dir }]
+      : query.sortBy === "code"
+        ? [{ code: dir }]
+        : query.sortBy === "city"
+          ? [{ city: dir }, { name: "asc" }]
+          : query.sortBy === "team"
+            ? [{ users: { _count: dir } }, { name: "asc" }]
+            : query.sortBy === "status"
+              ? [{ status: dir }, { name: "asc" }]
+              : [{ updatedAt: "desc" }];
 
   const [total, branches] = await Promise.all([
     prisma.branch.count({ where }),
@@ -397,7 +418,7 @@ export async function listBranches(
       where,
       skip: (page - 1) * limit,
       take: limit,
-      orderBy: { updatedAt: "desc" },
+      orderBy,
       include: {
         _count: { select: { users: true } },
         users: {
@@ -424,6 +445,7 @@ export async function getBranch(context: AuthContext, branchId: string) {
   const branch = await prisma.branch.findUnique({
     where: { id: branchId },
     include: {
+      agency: { select: { id: true, name: true } },
       _count: { select: { users: true } },
       users: {
         where: { status: "ACTIVE", role: { code: "BRANCH_ADMIN" } },
@@ -653,6 +675,10 @@ export async function listAgents(
     limit?: number;
     search?: string;
     branchId?: string;
+    roleId?: string;
+    inviteStatus?: "ACTIVE" | "INVITED" | "INACTIVE";
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
     status?: RecordStatus | "ALL";
   },
 ) {
@@ -661,6 +687,7 @@ export async function listAgents(
   const searchTokens = (query.search ?? "").trim().split(/\s+/).filter(Boolean);
   const status = normalizeStatus(query.status as string | undefined);
   const branchId = query.branchId?.trim() || undefined;
+  const roleId = query.roleId?.trim() || undefined;
 
   const allowedBranchIds = isBranchScoped(context)
     ? context.branchIds?.length
@@ -699,6 +726,23 @@ export async function listAgents(
             ],
           },
     ...(status && status !== "ALL" ? { status } : {}),
+    ...(query.inviteStatus === "INACTIVE"
+      ? { status: RecordStatus.INACTIVE }
+      : query.inviteStatus === "INVITED"
+        ? {
+            status: RecordStatus.ACTIVE,
+            receivedInvitation: { is: { acceptedAt: null } },
+          }
+        : query.inviteStatus === "ACTIVE"
+          ? {
+              status: RecordStatus.ACTIVE,
+              OR: [
+                { receivedInvitation: { is: null } },
+                { receivedInvitation: { is: { acceptedAt: { not: null } } } },
+              ],
+            }
+          : {}),
+    ...(roleId ? { roleId } : {}),
     ...(branchId
       ? { AND: [{ OR: [{ branchId }, { branchIds: { has: branchId } }] }] }
       : isBranchScoped(context)
@@ -727,40 +771,78 @@ export async function listAgents(
       : {}),
   };
 
-  const [total, agents] = await Promise.all([
+  const dir: Prisma.SortOrder = query.sortDirection === "asc" ? "asc" : "desc";
+  const orderBy: Prisma.UserOrderByWithRelationInput[] =
+    query.sortBy === "name"
+      ? [{ firstName: dir }, { lastName: dir }]
+      : query.sortBy === "role"
+        ? [{ role: { name: dir } }, { firstName: "asc" }]
+        : query.sortBy === "branch"
+          ? [{ branch: { name: dir } }, { firstName: "asc" }]
+          : query.sortBy === "status"
+            ? [{ status: dir }, { firstName: "asc" }]
+            : [{ updatedAt: "desc" }];
+
+  const [total, agents, allBranches] = await Promise.all([
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
       skip: (page - 1) * limit,
       take: limit,
-      orderBy: { updatedAt: "desc" },
+      orderBy,
       include: {
         branch: true,
         role: true,
+        receivedInvitation: { select: { acceptedAt: true } },
       },
     }),
+    prisma.branch.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true },
+    }),
   ]);
+  const branchNameById = new Map(allBranches.map((b) => [b.id, b.name]));
 
-  const mapped = agents.map((agent) => ({
-    id: agent.id,
-    firstName: agent.firstName,
-    lastName: agent.lastName,
-    email: agent.email,
-    phone: agent.phone,
-    status: agent.status,
-    deletedAt: agent.deletedAt,
-    purgeAt: agent.purgeAt,
-    agencyId: "default",
-    branchId: agent.branchId,
-    branchIds: agent.branchIds,
-    branchName: agent.branch?.name ?? null,
-    agencyName: "A-One",
-    createdAt: agent.createdAt,
-    updatedAt: agent.updatedAt,
-    roleId: agent.roleId,
-    roleName: standardRoleNames[agent.role.code] ?? agent.role.name,
-    roleCode: agent.role.code,
-  }));
+  const mapped = agents.map((agent) => {
+    const resolvedBranchNames = [
+      ...new Set(
+        (agent.branchIds?.length
+          ? agent.branchIds
+          : agent.branchId
+            ? [agent.branchId]
+            : []
+        )
+          .map((id) => branchNameById.get(id))
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ];
+    return {
+      id: agent.id,
+      firstName: agent.firstName,
+      lastName: agent.lastName,
+      email: agent.email,
+      phone: agent.phone,
+      status: agent.status,
+      invited: Boolean(
+        agent.status === "ACTIVE" &&
+        agent.receivedInvitation &&
+        !agent.receivedInvitation.acceptedAt,
+      ),
+      deletedAt: agent.deletedAt,
+      purgeAt: agent.purgeAt,
+      agencyId: "default",
+      branchId: agent.branchId,
+      branchIds: agent.branchIds,
+      branchName: agent.branch?.name ?? null,
+      branchNames: resolvedBranchNames,
+      agencyName: "A-One",
+      createdAt: agent.createdAt,
+      updatedAt: agent.updatedAt,
+      roleId: agent.roleId,
+      roleName: standardRoleNames[agent.role.code] ?? agent.role.name,
+      roleCode: agent.role.code,
+    };
+  });
   const rows = await recordAttribution("User", mapped);
 
   return parseListResponse(rows, page, limit, total);
@@ -773,6 +855,12 @@ export async function getAgent(context: AuthContext, agentId: string) {
       branch: true,
       personalDetails: true,
       role: { include: { permissions: { include: { permission: true } } } },
+      receivedInvitation: { select: { acceptedAt: true } },
+      sessions: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { createdAt: true },
+      },
     },
   });
   if (!agent || agent.deletedAt) {
@@ -786,10 +874,17 @@ export async function getAgent(context: AuthContext, agentId: string) {
   }
   ensureBranchAccess(context, "default", agent.branchId, agent.branchIds);
   assertManagedMember(context, agent, false);
+  const { sessions, receivedInvitation, ...cleanAgent } = agent;
   return {
-    ...agent,
+    ...cleanAgent,
     agencyId: "default",
     passwordHash: undefined,
+    lastLoginAt: sessions?.[0]?.createdAt ?? null,
+    invited: Boolean(
+      agent.status === "ACTIVE" &&
+      receivedInvitation &&
+      !receivedInvitation.acceptedAt,
+    ),
     role: {
       ...agent.role,
       name: standardRoleNames[agent.role.code] ?? agent.role.name,
@@ -892,6 +987,28 @@ export async function getAgentPerformance(
     }
   }
 
+  const monthStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  );
+  const thisMonthConfirmed = confirmedBookings.filter(
+    (b) => new Date(b.createdAt) >= monthStart,
+  );
+  const thisMonthBookings = bookings.filter(
+    (b) => new Date(b.createdAt) >= monthStart,
+  ).length;
+  const thisMonthSales = thisMonthConfirmed.reduce(
+    (sum, b) => sum + Number(b.totalAmount || 0),
+    0,
+  );
+  const cancelRequestsSent = prisma.cancellationRequest?.count
+    ? await prisma.cancellationRequest.count({
+        where: {
+          requestedBy: agentId,
+          createdAt: { gte: monthStart },
+        },
+      })
+    : 0;
+
   return {
     totalBookings,
     confirmedBookings: confirmedBookings.length,
@@ -900,6 +1017,9 @@ export async function getAgentPerformance(
     totalCommission,
     cancellationRate,
     averageBookingValue,
+    thisMonthBookings,
+    thisMonthSales,
+    cancelRequestsSent,
     monthly: Array.from(monthlyMap.values()),
   };
 }
@@ -920,7 +1040,7 @@ export async function createAgent(
   },
 ) {
   assertTeamManager(context);
-  if (!data.firstName || !data.lastName || !data.email) {
+  if (!data.firstName?.trim() || !data.email?.trim()) {
     const error = new Error("Employee name and email are required") as Error & {
       statusCode?: number;
       code?: string;

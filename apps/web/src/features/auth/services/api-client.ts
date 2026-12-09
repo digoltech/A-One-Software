@@ -224,6 +224,40 @@ export function accountSecurityAction<T = Record<string, never>>(
     body: JSON.stringify(input),
   });
 }
+export function changePasswordDirect(input: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  return request<{ updated: boolean; revokedOtherSessions: number }>(
+    "/api/auth/security/password/direct",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+export type ActiveSessionItem = {
+  id: string;
+  realm: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+};
+export function getActiveSessions() {
+  return request<ActiveSessionItem[]>("/api/auth/sessions");
+}
+export function revokeOtherSessions() {
+  return request<{ revokedCount: number }>("/api/auth/sessions", {
+    method: "DELETE",
+  });
+}
+export function revokeSessionById(id: string) {
+  return request<{ revokedCount: number }>(
+    `/api/auth/sessions/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
 export function register(data: {
   firstName: string;
   lastName: string;
@@ -452,6 +486,9 @@ export function requestEmailChange(email: string, password: string) {
 export function getNotifications(
   query: {
     cursor?: string;
+    page?: number;
+    pageSize?: number;
+    sort?: "newest" | "oldest" | "unread";
     search?: string;
     read?: "all" | "read" | "unread";
     category?: string;
@@ -460,6 +497,10 @@ export function getNotifications(
 ) {
   const params = new URLSearchParams();
   if (query.cursor) params.set("cursor", query.cursor);
+  if (typeof query.page === "number") params.set("page", String(query.page));
+  if (typeof query.pageSize === "number")
+    params.set("pageSize", String(query.pageSize));
+  if (query.sort) params.set("sort", query.sort);
   if (query.search) params.set("search", query.search);
   if (query.read && query.read !== "all") params.set("read", query.read);
   if (query.category) params.set("category", query.category);
@@ -469,6 +510,7 @@ export function getNotifications(
     items: {
       id: string;
       userId: string | null;
+      branchId?: string | null;
       targetPath?: string | null;
       subject: string;
       message: string;
@@ -485,6 +527,8 @@ export function getNotifications(
     nextCursor: string | null;
     unreadCount: number;
     totalCount: number;
+    page?: number;
+    pageSize?: number;
   }>(`/api/notifications${suffix}`);
 }
 export function getNotificationPreferences() {
@@ -909,8 +953,23 @@ export type ManagementRecord = Record<string, unknown> & {
   deletedAt?: string | null;
   purgeAt?: string | null;
   name?: string;
+  code?: string;
+  city?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  agentCount?: number;
+  _count?: { users?: number };
   firstName?: string;
   lastName?: string;
+  email?: string;
+  phone?: string | null;
+  roleId?: string;
+  roleName?: string;
+  roleCode?: string;
+  branchIds?: string[];
+  branchName?: string | null;
+  branchNames?: string[];
+  invited?: boolean;
   branch?: Branch | null;
   role?: WorkspaceRole | null;
 };
@@ -975,9 +1034,26 @@ export function getBranchesPage(
   search = "",
   status = "",
   visibility = "active",
+  options?: {
+    limit?: number;
+    city?: string;
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+  },
 ) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(options?.limit ?? 100),
+    search,
+    status,
+    visibility,
+  });
+  if (options?.city) params.set("city", options.city);
+  if (options?.sortBy) params.set("sortBy", options.sortBy);
+  if (options?.sortDirection)
+    params.set("sortDirection", options.sortDirection);
   return requestListPage<ManagementRecord>(
-    `/api/agencies/${encodeURIComponent(agencyId)}/branches?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
+    `/api/agencies/${encodeURIComponent(agencyId)}/branches?${params}`,
   );
 }
 export function getBranch(id: string) {
@@ -998,9 +1074,17 @@ export function getBranch(id: string) {
 
 export function createBranch(
   agencyId: string,
-  data: { name: string; code: string; email?: string },
+  data: {
+    name: string;
+    code: string;
+    email?: string;
+    phone?: string;
+    city?: string;
+    address?: string;
+    status?: string;
+  },
 ) {
-  return request<unknown>(`/api/agencies/${agencyId}/branches`, {
+  return request<{ id: string }>(`/api/agencies/${agencyId}/branches`, {
     method: "POST",
     body: JSON.stringify(data),
   });
@@ -1034,9 +1118,29 @@ export function getAgentsPage(
   status = "",
   branchId = "",
   visibility = "active",
+  options?: {
+    limit?: number;
+    roleId?: string;
+    inviteStatus?: "ACTIVE" | "INVITED" | "INACTIVE";
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+  },
 ) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(options?.limit ?? 100),
+    search,
+    status,
+    branchId,
+    visibility,
+  });
+  if (options?.roleId) params.set("roleId", options.roleId);
+  if (options?.inviteStatus) params.set("inviteStatus", options.inviteStatus);
+  if (options?.sortBy) params.set("sortBy", options.sortBy);
+  if (options?.sortDirection)
+    params.set("sortDirection", options.sortDirection);
   return requestListPage<ManagementRecord>(
-    `/api/agencies/${encodeURIComponent(agencyId)}/agents?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&branchId=${encodeURIComponent(branchId)}&visibility=${visibility}`,
+    `/api/agencies/${encodeURIComponent(agencyId)}/agents?${params}`,
   );
 }
 export function getFinancePeople(agencyId: string) {
@@ -1054,16 +1158,17 @@ export function createAgent(
   agencyId: string,
   data: {
     firstName: string;
-    lastName: string;
+    lastName?: string;
     email: string;
     password?: string;
     phone?: string;
     branchId?: string | null;
+    branchIds?: string[];
     roleId?: string;
     status?: string;
   },
 ) {
-  return request<unknown>(`/api/agencies/${agencyId}/agents`, {
+  return request<{ id: string }>(`/api/agencies/${agencyId}/agents`, {
     method: "POST",
     body: JSON.stringify(data),
   });
@@ -1097,6 +1202,9 @@ export type AgentPerformance = {
   totalCommission: number;
   cancellationRate: number;
   averageBookingValue: number;
+  thisMonthBookings?: number;
+  thisMonthSales?: number;
+  cancelRequestsSent?: number;
   monthly: {
     month: string;
     bookings: number;
@@ -1951,6 +2059,12 @@ export type CustomerRecord = {
   phone: string;
   email: string | null;
   bookings: number;
+  totalSpent?: number;
+  dueAmount?: number;
+  createdAt?: string | null;
+  customerType?: "INDIVIDUAL" | "COMPANY";
+  gstNumber?: string | null;
+  city?: string | null;
   leadSource?: string;
   leadDetails?: string | null;
   address?: string | null;
@@ -1988,6 +2102,9 @@ export function getCustomers(
     limit?: number;
     sortBy?: string;
     sortDirection?: "asc" | "desc";
+    type?: "INDIVIDUAL" | "COMPANY";
+    city?: string;
+    leadStatus?: "NEW" | "BOOKED";
     branch?: string;
     employee?: string;
   } = {},
@@ -1998,6 +2115,9 @@ export function getCustomers(
   if (params.limit) query.set("limit", String(params.limit));
   if (params.sortBy) query.set("sortBy", params.sortBy);
   if (params.sortDirection) query.set("sortDirection", params.sortDirection);
+  if (params.type) query.set("type", params.type);
+  if (params.city) query.set("city", params.city);
+  if (params.leadStatus) query.set("leadStatus", params.leadStatus);
   if (params.branch) query.set("branch", params.branch);
   if (params.employee) query.set("employee", params.employee);
   return request<PageResult<CustomerRecord>>(`/api/customers?${query}`);
@@ -2013,6 +2133,8 @@ export function updateCustomer(
     phone: string;
     email: string;
     leadSource: string;
+    customerType: "INDIVIDUAL" | "COMPANY";
+    gstNumber: string;
     leadDetails: string;
     address: string;
     notes: string;
@@ -2091,6 +2213,8 @@ export function addCustomer(data: {
   phone: string;
   email?: string;
   leadSource: string;
+  customerType?: "INDIVIDUAL" | "COMPANY";
+  gstNumber?: string;
   leadDetails?: string;
   address?: string;
   notes?: string;
@@ -2472,6 +2596,8 @@ export type TeamMemberProfile = {
   createdAt: string;
   updatedAt: string;
   emailVerifiedAt: string | null;
+  lastLoginAt?: string | null;
+  invited?: boolean;
   onboardingCompleted: boolean;
   personalDetails: UserPersonalDetails | null;
   agency: {

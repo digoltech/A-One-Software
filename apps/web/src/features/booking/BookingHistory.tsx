@@ -22,6 +22,7 @@ import { DataTable } from "../../ui/DataTable";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { LocalizedValue } from "../../i18n/LocalizedValue";
 import { localizeText } from "../../i18n/errors";
@@ -883,7 +884,7 @@ export function BookingHistory({
       </div>
 
       <div className="tickets-dropdown-row">
-        <select
+        <CustomSelect
           aria-label="Filter by date"
           className="tickets-dropdown"
           value={period}
@@ -897,9 +898,9 @@ export function BookingHistory({
           <option value="yesterday">Yesterday</option>
           <option value="week">This week</option>
           <option value="month">This month</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label="Filter by status"
           className="tickets-dropdown"
           value={status}
@@ -913,9 +914,9 @@ export function BookingHistory({
           <option value="PAYMENT_DUE">Payment due</option>
           <option value="CANCELLATION_REQUEST">Cancel request</option>
           <option value="CANCELLED">Cancelled</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           aria-label="Filter by tour package"
           className="tickets-dropdown"
           value={selectedTripId}
@@ -930,7 +931,7 @@ export function BookingHistory({
               {pkg.name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
@@ -950,7 +951,7 @@ export function BookingHistory({
         <div className="tickets-advanced-filters">
           <label>
             <span>Branch</span>
-            <select
+            <CustomSelect
               value={branchFilter}
               onChange={(event) => {
                 setBranchFilter(event.target.value);
@@ -963,11 +964,11 @@ export function BookingHistory({
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
           <label>
             <span>Staff</span>
-            <select
+            <CustomSelect
               value={employeeFilter}
               onChange={(event) => {
                 setEmployeeFilter(event.target.value);
@@ -980,7 +981,7 @@ export function BookingHistory({
                   {employee.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
           <label>
             <span>Travel date</span>

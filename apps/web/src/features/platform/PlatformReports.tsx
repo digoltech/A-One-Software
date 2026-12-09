@@ -1,5 +1,6 @@
 "use client";
 import { SortableTable } from "../../ui/SortableTable";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Download } from "lucide-react";
@@ -297,7 +298,7 @@ export function PlatformReports() {
           </label>
           <label>
             Agency{" "}
-            <select
+            <CustomSelect
               value={agencyId}
               onChange={(event) => changeAgency(event.target.value)}
             >
@@ -307,11 +308,11 @@ export function PlatformReports() {
                   {item.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
           <label>
             Branch{" "}
-            <select
+            <CustomSelect
               value={branchId}
               disabled={!agencyId}
               onChange={(event) => {
@@ -325,7 +326,7 @@ export function PlatformReports() {
                   {item.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </label>
         </div>
       </div>

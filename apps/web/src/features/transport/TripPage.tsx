@@ -11,6 +11,7 @@ import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 import "../../styles/transport.css";
 
@@ -757,7 +758,7 @@ export function TripPage({
             {user?.role === "SUPER_ADMIN" && (
               <label>
                 <Translate text={"Agency"} />
-                <select
+                <CustomSelect
                   value={form.agencyId ?? ""}
                   onChange={(e) => {
                     update("agencyId", e.target.value);
@@ -772,7 +773,7 @@ export function TripPage({
                       {agency.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
             )}
             <label>
@@ -795,7 +796,7 @@ export function TripPage({
             {editingId && (
               <label>
                 <Translate text={"Status"} />
-                <select
+                <CustomSelect
                   value={form.status ?? "SCHEDULED"}
                   onChange={(e) => update("status", e.target.value)}
                 >
@@ -811,12 +812,12 @@ export function TripPage({
                   <option>
                     <Translate text={"CANCELLED"} />
                   </option>
-                </select>
+                </CustomSelect>
               </label>
             )}
             <label>
               <Translate text={"Branch"} />
-              <select
+              <CustomSelect
                 value={form.branchId ?? ""}
                 onChange={(e) => update("branchId", e.target.value)}
               >
@@ -834,11 +835,11 @@ export function TripPage({
                       {branch.name}
                     </option>
                   ))}
-              </select>
+              </CustomSelect>
             </label>
             <label>
               <Translate text={"Route"} />
-              <select
+              <CustomSelect
                 value={form.routeId ?? ""}
                 onChange={(e) => update("routeId", e.target.value)}
               >
@@ -857,11 +858,11 @@ export function TripPage({
                       {route.name}
                     </option>
                   ))}
-              </select>
+              </CustomSelect>
             </label>
             <label>
               <Translate text={"Bus"} />
-              <select
+              <CustomSelect
                 value={form.busId ?? ""}
                 onChange={(e) => update("busId", e.target.value)}
               >
@@ -883,11 +884,11 @@ export function TripPage({
                       {bus.busNumber} · {bus.registrationNumber}
                     </option>
                   ))}
-              </select>
+              </CustomSelect>
             </label>
             <label>
               <Translate text={"Driver"} />
-              <select
+              <CustomSelect
                 value={form.driverId ?? ""}
                 onChange={(e) => update("driverId", e.target.value)}
               >
@@ -909,7 +910,7 @@ export function TripPage({
                       {driver.firstName} {driver.lastName}
                     </option>
                   ))}
-              </select>
+              </CustomSelect>
             </label>
             <label>
               <Translate text={"Travel date"} />
@@ -1176,7 +1177,7 @@ export function TripPage({
             role="group"
             aria-label="Package filters"
           >
-            <select
+            <CustomSelect
               className={`trips-dropdown ${period ? "is-active" : ""}`}
               aria-label={t("Date filter")}
               value={period}
@@ -1189,9 +1190,9 @@ export function TripPage({
               <option value="week">{t("This week")}</option>
               <option value="month">{t("This month")}</option>
               <option value="upcoming">{t("Upcoming")}</option>
-            </select>
+            </CustomSelect>
 
-            <select
+            <CustomSelect
               className={`trips-dropdown ${status ? "is-active" : ""}`}
               aria-label={t("Status filter")}
               value={status}
@@ -1204,9 +1205,9 @@ export function TripPage({
               <option value="ACTIVE">{t("Active")}</option>
               <option value="FULL">{t("Full")}</option>
               <option value="CANCELLED">{t("Cancelled")}</option>
-            </select>
+            </CustomSelect>
 
-            <select
+            <CustomSelect
               className={`trips-dropdown ${branchFilter ? "is-active" : ""}`}
               aria-label={t("Branch filter")}
               value={branchFilter}
@@ -1221,7 +1222,7 @@ export function TripPage({
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
 
             <button
               type="button"
@@ -1243,7 +1244,7 @@ export function TripPage({
             <div className="trips-advanced-filters">
               <label>
                 <span>Records</span>
-                <select
+                <CustomSelect
                   value={visibility}
                   onChange={(event) => {
                     setVisibility(event.target.value);
@@ -1253,11 +1254,11 @@ export function TripPage({
                   <option value="active">Active records</option>
                   <option value="deleted">Deleted records</option>
                   <option value="all">All records</option>
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>Staff</span>
-                <select
+                <CustomSelect
                   value={employeeFilter}
                   onChange={(event) => {
                     setEmployeeFilter(event.target.value);
@@ -1270,7 +1271,7 @@ export function TripPage({
                       {employee.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
               <label>
                 <span>Travel date</span>
@@ -1285,7 +1286,7 @@ export function TripPage({
               </label>
               <label>
                 <span>Route</span>
-                <select
+                <CustomSelect
                   value={routeFilter}
                   onChange={(event) => {
                     setRouteFilter(event.target.value);
@@ -1298,7 +1299,7 @@ export function TripPage({
                       {route.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
               {hasAnyFilter && (
                 <button
@@ -1325,15 +1326,14 @@ export function TripPage({
               <div className="trips-bulk-wrap" ref={selectedDownloadRef}>
                 <button
                   type="button"
-                  className="trips-bulk-btn"
+                  className="icon-action-btn"
                   disabled={selectedIds.length === 0 || exporting}
                   aria-expanded={selectedDownloadOpen}
+                  title="Download selected"
+                  aria-label="Download selected"
                   onClick={() => setSelectedDownloadOpen((current) => !current)}
                 >
-                  <Download size={14} aria-hidden="true" />
-                  <span>
-                    <Translate text="Download selected" />
-                  </span>
+                  <Download size={15} aria-hidden="true" />
                 </button>
                 {selectedDownloadOpen && (
                   <div className="trips-download-menu" role="menu">
@@ -1375,14 +1375,13 @@ export function TripPage({
 
               <button
                 type="button"
-                className="trips-bulk-btn"
+                className="icon-action-btn"
                 disabled={selectedIds.length === 0}
+                title="Clear selection"
+                aria-label="Clear selection"
                 onClick={clearSelection}
               >
-                <X size={14} aria-hidden="true" />
-                <span>
-                  <Translate text="Clear selection" />
-                </span>
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
           </div>

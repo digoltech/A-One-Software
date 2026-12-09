@@ -335,6 +335,9 @@ export async function listNotifications(
   context: AuthContext,
   query: {
     cursor?: string;
+    page?: number;
+    pageSize?: number;
+    sort?: "newest" | "oldest" | "unread";
     search?: string;
     read?: "all" | "read" | "unread";
     category?: string;
@@ -343,6 +346,29 @@ export async function listNotifications(
 ) {
   const scope = notificationScope(context, query.visibility);
   const search = query.search?.trim();
+  const categoryClause: Prisma.NotificationWhereInput[] = (() => {
+    if (!query.category) return [];
+    if (query.category === "general") return [{ category: null }];
+    if (query.category === "payments")
+      return [
+        {
+          category: {
+            in: ["payments", "cancellationRequests", "cancellationResults"],
+          },
+        },
+      ];
+    if (query.category === "tourPackages" || query.category === "tours")
+      return [{ category: { in: ["tourPackages", "tours", "trips"] } }];
+    if (query.category === "team")
+      return [
+        {
+          category: {
+            in: ["team", "members", "roles", "trial", "subscriptionChanges"],
+          },
+        },
+      ];
+    return [{ category: query.category }];
+  })();
   const where: Prisma.NotificationWhereInput = {
     AND: [
       scope,
@@ -373,18 +399,33 @@ export async function listNotifications(
       ...(query.read === "unread"
         ? [{ userId: context.userId, channel: "IN_APP" as const, readAt: null }]
         : []),
-      ...(query.category
-        ? [{ category: query.category === "general" ? null : query.category }]
-        : []),
+      ...categoryClause,
     ],
   };
+  const orderBy: Prisma.NotificationOrderByWithRelationInput[] =
+    query.sort === "oldest"
+      ? [{ createdAt: "asc" }, { id: "asc" }]
+      : query.sort === "unread"
+        ? [
+            { readAt: { sort: "asc", nulls: "first" } },
+            { createdAt: "desc" },
+            { id: "desc" },
+          ]
+        : [{ createdAt: "desc" }, { id: "desc" }];
+  const usePage = typeof query.page === "number" && !query.cursor;
+  const pageSize = query.pageSize ?? (usePage ? 6 : 50);
+  const page = usePage ? Math.max(1, query.page ?? 1) : 1;
   const [rows, unreadCount, totalCount] = await Promise.all([
     prisma.notification.findMany({
       where,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy,
       include: { booking: { select: { pnr: true } } },
-      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
-      take: 51,
+      take: usePage ? pageSize : 51,
+      ...(query.cursor
+        ? { cursor: { id: query.cursor }, skip: 1 }
+        : usePage
+          ? { skip: (page - 1) * pageSize }
+          : {}),
     }),
     prisma.notification.count({
       where: {
@@ -400,11 +441,14 @@ export async function listNotifications(
     }),
     prisma.notification.count({ where }),
   ]);
+  const items = usePage ? rows : rows.slice(0, 50);
   return {
-    items: rows.slice(0, 50),
-    nextCursor: rows.length > 50 ? rows[49].id : null,
+    items,
+    nextCursor: !usePage && rows.length > 50 ? rows[49].id : null,
     unreadCount,
     totalCount,
+    page,
+    pageSize,
   };
 }
 export async function markAllNotificationsRead(context: AuthContext) {
