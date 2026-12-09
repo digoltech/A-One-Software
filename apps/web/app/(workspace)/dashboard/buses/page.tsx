@@ -1,4 +1,5 @@
-import { TransportPage } from "../../../../src/features/transport/TransportPage";
+import { redirect } from "next/navigation";
+import { BusesHubView } from "../../../../src/features/transport/BusesHubView";
 
 export default async function Page({
   searchParams,
@@ -6,5 +7,8 @@ export default async function Page({
   searchParams?: Promise<{ tab?: string }>;
 }) {
   const resolved = await searchParams;
-  return <TransportPage resource="buses" initialTab={resolved?.tab} />;
+  if (resolved?.tab === "drivers" || resolved?.tab === "driver") {
+    redirect("/dashboard/drivers");
+  }
+  return <BusesHubView />;
 }

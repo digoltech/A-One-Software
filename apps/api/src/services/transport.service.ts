@@ -38,6 +38,8 @@ export type ListQuery = {
   period?: "week" | "month" | "upcoming";
   departureAfter?: string;
   type?: string;
+  busModel?: string;
+  licenseStatus?: "EXPIRING" | "VALID";
   city?: string;
   sortBy?: string;
   sortDirection?: "asc" | "desc";
@@ -229,6 +231,18 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
     Object.values(BusType).includes(query.busType as BusType)
       ? { busType: query.busType as BusType }
       : {}),
+    ...(query.busModel?.trim()
+      ? {
+          OR: [
+            { model: { contains: query.busModel.trim(), mode: "insensitive" } },
+            ...(query.busModel.trim().toUpperCase() === "SLEEPER"
+              ? [{ busType: BusType.SLEEPER }]
+              : query.busModel.trim().toUpperCase() === "SEATER"
+                ? [{ busType: BusType.SEATER }]
+                : []),
+          ],
+        }
+      : {}),
     ...(query.climate &&
     Object.values(BusClimate).includes(query.climate as BusClimate)
       ? { climate: query.climate as BusClimate }
@@ -265,19 +279,58 @@ export async function listBuses(context: AuthContext, query: ListQuery) {
   };
   const empIds = await employeeEntityIds("Bus", query.employee);
   if (empIds) where.id = { in: empIds };
-  const [total, data] = await Promise.all([
+  const busDir: Prisma.SortOrder =
+    query.sortDirection === "asc" ? "asc" : "desc";
+  const busOrderBy: Prisma.BusOrderByWithRelationInput[] =
+    query.sortBy === "busNumber"
+      ? [{ busNumber: busDir }]
+      : query.sortBy === "busType"
+        ? [{ busType: busDir }, { totalSeats: busDir }]
+        : query.sortBy === "totalSeats"
+          ? [{ totalSeats: busDir }]
+          : query.sortBy === "status"
+            ? [{ status: busDir }, { busNumber: "asc" }]
+            : [{ updatedAt: "desc" }];
+  const [total, rawData] = await Promise.all([
     prisma.bus.count({ where }),
     prisma.bus.findMany({
       where,
       include: {
         branch: { select: { id: true, name: true, code: true } },
         operator: true,
+        trips: {
+          where: { deletedAt: null, driverId: { not: null } },
+          orderBy: { travelDate: "desc" },
+          take: 1,
+          select: {
+            driver: {
+              select: { id: true, firstName: true, lastName: true },
+            },
+          },
+        },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: busOrderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),
   ]);
+  const data = rawData.map((row) => {
+    const { trips, ...bus } = row as typeof row & {
+      trips?: {
+        driver?: { id: string; firstName: string; lastName: string } | null;
+      }[];
+    };
+    const driver = trips?.[0]?.driver ?? null;
+    return {
+      ...bus,
+      assignedDriver: driver
+        ? {
+            id: driver.id,
+            name: `${driver.firstName} ${driver.lastName}`.trim(),
+          }
+        : null,
+    };
+  });
   return pageResult(await recordAttribution("Bus", data), page, limit, total);
 }
 export async function getBus(context: AuthContext, id: string) {
@@ -768,24 +821,35 @@ export async function updateOperator(
 export async function listDrivers(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
   const branchIds = scopedListBranchIds(context, query.branchId);
+  const expiryCutoff = new Date(Date.now() + 90 * 86_400_000);
+  const andConditions: Prisma.DriverWhereInput[] = [];
+  if (branchIds.length) {
+    andConditions.push({
+      OR: [
+        { branchId: { in: branchIds } },
+        { branchIds: { hasSome: branchIds } },
+      ],
+    });
+  }
+  if (query.licenseStatus === "EXPIRING") {
+    andConditions.push({
+      licenseExpiryDate: { not: null, lte: expiryCutoff },
+    });
+  } else if (query.licenseStatus === "VALID") {
+    andConditions.push({
+      OR: [
+        { licenseExpiryDate: null },
+        { licenseExpiryDate: { gt: expiryCutoff } },
+      ],
+    });
+  }
   const where: Prisma.DriverWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(status(query.status) ? { status: status(query.status) } : {}),
     ...(query.operatorId
       ? { operatorId: query.operatorId === "self" ? null : query.operatorId }
       : {}),
-    ...(branchIds.length
-      ? {
-          AND: [
-            {
-              OR: [
-                { branchId: { in: branchIds } },
-                { branchIds: { hasSome: branchIds } },
-              ],
-            },
-          ],
-        }
-      : {}),
+    ...(andConditions.length ? { AND: andConditions } : {}),
     ...(query.search
       ? {
           OR: [
@@ -800,19 +864,49 @@ export async function listDrivers(context: AuthContext, query: ListQuery) {
   };
   const empIds = await employeeEntityIds("Driver", query.employee);
   if (empIds) where.id = { in: empIds };
-  const [total, data] = await Promise.all([
+  const driverDir: Prisma.SortOrder =
+    query.sortDirection === "asc" ? "asc" : "desc";
+  const driverOrderBy: Prisma.DriverOrderByWithRelationInput[] =
+    query.sortBy === "name"
+      ? [{ firstName: driverDir }, { lastName: driverDir }]
+      : query.sortBy === "phone"
+        ? [{ phone: driverDir }]
+        : query.sortBy === "license"
+          ? [{ licenseExpiryDate: driverDir }]
+          : query.sortBy === "status"
+            ? [{ status: driverDir }, { firstName: "asc" }]
+            : [{ updatedAt: "desc" }];
+  const [total, rawData] = await Promise.all([
     prisma.driver.count({ where }),
     prisma.driver.findMany({
       where,
       include: {
         branch: { select: { id: true, name: true, code: true } },
         operator: { select: { id: true, name: true } },
+        trips: {
+          where: { deletedAt: null, busId: { not: null } },
+          orderBy: { travelDate: "desc" },
+          take: 1,
+          select: {
+            bus: { select: { id: true, busNumber: true } },
+          },
+        },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: driverOrderBy,
       skip: (page - 1) * limit,
       take: limit,
     }),
   ]);
+  const data = rawData.map((row) => {
+    const { trips, ...driver } = row as typeof row & {
+      trips?: { bus?: { id: string; busNumber: string } | null }[];
+    };
+    const bus = trips?.[0]?.bus ?? null;
+    return {
+      ...driver,
+      assignedBus: bus ? { id: bus.id, busNumber: bus.busNumber } : null,
+    };
+  });
   return pageResult(
     await recordAttribution("Driver", data),
     page,
@@ -849,7 +943,7 @@ export async function createDriver(
     phone: string;
     email?: string;
     licenseNumber: string;
-    licenseExpiryDate?: string;
+    licenseExpiryDate?: string | null;
   },
 ) {
   const branchIds = await validatedTripBranches(
@@ -865,15 +959,20 @@ export async function createDriver(
     }))
   )
     fail(400, "INVALID_REQUEST", "Select an active operator");
+  const normalizedExpiry = input.licenseExpiryDate?.trim()
+    ? new Date(
+        input.licenseExpiryDate.trim().length === 10
+          ? `${input.licenseExpiryDate.trim()}T00:00:00.000Z`
+          : input.licenseExpiryDate.trim(),
+      )
+    : null;
   try {
     const created = await prisma.driver.create({
       data: {
         ...input,
         branchIds,
         email: input.email?.trim() || null,
-        licenseExpiryDate: input.licenseExpiryDate
-          ? new Date(input.licenseExpiryDate)
-          : null,
+        licenseExpiryDate: normalizedExpiry,
       },
     });
     await audit(context, "default", "DRIVER_CREATED", "Driver", created.id, {
@@ -929,10 +1028,14 @@ export async function updateDriver(
         ...input,
         branchIds,
         licenseExpiryDate:
-          input.licenseExpiryDate === null
+          input.licenseExpiryDate === null || input.licenseExpiryDate === ""
             ? null
             : input.licenseExpiryDate
-              ? new Date(input.licenseExpiryDate)
+              ? new Date(
+                  input.licenseExpiryDate.trim().length === 10
+                    ? `${input.licenseExpiryDate.trim()}T00:00:00.000Z`
+                    : input.licenseExpiryDate.trim(),
+                )
               : undefined,
       },
     });

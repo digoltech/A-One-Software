@@ -149,6 +149,10 @@ const list = z.object({
   agencyId: z.string().optional(),
   operatorId: z.string().optional(),
   busType: z.string().optional(),
+  busModel: z.string().optional(),
+  licenseStatus: z.enum(["EXPIRING", "VALID"]).optional(),
+  sortBy: z.string().optional(),
+  sortDirection: z.enum(["asc", "desc"]).optional(),
   climate: z.enum(["AC", "NON_AC"]).optional(),
   routeId: z.string().optional(),
   busId: z.string().optional(),
@@ -157,8 +161,6 @@ const list = z.object({
   period: z.enum(["week", "month", "upcoming"]).optional(),
   departureAfter: z.string().datetime().optional(),
   city: z.string().optional(),
-  sortBy: z.string().optional(),
-  sortDirection: z.enum(["asc", "desc"]).optional(),
   employee: z.string().optional(),
 });
 const agency = z.string().min(1).optional();
@@ -336,12 +338,15 @@ const driverPayload = z.object({
   operatorId: z.string().min(1).nullable().optional(),
   branchId: id,
   branchIds: z.array(id).min(1).optional(),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  phone: z.string().min(5),
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().default(""),
+  phone: z.string().trim().min(5),
   email: z.string().email().optional().or(z.literal("")),
-  licenseNumber: z.string().min(2),
-  licenseExpiryDate: z.string().datetime().optional(),
+  licenseNumber: z.string().trim().min(2),
+  licenseExpiryDate: z
+    .union([z.string().datetime(), z.iso.date(), z.literal("")])
+    .optional()
+    .nullable(),
 });
 export const listDriversController = wrap(async (r) => {
   const q = list.parse(r.query);
