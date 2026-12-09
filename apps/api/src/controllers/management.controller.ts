@@ -227,13 +227,21 @@ export async function listBranchesController(
   try {
     const agencyId = idParam.parse(request.params.agencyId);
     const query = querySchema
-      .extend({ status: z.string().optional() })
+      .extend({
+        status: z.string().optional(),
+        city: z.string().optional(),
+        sortBy: z.string().optional(),
+        sortDirection: z.enum(["asc", "desc"]).optional(),
+      })
       .parse(request.query);
     const result = await listBranches(request.auth!, agencyId, {
       page: query.page,
       limit: query.limit,
       search: query.search,
       status: normalizeStatus(query.status),
+      city: query.city,
+      sortBy: query.sortBy,
+      sortDirection: query.sortDirection,
       visibility: query.visibility,
     });
     return response.json({ success: true, ...result });

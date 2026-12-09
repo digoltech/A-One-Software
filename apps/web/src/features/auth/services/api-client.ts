@@ -953,6 +953,12 @@ export type ManagementRecord = Record<string, unknown> & {
   deletedAt?: string | null;
   purgeAt?: string | null;
   name?: string;
+  code?: string;
+  city?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  agentCount?: number;
+  _count?: { users?: number };
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -1028,9 +1034,26 @@ export function getBranchesPage(
   search = "",
   status = "",
   visibility = "active",
+  options?: {
+    limit?: number;
+    city?: string;
+    sortBy?: string;
+    sortDirection?: "asc" | "desc";
+  },
 ) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(options?.limit ?? 100),
+    search,
+    status,
+    visibility,
+  });
+  if (options?.city) params.set("city", options.city);
+  if (options?.sortBy) params.set("sortBy", options.sortBy);
+  if (options?.sortDirection)
+    params.set("sortDirection", options.sortDirection);
   return requestListPage<ManagementRecord>(
-    `/api/agencies/${encodeURIComponent(agencyId)}/branches?page=${page}&limit=100&search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&visibility=${visibility}`,
+    `/api/agencies/${encodeURIComponent(agencyId)}/branches?${params}`,
   );
 }
 export function getBranch(id: string) {
@@ -1051,9 +1074,17 @@ export function getBranch(id: string) {
 
 export function createBranch(
   agencyId: string,
-  data: { name: string; code: string; email?: string },
+  data: {
+    name: string;
+    code: string;
+    email?: string;
+    phone?: string;
+    city?: string;
+    address?: string;
+    status?: string;
+  },
 ) {
-  return request<unknown>(`/api/agencies/${agencyId}/branches`, {
+  return request<{ id: string }>(`/api/agencies/${agencyId}/branches`, {
     method: "POST",
     body: JSON.stringify(data),
   });
@@ -1225,6 +1256,7 @@ export type Bus = {
   description?: string | null;
   amenities?: string[];
   photos?: string[];
+  assignedDriver?: { id: string; name: string } | null;
   status: string;
   branch: Branch;
 };
@@ -1267,6 +1299,7 @@ export type Driver = {
   email?: string | null;
   licenseNumber: string;
   licenseExpiryDate?: string | null;
+  assignedBus?: { id: string; busNumber: string } | null;
   status: string;
   branch: Branch;
 };
