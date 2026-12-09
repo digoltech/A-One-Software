@@ -124,5 +124,4 @@ jobs:
           const rows = Object.entries(steps).map(([name, step]) => `| ${name} | ${step.outcome} |`);
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,
             "## Repository baseline (advisory)\n\nExisting failures do not block changed-file checks. Fix baseline debt separately before making these checks required. No live database is provisioned.\n\n| Check | Result |\n| --- | --- |\n" + rows.join("\n") + "\n");
-          if (Object.values(steps).some(step => step.outcome === "failure")) process.exitCode = 1;
           JS
