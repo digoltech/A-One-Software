@@ -977,40 +977,15 @@ html[data-motion="reduced"] .app-shell > .sidebar {
   .app-shell.sidebar-collapsed
     > .sidebar.workspace-sidebar
     .sidebar-branch-switcher {
-    display: flex;
-    justify-content: center;
-  }
-  .app-shell.sidebar-collapsed
-    > .sidebar.workspace-sidebar
-    .sidebar-branch-trigger {
-    justify-content: center;
-    width: 44px;
-    min-height: 40px;
-    padding: 0;
-  }
-  .app-shell.sidebar-collapsed
-    > .sidebar.workspace-sidebar
-    .sidebar-branch-icon,
-  .app-shell.sidebar-collapsed
-    > .sidebar.workspace-sidebar
-    .sidebar-branch-copy,
-  .app-shell.sidebar-collapsed
-    > .sidebar.workspace-sidebar
-    .sidebar-branch-chevron {
-    display: none;
-  }
-  .app-shell.sidebar-collapsed
-    > .sidebar.workspace-sidebar
-    .sidebar-branch-short {
-    display: inline;
+    height: 44px;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
   }
   .app-shell.sidebar-collapsed
     > .sidebar.workspace-sidebar
     .sidebar-branch-menu {
-    top: 0;
-    left: calc(100% + 10px);
-    right: auto;
-    width: 232px;
+    display: none;
   }
   .app-shell > .sidebar.workspace-sidebar .nav-item {
     min-height: 40px;

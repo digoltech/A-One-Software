@@ -936,30 +936,22 @@ export function TourBookingFlow({
       (phoneDigitsOnly.length >= 10 ? `+91${phoneDigitsOnly.slice(-10)}` : "")
     ).replace(/[ ()-]/g, "");
     const phoneMissing = !/^\+?\d{7,15}$/.test(cleanPrimaryPhone);
-    const missingName =
-      quantity === 0 ||
-      Array.from({ length: quantity }).some((_, index) => {
-        const name =
-          travellerNames[index]?.trim() ||
-          [passengers[index]?.firstName, passengers[index]?.lastName]
-            .filter(Boolean)
-            .join("")
-            .trim();
-        return !name;
-      });
+    const primaryName =
+      travellerNames[0]?.trim() ||
+      [passengers[0]?.firstName, passengers[0]?.lastName]
+        .filter(Boolean)
+        .join("")
+        .trim();
+    const missingName = quantity === 0 || !primaryName;
+    const primaryPassenger = passengers[0];
+    const primarySlot = passengerSlots[0] ?? AGE_GROUPS[0];
     const invalidAge =
       quantity === 0 ||
-      Array.from({ length: quantity }).some((_, index) => {
-        const p = passengers[index];
-        const slot = passengerSlots[index] ?? AGE_GROUPS[0];
-        return (
-          !p ||
-          Number.isNaN(p.age) ||
-          !Number.isInteger(p.age) ||
-          p.age < slot.minAge ||
-          p.age > slot.maxAge
-        );
-      });
+      !primaryPassenger ||
+      Number.isNaN(primaryPassenger.age) ||
+      !Number.isInteger(primaryPassenger.age) ||
+      primaryPassenger.age < primarySlot.minAge ||
+      primaryPassenger.age > primarySlot.maxAge;
 
     if (phoneMissing || missingName || invalidAge) {
       const parts = [

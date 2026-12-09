@@ -1,7 +1,10 @@
 import { Prisma, type DiscountType } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { appCache } from "../utils/in-memory-cache.js";
-import { actorAndBranchNames } from "./record-attribution.service.js";
+import {
+  actorAndBranchNames,
+  recordAttribution,
+} from "./record-attribution.service.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   canAccessTenant,
@@ -214,7 +217,7 @@ export async function searchTrips(
               (tourHoldCounts.get(trip.id) ?? 0),
           ),
   }));
-  return available;
+  return recordAttribution("Trip", available);
 }
 
 export async function getDiscountCap(_context: AuthContext) {

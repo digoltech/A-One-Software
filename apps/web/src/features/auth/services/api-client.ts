@@ -795,6 +795,8 @@ export type WorkspaceRole = {
   permissions: string[];
   deletedAt?: string | null;
   purgeAt?: string | null;
+  addedBy?: string | null;
+  branchNames?: string[];
 };
 export type WorkspaceMember = {
   id: string;
@@ -968,6 +970,7 @@ export type ManagementRecord = Record<string, unknown> & {
   branchIds?: string[];
   branchName?: string | null;
   branchNames?: string[];
+  addedBy?: string | null;
   invited?: boolean;
   branch?: Branch | null;
   role?: WorkspaceRole | null;
@@ -1616,6 +1619,7 @@ export type FinancePaymentRow = {
   tripCode: string;
   branchId: string;
   branchName: string;
+  addedBy?: string | null;
   createdAt: string;
   totalAmount: number;
   paidAmount: number;
@@ -1823,6 +1827,7 @@ export type CommissionFilters = {
   agencyId?: string;
   branchId?: string;
   agentId?: string;
+  bookingId?: string;
   from?: string;
   to?: string;
   status?: string;
@@ -1895,6 +1900,8 @@ export type CommissionSettlement = {
   agentId: string;
   agentName: string;
   recordedBy: string;
+  branchName?: string | null;
+  branchNames?: string[];
   settledAt: string;
   amount: number;
   method: string;
@@ -1922,6 +1929,7 @@ export type CommissionSettlementInput = {
   agencyId?: string;
   branchId?: string;
   agentId: string;
+  bookingId?: string;
   from: string;
   to: string;
   timezone: string;
@@ -2640,6 +2648,8 @@ export type UserDocument = {
   createdAt: string;
   deletedAt?: string | null;
   purgeAt?: string | null;
+  addedBy?: string | null;
+  branchNames?: string[];
 };
 export function getTeamMemberProfile(id: string) {
   return request<TeamMemberProfile>(`/api/agents/${encodeURIComponent(id)}`);

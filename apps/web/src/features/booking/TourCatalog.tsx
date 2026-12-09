@@ -25,10 +25,12 @@ import { Button } from "../../ui/Button";
 import { FormError } from "../../ui/FormError";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 
-type SortKey = "date" | "fare" | "name" | "route" | "seats" | "climate";
+type SortKey =
+  "date" | "fare" | "name" | "route" | "seats" | "climate" | "branch";
 type SortDirection = "asc" | "desc";
 type ViewMode = "grid" | "table";
 type ClimateFilter = "ALL" | "AC" | "NON_AC";
@@ -375,6 +377,18 @@ export function TourCatalog({
         const aHasAc = getTourClimates(a).has("AC") ? 1 : 0;
         const bHasAc = getTourClimates(b).has("AC") ? 1 : 0;
         diff = bHasAc - aHasAc;
+      } else if (sortKey === "branch") {
+        const branchA =
+          (a.branchNames ?? []).filter(Boolean).join(" ") ||
+          a.branch?.name ||
+          "";
+        const branchB =
+          (b.branchNames ?? []).filter(Boolean).join(" ") ||
+          b.branch?.name ||
+          "";
+        diff =
+          branchA.localeCompare(branchB) ||
+          (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
       }
 
       if (diff === 0) {
@@ -945,6 +959,13 @@ export function TourCatalog({
                       currentDirection={sortDirection}
                       onSort={handleSort}
                     />
+                    <TableSortHeader
+                      columnKey="branch"
+                      label="Branch · Added by"
+                      currentKey={sortKey}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                    />
                     <th scope="col" className="booking-table-actions-col">
                       Action
                     </th>
@@ -974,6 +995,13 @@ export function TourCatalog({
                               : `${tour.availableSeats} left`}
                         </td>
                         <td>{formatPrice(tour.fare)} / person</td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={tour.branchNames}
+                            branchName={tour.branch?.name}
+                            addedBy={tour.addedBy}
+                          />
+                        </td>
                         <td className="booking-table-actions-col">
                           {!isFull && (
                             <button

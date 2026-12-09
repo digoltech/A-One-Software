@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import {
   getDeletionPreview,
   deleteTransportRecord,
+  updateTrip,
   type DeletionPreview,
   type DeletionResource,
 } from "../features/auth/services/api-client";
@@ -29,7 +30,10 @@ export function DeleteRecordButton({
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<DeletionPreview | null>(null);
-  const [busy, setBusy] = useState<"preview" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"preview" | "delete" | "cancel" | null>(
+    null,
+  );
+  const [statusChanged, setStatusChanged] = useState(false);
   const [error, setError] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,12 +58,36 @@ export function DeleteRecordButton({
   }, [open]);
   function close() {
     if (busy) return;
+    const changed = statusChanged;
     setPlan(null);
     setError("");
+    setStatusChanged(false);
+    if (changed) {
+      if (onDeleted) void onDeleted();
+      else router.refresh();
+    }
+  }
+  async function cancelScheduledTripAndRefresh() {
+    if (!plan || busy || resource !== "trips") return;
+    setBusy("cancel");
+    setError("");
+    try {
+      await updateTrip(id, { status: "CANCELLED" });
+      setStatusChanged(true);
+      setAcknowledged(false);
+      setPlan(await getDeletionPreview(resource, id));
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to cancel this trip",
+      );
+    } finally {
+      setBusy(null);
+    }
   }
   async function preview() {
     setBusy("preview");
     setError("");
+    setStatusChanged(false);
     setAcknowledged(false);
     try {
       setPlan(await getDeletionPreview(resource, id));
@@ -145,7 +173,7 @@ export function DeleteRecordButton({
             if (event.target === event.currentTarget) close();
           }}
         >
-          <div className="confirmation-modal-content">
+          <div className="confirmation-modal-content delete-record-content">
             <button
               type="button"
               className="confirmation-modal-close"
@@ -154,25 +182,34 @@ export function DeleteRecordButton({
               disabled={Boolean(busy)}
               onClick={close}
             >
-              <X size={19} />
+              <X size={18} />
             </button>
-            <span className="delete-record-icon">
-              <AlertTriangle size={25} aria-hidden="true" />
-            </span>
-            <p className="delete-record-eyebrow">
-              {plan.mode === "delete"
-                ? "PERMANENT DELETION"
-                : "LINKED RECORDS FOUND"}
+            <div className="delete-record-header">
+              <span className="delete-record-icon">
+                <AlertTriangle size={22} aria-hidden="true" />
+              </span>
+              <div className="delete-record-heading">
+                <p className="delete-record-eyebrow">
+                  {plan.mode === "delete"
+                    ? "PERMANENT DELETION"
+                    : "LINKED RECORDS FOUND"}
+                </p>
+                <h2 id={titleId}>
+                  {plan.mode === "delete"
+                    ? `Delete ${plan.kind}?`
+                    : plan.mode === "archive"
+                      ? `Archive ${plan.kind} instead?`
+                      : `This ${plan.kind} cannot be deleted`}
+                </h2>
+              </div>
+            </div>
+            <div className="delete-record-name">
+              <strong>{plan.name}</strong>
+              <span className="delete-record-kind">{plan.kind}</span>
+            </div>
+            <p id={descriptionId} className="delete-record-message">
+              {plan.message}
             </p>
-            <h2 id={titleId}>
-              {plan.mode === "delete"
-                ? `Delete ${plan.kind}?`
-                : plan.mode === "archive"
-                  ? `Archive ${plan.kind} instead?`
-                  : `This ${plan.kind} cannot be deleted`}
-            </h2>
-            <div className="delete-record-name">{plan.name}</div>
-            <p id={descriptionId}>{plan.message}</p>
             {plan.warnings.length > 0 && (
               <ul className="delete-record-warnings">
                 {plan.warnings.map((warning) => (
@@ -238,6 +275,36 @@ export function DeleteRecordButton({
               >
                 {plan.mode === "blocked" ? "Close" : "Keep record"}
               </button>
+              {plan.mode === "blocked" && resource === "trips" && (
+                <>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={Boolean(busy)}
+                    onClick={() => {
+                      close();
+                      router.push(`/dashboard/trips/${encodeURIComponent(id)}`);
+                    }}
+                  >
+                    View trip &amp; bookings
+                  </button>
+                  {!plan.warnings.some(
+                    (warning) =>
+                      warning.includes("in progress") ||
+                      warning.includes("active tour hold"),
+                  ) && (
+                    <Button
+                      variant="primary"
+                      disabled={Boolean(busy)}
+                      loading={busy === "cancel"}
+                      loadingLabel="Cancelling trip…"
+                      onClick={() => void cancelScheduledTripAndRefresh()}
+                    >
+                      Cancel scheduled trip
+                    </Button>
+                  )}
+                </>
+              )}
               {plan.mode !== "blocked" && (
                 <Button
                   variant="destructive"

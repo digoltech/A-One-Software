@@ -53,7 +53,13 @@ import { BookingShareModal } from "./BookingShareModal";
 
 type PeriodFilter = "" | "today" | "yesterday" | "week" | "month";
 type TicketSortKey =
-  "pnr" | "customer" | "package" | "passengers" | "amount" | "status";
+  | "pnr"
+  | "customer"
+  | "package"
+  | "passengers"
+  | "amount"
+  | "branch"
+  | "status";
 type SortDir = "asc" | "desc";
 
 function todayInIndia() {
@@ -464,6 +470,16 @@ export function BookingHistory({
         cmp = left.passengers.length - right.passengers.length;
       } else if (sortKey === "amount") {
         cmp = Number(left.totalAmount) - Number(right.totalAmount);
+      } else if (sortKey === "branch") {
+        const branchA =
+          (left.branchNames ?? []).filter(Boolean).join(" ") || left.branchId;
+        const branchB =
+          (right.branchNames ?? []).filter(Boolean).join(" ") || right.branchId;
+        cmp =
+          branchA.localeCompare(branchB, undefined, { sensitivity: "base" }) ||
+          (left.addedBy ?? "").localeCompare(right.addedBy ?? "", undefined, {
+            sensitivity: "base",
+          });
       } else if (sortKey === "status") {
         cmp = statusLabel(left).localeCompare(statusLabel(right), undefined, {
           sensitivity: "base",
@@ -1199,6 +1215,16 @@ export function BookingHistory({
                         {renderSortIcon("amount")}
                       </button>
                     </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className={`tickets-sort-btn ${sortKey === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>Branch · Added by</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
                     <th scope="col" className="is-right">
                       <button
                         type="button"
@@ -1272,6 +1298,13 @@ export function BookingHistory({
                         </td>
                         <td className="tickets-cell-amount">
                           ₹{Number(row.totalAmount).toLocaleString(locale)}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchNames={row.branchNames}
+                            branchName={row.branchId}
+                            addedBy={row.addedBy}
+                          />
                         </td>
                         <td className="tickets-cell-status">
                           {hasCancelRequest ? (

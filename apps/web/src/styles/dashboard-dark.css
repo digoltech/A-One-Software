@@ -193,10 +193,7 @@ html[data-theme="dark"]
   border-color: var(--line);
 }
 
-html[data-theme="dark"]
-  .app-shell
-  .section-header
-  .section-header-eyebrow {
+html[data-theme="dark"] .app-shell .section-header .section-header-eyebrow {
   color: var(--brand);
 }
 
@@ -206,23 +203,15 @@ html[data-theme="dark"]
   color: var(--ink);
 }
 
-html[data-theme="dark"]
-  .app-shell
-  .header-search-result-copy small {
+html[data-theme="dark"] .app-shell .header-search-result-copy small {
   color: var(--muted);
 }
 
-html[data-theme="dark"]
-  .app-shell
-  .section-header
-  .section-header-title {
+html[data-theme="dark"] .app-shell .section-header .section-header-title {
   color: var(--ink);
 }
 
-html[data-theme="dark"]
-  .app-shell
-  .section-header
-  .section-header-description {
+html[data-theme="dark"] .app-shell .section-header .section-header-description {
   color: var(--muted);
 }
 
@@ -597,7 +586,10 @@ html[data-theme="dark"] .app-shell .finance-preset-btn:hover {
 }
 
 html[data-theme="dark"] .app-shell .finance-presets .finance-preset-btn.active,
-html[data-theme="dark"] .app-shell .finance-presets .finance-preset-btn[aria-pressed="true"] {
+html[data-theme="dark"]
+  .app-shell
+  .finance-presets
+  .finance-preset-btn[aria-pressed="true"] {
   background: var(--surface-subtle);
   color: var(--brand);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -635,7 +627,12 @@ html[data-theme="dark"] body:has(.app-shell) .confirmation-modal {
   --muted: #b7c9ca;
   --line: #3b535b;
   --card: 201 22% 15%;
+  --surface: #1d3038;
+  --surface-subtle: #17282f;
   --pale: #432931;
+  --brand: #ff9298;
+  --brand-soft: rgba(255, 146, 152, 0.14);
+  --brand-border: rgba(255, 146, 152, 0.34);
   --teal: #ff9298;
   color: var(--ink);
   background: #1d3038;

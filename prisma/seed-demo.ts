@@ -161,11 +161,6 @@ async function seedRoute(definition: (typeof routes)[number]) {
         estimatedMinutesFromOrigin: item.minutes,
       },
     });
-    await prisma.boardingPoint.upsert({
-      where: { stopId_pointType: { stopId: stop.id, pointType: "BOTH" } },
-      update: {},
-      create: { stopId: stop.id, pointType: "BOTH", timeOffset: item.minutes },
-    });
     stops.push(stop);
   }
   return { route, stops };
@@ -196,17 +191,6 @@ async function seedBus(
         type === "SLEEPER"
           ? "Air conditioned overnight coach"
           : "Air conditioned intercity coach",
-    },
-  });
-  await prisma.busSeatLayout.upsert({
-    where: { busId: bus.id },
-    update: {},
-    create: {
-      busId: bus.id,
-      rows: 8,
-      columns: 4,
-      disabledSeats: [],
-      seatDetails: {},
     },
   });
   return bus;
@@ -292,17 +276,7 @@ async function seedBooking(input: {
   const tax = Math.round(fare * 0.05 * 100) / 100;
   const commission = Math.round(fare * 0.05 * 100) / 100;
   const total = fare + tax;
-  const seatNames = input.passengers.map((passenger) => passenger.seatName);
   await prisma.$transaction(async (tx) => {
-    const occupied = await tx.tripSeat.count({
-      where: {
-        tripId: input.trip.id,
-        seatName: { in: seatNames },
-        status: { not: "AVAILABLE" },
-      },
-    });
-    if (occupied)
-      throw new Error(`Demo seats already occupied for ${input.trip.tripCode}`);
     const booking = await tx.booking.create({
       data: {
         pnr,
@@ -311,8 +285,6 @@ async function seedBooking(input: {
         branchId: input.branchId,
         tripId: input.trip.id,
         bookedById: input.userId,
-        boardingStopId: input.boardingStopId,
-        dropOffStopId: input.dropOffStopId,
         baseFare: fare,
         totalAmount: total,
         taxRate: 5,
@@ -323,24 +295,6 @@ async function seedBooking(input: {
         passengers: { create: input.passengers },
       },
     });
-    for (const seatName of seatNames) {
-      await tx.tripSeat.upsert({
-        where: { tripId_seatName: { tripId: input.trip.id, seatName } },
-        update: {
-          status: "BOOKED",
-          bookingId: booking.id,
-          holdToken: null,
-          heldById: null,
-          holdExpiresAt: null,
-        },
-        create: {
-          tripId: input.trip.id,
-          seatName,
-          status: "BOOKED",
-          bookingId: booking.id,
-        },
-      });
-    }
     await tx.agentCommission.create({
       data: {
         bookingId: booking.id,
@@ -391,7 +345,7 @@ async function seedBooking(input: {
 }
 
 async function main() {
-  const company = await prisma.companyProfile.upsert({
+  await prisma.companyProfile.upsert({
     where: { id: "default" },
     update: {},
     create: {

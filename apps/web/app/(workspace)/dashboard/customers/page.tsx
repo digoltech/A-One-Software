@@ -31,6 +31,7 @@ import { useAgencyBranchesAndEmployees } from "../../../../src/ui/useAgencyBranc
 import { CustomSelect } from "../../../../src/ui/CustomSelect";
 import { useConfirmation } from "../../../../src/ui/ConfirmationModal";
 import { WhatsAppIcon } from "../../../../src/ui/WhatsAppIcon";
+import { RecordOwnershipCell } from "../../../../src/ui/RecordOwnershipCell";
 import {
   downloadTable,
   type ExportFormat,
@@ -46,7 +47,13 @@ import {
 import "../../../../src/styles/customers-hub.css";
 
 type SortColumnId =
-  "name" | "phone" | "city" | "bookings" | "totalSpent" | "createdAt";
+  | "name"
+  | "phone"
+  | "city"
+  | "bookings"
+  | "totalSpent"
+  | "branch"
+  | "createdAt";
 
 const PAGE_SIZE = 15;
 
@@ -771,11 +778,30 @@ export default function CustomersPage() {
                         {renderSortIcon("totalSpent")}
                       </button>
                     </th>
+                    <th>
+                      <button
+                        type="button"
+                        className={`customers-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
+                        onClick={() => toggleSort("branch")}
+                      >
+                        <span>{t("Branch · Added by")}</span>
+                        {renderSortIcon("branch")}
+                      </button>
+                    </th>
                     <th aria-label={t("Actions")} />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((customer) => {
+                  {(sort.id === "branch"
+                    ? [...rows].sort((a, b) => {
+                        const cmp =
+                          (a.branchName ?? "").localeCompare(
+                            b.branchName ?? "",
+                          ) || (a.addedBy ?? "").localeCompare(b.addedBy ?? "");
+                        return sort.direction === "asc" ? cmp : -cmp;
+                      })
+                    : rows
+                  ).map((customer) => {
                     const checked = selectedIds.includes(customer.id);
                     const name = fullNameOf(customer);
                     return (
@@ -820,6 +846,12 @@ export default function CustomersPage() {
                             customer.totalSpent ?? 0,
                             locale,
                           )}
+                        </td>
+                        <td>
+                          <RecordOwnershipCell
+                            branchName={customer.branchName}
+                            addedBy={customer.addedBy}
+                          />
                         </td>
                         <td>
                           <div className="icon-actions-group">

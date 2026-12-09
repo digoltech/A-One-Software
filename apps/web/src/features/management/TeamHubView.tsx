@@ -29,6 +29,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { getInitials } from "./team-roles-helpers";
@@ -716,7 +717,7 @@ export function TeamHubView() {
                       className={`team-sort-btn ${sort.id === "branch" ? "is-sorted" : ""}`}
                       onClick={() => toggleSort("branch")}
                     >
-                      <span>{t("Branch")}</span>
+                      <span>{t("Branch · Added by")}</span>
                       {renderSortIcon("branch")}
                     </button>
                   </th>
@@ -767,7 +768,14 @@ export function TeamHubView() {
                         </Link>
                       </td>
                       <td>{member.roleName ?? "—"}</td>
-                      <td>{branchDisplayOf(member)}</td>
+                      <td>
+                        <RecordOwnershipCell
+                          branchNames={member.branchNames}
+                          branchName={branchDisplayOf(member)}
+                          addedBy={member.addedBy}
+                          fallbackActor="Owner"
+                        />
+                      </td>
                       <td>
                         <span className={`team-status-pill ${pill.className}`}>
                           {pill.label}
