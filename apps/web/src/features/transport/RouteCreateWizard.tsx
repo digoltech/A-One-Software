@@ -15,6 +15,7 @@ import { RecordPage, RecordSection } from "../../ui/RecordPage";
 import { StepProgress } from "../../ui/StepProgress";
 import { Button } from "../../ui/Button";
 import { ValidatedForm } from "../../ui/ValidatedForm";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { generateRouteCode } from "./route-code";
 import { RouteStopsTable } from "./RouteStopsTable";
 import { StopEditorDialog, type StopDraft } from "./StopEditorDialog";
@@ -161,7 +162,7 @@ export function RouteCreateWizard({
                       <span>
                         Agency <span className="record-required">*</span>
                       </span>
-                      <select
+                      <CustomSelect
                         required
                         value={agencyId}
                         onChange={(event) => setAgencyId(event.target.value)}
@@ -172,7 +173,7 @@ export function RouteCreateWizard({
                             {agency.name}
                           </option>
                         ))}
-                      </select>
+                      </CustomSelect>
                     </label>
                   )}
                   <label>

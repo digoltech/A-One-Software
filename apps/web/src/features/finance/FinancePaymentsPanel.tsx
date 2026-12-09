@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileText,
   LoaderCircle,
   Search,
   SlidersHorizontal,
@@ -33,6 +34,7 @@ import {
   type SortDirection,
 } from "./finance-format";
 import { FinanceSelectionBar, FinanceSortButton } from "./FinanceTableControls";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 type BranchOption = { id: string; name: string };
 type PeriodFilter = "" | "today" | "week" | "month";
@@ -399,15 +401,14 @@ export function FinancePaymentsPanel({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -442,7 +443,7 @@ export function FinancePaymentsPanel({
         role="group"
         aria-label="Payment filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${period && !from && !to ? "is-active" : ""}`}
           aria-label={t("Date filter")}
           value={period}
@@ -457,9 +458,9 @@ export function FinancePaymentsPanel({
           <option value="today">{t("Today")}</option>
           <option value="week">{t("This week")}</option>
           <option value="month">{t("This month")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${dueStatus ? "is-active" : ""}`}
           aria-label={t("Balance status")}
           value={dueStatus}
@@ -471,9 +472,9 @@ export function FinancePaymentsPanel({
           <option value="">{t("All statuses")}</option>
           <option value="due">{t("Due")}</option>
           <option value="paid">{t("Fully paid")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${method ? "is-active" : ""}`}
           aria-label={t("Payment method")}
           value={method}
@@ -486,10 +487,10 @@ export function FinancePaymentsPanel({
           <option value="CASH">{t("Cash")}</option>
           <option value="UPI">UPI</option>
           <option value="CARD">{t("Card")}</option>
-        </select>
+        </CustomSelect>
 
         {branches.length > 0 && (
-          <select
+          <CustomSelect
             className={`finance-dropdown ${branchId ? "is-active" : ""}`}
             aria-label={t("Branch")}
             value={branchId}
@@ -504,22 +505,19 @@ export function FinancePaymentsPanel({
                 {b.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         )}
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
-          {hasAdvancedFilter && (
-            <span className="finance-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -800,23 +798,27 @@ export function FinancePaymentsPanel({
                         <td>{formatInr(row.paidAmount)}</td>
                         <td>{formatInr(row.balance)}</td>
                         <td className="is-right">
-                          <div className="finance-row-actions">
+                          <div className="icon-actions-group">
                             {row.balance > 0.01 && canCollect && (
                               <button
                                 type="button"
-                                className="finance-pill-action is-green"
+                                className="icon-action-btn is-restore"
+                                title="Take payment"
+                                aria-label="Take payment"
                                 onClick={() => openPaymentModal(row)}
                               >
-                                <Translate text="Take payment" />
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             )}
                             {row.latestPayment && (
                               <Link
                                 prefetch={false}
                                 href={`/dashboard/finance/vouchers/${encodeURIComponent(row.latestPayment.id)}`}
-                                className="finance-pill-action"
+                                className="icon-action-btn is-view"
+                                title="Voucher"
+                                aria-label="Voucher"
                               >
-                                <Translate text="Voucher" />
+                                <FileText size={15} aria-hidden="true" />
                               </Link>
                             )}
                           </div>
@@ -862,23 +864,27 @@ export function FinancePaymentsPanel({
                             {formatInr(row.paidAmount)} ·{" "}
                             <Translate text="Due" /> {formatInr(row.balance)}
                           </span>
-                          <div className="finance-row-actions">
+                          <div className="icon-actions-group">
                             {row.balance > 0.01 && canCollect && (
                               <button
                                 type="button"
-                                className="finance-pill-action is-green"
+                                className="icon-action-btn is-restore"
+                                title="Take payment"
+                                aria-label="Take payment"
                                 onClick={() => openPaymentModal(row)}
                               >
-                                <Translate text="Take payment" />
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             )}
                             {row.latestPayment && (
                               <Link
                                 prefetch={false}
                                 href={`/dashboard/finance/vouchers/${encodeURIComponent(row.latestPayment.id)}`}
-                                className="finance-pill-action"
+                                className="icon-action-btn is-view"
+                                title="Voucher"
+                                aria-label="Voucher"
                               >
-                                <Translate text="Voucher" />
+                                <FileText size={15} aria-hidden="true" />
                               </Link>
                             )}
                           </div>

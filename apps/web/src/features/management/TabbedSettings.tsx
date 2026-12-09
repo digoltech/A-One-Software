@@ -1,63 +1,62 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Bell,
+  ArrowRight,
   Building2,
-  CircleUserRound,
-  Compass,
-  CreditCard,
-  Monitor,
-  ShieldCheck,
-  Rows3,
-  ScanEye,
-  Sparkles,
-  SunMoon,
-  Type,
-  Contrast,
-  PanelLeft,
-  ListFilter,
-  MousePointer2,
-  Link2,
-  RotateCcw,
+  Camera,
+  Check,
+  Mail,
+  MapPin,
+  Shield,
+  Upload,
+  Users,
 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
-import { replayWalkthrough } from "../walkthrough/WalkthroughController";
-import { ProfileWorkspace } from "../auth/components/ProfileWorkspace";
-import { AgencySettingsWorkspace } from "./SettingsWorkspace";
+import {
+  getAgencySettings,
+  getProfile,
+  saveAgencySettings,
+  saveProfile,
+  uploadAgencyAsset,
+} from "../auth/services/api-client";
 import { NotificationsPage } from "./NotificationsPage";
-import { BrowserPushSettingsNotice } from "./BrowserPushPrompt";
-import { LanguageSelector } from "../../i18n/LanguageSelector";
-import { useTranslations } from "../../i18n/LocaleProvider";
-import { PageHeader } from "../../ui/PageHeader";
-import { Card } from "../../ui/Card";
-import { SettingsHero } from "../../ui/SettingsHero";
-import { SectionHeader } from "../../ui/SectionHeader";
-import { AccessSettings } from "./AccessSettings";
-import "../../styles/settings-billing-access.css";
+import { BillingWorkspace } from "../billing/BillingWorkspace";
+import { CustomSelect } from "../../ui/CustomSelect";
+import { SubscriptionAdmin } from "./SubscriptionAdmin";
+import {
+  SettingsSecurityPanel,
+  type SecuritySubView,
+} from "./SettingsSecurityPanel";
+import {
+  loadGeneratedTranslations,
+  type Locale,
+} from "../../i18n/dictionaries";
+import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import "../../styles/settings-hub.css";
 
 type Tab =
   | "profile"
-  | "security"
   | "agency"
   | "ui"
+  | "security"
+  | "access"
   | "notifications"
-  | "billing"
-  | "access";
+  | "billing";
 
-function WorkspaceTourCard() {
-  return (
-    <Card className="settings-tour-card">
-      <span className="settings-tour-icon" aria-hidden="true"><Compass size={22} /></span>
-      <div className="settings-tour-copy">
-        <h2>Explore your workspace</h2>
-        <p>Take a guided tour of the pages and tools available to your role. You can revisit it whenever you need a refresher.</p>
-      </div>
-      <button type="button" className="button button-secondary" onClick={replayWalkthrough}>
-        <RotateCcw size={16} aria-hidden="true" /> Start guided tour
-      </button>
-    </Card>
-  );
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+function splitFullName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: parts[0] ?? "", lastName: "-" };
+  }
+  return {
+    firstName: parts[0],
+    lastName: parts.slice(1).join(" "),
+  };
 }
 
 export function SettingsWorkspace({
@@ -65,73 +64,71 @@ export function SettingsWorkspace({
 }: {
   initialTab?: Tab;
 }) {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const locale = useLocale();
   const t = useTranslations();
-  const [active, setActive] = useState<Tab>(initialTab);
-  const [density, setDensity] = useState("comfortable");
-  const [pageSize, setPageSize] = useState("20");
-  const [motion, setMotion] = useState("standard");
-  const [focus, setFocus] = useState("standard");
-  const [theme, setTheme] = useState("system");
-  const [fontSize, setFontSize] = useState("standard");
-  const [contrast, setContrast] = useState("standard");
-  const [sidebar, setSidebar] = useState("expanded");
-  const [tableStripes, setTableStripes] = useState("off");
-  const [rowHover, setRowHover] = useState("on");
-  const [linkStyle, setLinkStyle] = useState("standard");
-  const [notice, setNotice] = useState("");
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const restricted = ["SETUP_REQUIRED", "RESTRICTED"].includes(
-    user?.billingAccess ?? "",
+  const router = useRouter();
+
+  const userId = user?.id;
+  const agencyId = user?.agencyId;
+  const userRole = user?.role;
+  const userRoleName = user?.roleName;
+  const userPermissions = user?.permissions;
+
+  const canSeeAdvanced =
+    userRole === "AGENCY_ADMIN" ||
+    userRole === "BRANCH_ADMIN" ||
+    userRole === "ADMIN" ||
+    userRole === "SUPER_ADMIN";
+  const canEditAgency = Boolean(
+    userRole === "AGENCY_ADMIN" && userPermissions?.includes("agency:update"),
   );
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("digol-density");
-      const timer = window.setTimeout(() => {
-        setDensity(stored === "compact" ? "compact" : "comfortable");
-        setPageSize(localStorage.getItem("digol-table-size") ?? "20");
-        setMotion(localStorage.getItem("digol-motion") ?? "standard");
-        setFocus(localStorage.getItem("digol-focus") ?? "standard");
-        setTheme(localStorage.getItem("digol-theme") ?? "system");
-        setFontSize(localStorage.getItem("digol-font-size") ?? "standard");
-        setContrast(localStorage.getItem("digol-contrast") ?? "standard");
-        setSidebar(localStorage.getItem("digol-sidebar") === "collapsed" ? "collapsed" : "expanded");
-        setTableStripes(localStorage.getItem("digol-table-stripes") === "on" ? "on" : "off");
-        setRowHover(localStorage.getItem("digol-row-hover") === "off" ? "off" : "on");
-        setLinkStyle(localStorage.getItem("digol-link-style") === "underlined" ? "underlined" : "standard");
-      }, 0);
-      return () => window.clearTimeout(timer);
-    } catch {
-      /* Keep the default display preference. */
-    }
-  }, []);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      document.documentElement.dataset.theme =
-        theme === "system" ? (media.matches ? "dark" : "light") : theme;
-    };
-    apply();
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [theme]);
-  useEffect(() => {
-    const syncTheme = () => {
-      try {
-        const value = localStorage.getItem("digol-theme");
-        setTheme(value === "light" || value === "dark" ? value : "system");
-        setSidebar(localStorage.getItem("digol-sidebar") === "collapsed" ? "collapsed" : "expanded");
-      } catch {
-        /* Keep the current theme if browser storage is unavailable. */
-      }
-    };
-    window.addEventListener("storage", syncTheme);
-    window.addEventListener("digol-appearance", syncTheme);
-    return () => {
-      window.removeEventListener("storage", syncTheme);
-      window.removeEventListener("digol-appearance", syncTheme);
-    };
-  }, []);
+
+  const [active, setActive] = useState<Tab>(initialTab);
+  const [securitySubView, setSecuritySubView] =
+    useState<SecuritySubView>("overview");
+
+  // Profile form state (Screenshot 1)
+  const [fullName, setFullName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [email, setEmail] = useState("");
+  const [roleLabel, setRoleLabel] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileNotice, setProfileNotice] = useState("");
+  const [profileError, setProfileError] = useState("");
+
+  // Business form state (Screenshot 2)
+  const [agencyName, setAgencyName] = useState("");
+  const [gstNumber, setGstNumber] = useState("");
+  const [city, setCity] = useState("");
+  const [helpline, setHelpline] = useState("");
+  const [address, setAddress] = useState("");
+  const [ticketFooter, setTicketFooter] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [agencyExtras, setAgencyExtras] = useState({
+    email: null as string | null,
+    state: null as string | null,
+    country: null as string | null,
+    websiteUrl: null as string | null,
+    facebookUrl: null as string | null,
+    instagramUrl: null as string | null,
+    xUrl: null as string | null,
+    linkedinUrl: null as string | null,
+    signatureUrl: null as string | null,
+  });
+  const [agencyLoaded, setAgencyLoaded] = useState(false);
+  const [agencyBusy, setAgencyBusy] = useState("");
+  const [agencyNotice, setAgencyNotice] = useState("");
+  const [agencyError, setAgencyError] = useState("");
+
+  // Display / Appearance state (Screenshot 3)
+  const [draftLocale, setDraftLocale] = useState<Locale>(locale);
+  const [fontSize, setFontSize] = useState("large");
+  const [theme, setTheme] = useState("light");
+  const [displayNotice, setDisplayNotice] = useState("");
+
+  // Sync URL ?tab=...
   useEffect(() => {
     const current = new URL(window.location.href);
     if (!current.searchParams.has("tab")) {
@@ -139,434 +136,823 @@ export function SettingsWorkspace({
       window.history.replaceState(null, "", current.pathname + current.search);
     }
     const onPop = () => {
-      const tab = new URLSearchParams(window.location.search).get(
+      const nextTab = new URLSearchParams(window.location.search).get(
         "tab",
       ) as Tab | null;
-      setActive(
-        tab &&
-          [
-            "profile",
-            "security",
-            "agency",
-            "ui",
-            "notifications",
-            "billing",
-            "access",
-          ].includes(tab)
-          ? tab
-          : "profile",
-      );
+      if (
+        nextTab &&
+        [
+          "profile",
+          "agency",
+          "ui",
+          "security",
+          "access",
+          "notifications",
+          "billing",
+        ].includes(nextTab)
+      ) {
+        setActive(nextTab);
+      } else {
+        setActive("profile");
+      }
+      setSecuritySubView("overview");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [initialTab]);
-  function selectTab(tab: Tab) {
+
+  // Load saved local preferences
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const storedSize = localStorage.getItem("digol-font-size");
+        const storedTheme = localStorage.getItem("digol-theme");
+        const storedFooter = localStorage.getItem("aone-ticket-footer");
+        const storedPhoto = userId
+          ? localStorage.getItem(`aone-avatar-${userId}`)
+          : "";
+        if (storedSize) setFontSize(storedSize);
+        if (storedTheme) setTheme(storedTheme);
+        if (storedFooter !== null) setTicketFooter(storedFooter);
+        if (storedPhoto) setPhotoPreview(storedPhoto);
+      } catch {
+        /* ignore unavailable storage */
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [userId]);
+
+  // Keep draftLocale aligned when locale prop updates
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDraftLocale(locale), 0);
+    return () => window.clearTimeout(timer);
+  }, [locale]);
+
+  // Load Profile
+  useEffect(() => {
+    let activeFlag = true;
+    getProfile()
+      .then((res) => {
+        if (!activeFlag) return;
+        setFullName(`${res.firstName} ${res.lastName}`.trim());
+        setMobile(res.phone ?? "");
+        setEmail(res.email);
+        setRoleLabel(res.role.name ?? userRoleName ?? "");
+      })
+      .catch((cause) => {
+        if (activeFlag) {
+          setProfileError(
+            cause instanceof Error ? cause.message : "Unable to load profile.",
+          );
+        }
+      });
+    return () => {
+      activeFlag = false;
+    };
+  }, [userRoleName]);
+
+  // Load Agency Settings
+  useEffect(() => {
+    if (!agencyId) return;
+    let activeFlag = true;
+    getAgencySettings()
+      .then((agency) => {
+        if (!activeFlag) return;
+        setAgencyName(agency.name ?? "");
+        setGstNumber(agency.gstNumber ?? "");
+        setCity(agency.city ?? "");
+        setHelpline(agency.phone ?? "");
+        setAddress(agency.address ?? "");
+        setLogoUrl(agency.logoUrl ?? "");
+        setAgencyExtras({
+          email: agency.email ?? null,
+          state: agency.state ?? null,
+          country: agency.country ?? null,
+          websiteUrl: agency.websiteUrl ?? null,
+          facebookUrl: agency.facebookUrl ?? null,
+          instagramUrl: agency.instagramUrl ?? null,
+          xUrl: agency.xUrl ?? null,
+          linkedinUrl: agency.linkedinUrl ?? null,
+          signatureUrl: agency.signatureUrl ?? null,
+        });
+        setAgencyLoaded(true);
+      })
+      .catch((cause) => {
+        if (activeFlag) {
+          setAgencyError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load agency details.",
+          );
+          setAgencyLoaded(true);
+        }
+      });
+    return () => {
+      activeFlag = false;
+    };
+  }, [agencyId]);
+
+  const selectTab = (tab: Tab) => {
     setActive(tab);
+    setSecuritySubView("overview");
     const next = new URL(window.location.href);
     next.searchParams.set("tab", tab);
     window.history.pushState(null, "", next.pathname + next.search);
-  }
-  function applyPreference(key: string, value: string) {
-    if (key === "density") {
-      setDensity(value);
-      document.documentElement.dataset.density = value;
-    }
-    if (key === "table-size") {
-      setPageSize(value);
-      window.dispatchEvent(
-        new CustomEvent("digol-table-size", { detail: Number(value) }),
-      );
-    }
-    if (key === "motion") {
-      setMotion(value);
-      document.documentElement.dataset.motion = value;
-    }
-    if (key === "focus") {
-      setFocus(value);
-      document.documentElement.dataset.focus = value;
-    }
-    if (key === "theme") setTheme(value);
-    if (key === "font-size") {
-      setFontSize(value);
-      document.documentElement.dataset.fontSize = value;
-    }
-    if (key === "contrast") {
-      setContrast(value);
-      document.documentElement.dataset.contrast = value;
-    }
-    if (key === "sidebar") setSidebar(value);
-    if (key === "table-stripes") {
-      setTableStripes(value);
-      document.documentElement.dataset.tableStripes = value;
-    }
-    if (key === "row-hover") {
-      setRowHover(value);
-      document.documentElement.dataset.rowHover = value;
-    }
-    if (key === "link-style") {
-      setLinkStyle(value);
-      document.documentElement.dataset.linkStyle = value;
-    }
-    try {
-      localStorage.setItem(`digol-${key}`, value);
-      window.dispatchEvent(new Event("digol-appearance"));
-      setNotice(t("Display preference saved."));
-    } catch {
-      setNotice(
-        t(
-          "Preference applied for this session. Browser storage is unavailable.",
-        ),
-      );
-    }
-  }
-  function resetPreferences() {
-    const defaults = {
-      theme: "system",
-      "font-size": "standard",
-      contrast: "standard",
-      density: "comfortable",
-      "table-size": "20",
-      sidebar: "expanded",
-      "table-stripes": "off",
-      "row-hover": "on",
-      "link-style": "standard",
-      motion: "standard",
-      focus: "standard",
+  };
+
+  const handlePhotoUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) return;
+      setPhotoPreview(result);
+      if (userId) {
+        try {
+          localStorage.setItem(`aone-avatar-${userId}`, result);
+        } catch {
+          /* ignore quota error */
+        }
+      }
     };
-    Object.entries(defaults).forEach(([key, value]) => applyPreference(key, value));
-    setNotice(t("Display preferences restored to defaults."));
-  }
-  const tabs = [
-    { id: "profile" as const, label: "Profile", icon: CircleUserRound },
-    { id: "security" as const, label: "Security", icon: ShieldCheck },
-    ...(user?.agencyId
-      ? [{ id: "agency" as const, label: "Agency", icon: Building2 }]
-      : []),
-    { id: "ui" as const, label: "UI", icon: Monitor },
-    { id: "notifications" as const, label: "Notifications", icon: Bell },
-    ...(user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN"
-      ? [
-          {
-            id: "billing" as const,
-            label: "Subscription & billing",
-            icon: CreditCard,
-          },
-        ]
-      : []),
-    ...(user?.role === "AGENCY_ADMIN" || user?.role === "SUPER_ADMIN"
-      ? [{ id: "access" as const, label: "Advanced access", icon: ShieldCheck }]
-      : []),
-  ].filter(
-    (tab) =>
-      !restricted ||
-      ["profile", "security", "notifications", "billing"].includes(tab.id),
-  );
-  const visibleActive = tabs.some((tab) => tab.id === active)
-    ? active
-    : "profile";
-  useEffect(() => {
-    const container = tabsRef.current;
-    const selected = container?.querySelector<HTMLElement>(
-      '[role="tab"][aria-selected="true"]',
-    );
-    if (!container || !selected) return;
-    const containerBounds = container.getBoundingClientRect();
-    const selectedBounds = selected.getBoundingClientRect();
-    if (selectedBounds.left < containerBounds.left) {
-      container.scrollLeft += selectedBounds.left - containerBounds.left - 6;
-    } else if (selectedBounds.right > containerBounds.right) {
-      container.scrollLeft += selectedBounds.right - containerBounds.right + 6;
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+
+  const handleSaveProfile = async (event: FormEvent) => {
+    event.preventDefault();
+    setProfileBusy(true);
+    setProfileNotice("");
+    setProfileError("");
+    try {
+      const { firstName, lastName } = splitFullName(fullName);
+      const updated = await saveProfile({
+        firstName,
+        lastName,
+        phone: mobile.trim() || null,
+      });
+      setFullName(`${updated.firstName} ${updated.lastName}`.trim());
+      setMobile(updated.phone ?? "");
+      await refreshUser();
+      setProfileNotice(t("Preferences saved"));
+    } catch (cause) {
+      setProfileError(
+        cause instanceof Error ? cause.message : "Unable to save profile.",
+      );
+    } finally {
+      setProfileBusy(false);
     }
-  }, [visibleActive]);
-  useEffect(() => {
-    if (visibleActive === active) return;
-    const next = new URL(window.location.href);
-    next.searchParams.set("tab", visibleActive);
-    window.history.replaceState(null, "", next.pathname + next.search);
-  }, [active, visibleActive]);
-  return (
-    <div className="settings-page">
-      <PageHeader
-        eyebrow="SETTINGS"
-        title="Settings"
-        description="Manage your profile, security, agency, and workspace preferences."
+  };
+
+  const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      file.size > 1_048_576
+    ) {
+      setAgencyError("Choose a PNG, JPEG or WebP image under 1 MB.");
+      event.target.value = "";
+      return;
+    }
+    setAgencyBusy("logo");
+    setAgencyError("");
+    setAgencyNotice("");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const uploaded = await uploadAgencyAsset({
+        kind: "logo",
+        mimeType: file.type as "image/png" | "image/jpeg" | "image/webp",
+        base64: btoa(binary),
+      });
+      setLogoUrl(uploaded.url);
+    } catch (cause) {
+      setAgencyError(
+        cause instanceof Error ? cause.message : "Unable to upload logo.",
+      );
+    } finally {
+      setAgencyBusy("");
+      event.target.value = "";
+    }
+  };
+
+  const handleSaveBusiness = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canEditAgency) return;
+    setAgencyBusy("save");
+    setAgencyError("");
+    setAgencyNotice("");
+    try {
+      const saved = await saveAgencySettings({
+        ...agencyExtras,
+        name: agencyName.trim(),
+        gstNumber: gstNumber.trim().toUpperCase() || null,
+        city: city.trim() || null,
+        phone: helpline.trim() || null,
+        address: address.trim() || null,
+        logoUrl: logoUrl.trim() || null,
+      });
+      setAgencyName(saved.name ?? "");
+      setGstNumber(saved.gstNumber ?? "");
+      setCity(saved.city ?? "");
+      setHelpline(saved.phone ?? "");
+      setAddress(saved.address ?? "");
+      setLogoUrl(saved.logoUrl ?? "");
+      try {
+        localStorage.setItem("aone-ticket-footer", ticketFooter.trim());
+      } catch {
+        /* ignore */
+      }
+      setAgencyNotice(t("Preferences saved"));
+    } catch (cause) {
+      setAgencyError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save agency details.",
+      );
+    } finally {
+      setAgencyBusy("");
+    }
+  };
+
+  const handleSaveDisplay = () => {
+    try {
+      localStorage.setItem("digol-font-size", fontSize);
+      localStorage.setItem("digol-theme", theme);
+      document.documentElement.dataset.fontSize = fontSize;
+      const prefersDark = window.matchMedia(
+        "(prefers-color-scheme: dark)",
+      ).matches;
+      document.documentElement.dataset.theme =
+        theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+      window.dispatchEvent(new Event("digol-appearance"));
+    } catch {
+      /* ignore */
+    }
+    if (draftLocale !== locale) {
+      if (draftLocale !== "en") void loadGeneratedTranslations();
+      document.cookie = `digol_locale=${draftLocale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+      document.documentElement.lang = draftLocale;
+      router.refresh();
+    }
+    setDisplayNotice(t("Preferences saved"));
+  };
+
+  if (active === "notifications") {
+    return <NotificationsPage preferencesOnly />;
+  }
+
+  if (active === "billing") {
+    return userRole === "SUPER_ADMIN" ? (
+      <SubscriptionAdmin />
+    ) : (
+      <BillingWorkspace embedded />
+    );
+  }
+
+  // Dedicated full-screen Security sub-view (Password / Email / 2-step)
+  if (active === "security" && securitySubView !== "overview") {
+    return (
+      <SettingsSecurityPanel
+        subView={securitySubView}
+        onChangeSubView={setSecuritySubView}
       />
-      {visibleActive !== "notifications" && <BrowserPushSettingsNotice onOpen={() => selectTab("notifications")} />}
-      <div
-        ref={tabsRef}
-        className="workspace-tabs"
+    );
+  }
+
+  const subtitleByTab: Record<string, string> = {
+    profile: t("Your information"),
+    agency: t("Agency details"),
+    ui: t("Language, text size, colour"),
+    security: t("Password, email and two-step security"),
+    access: t("Only visible to authorized users"),
+  };
+
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "RO";
+
+  const gstValid = GSTIN_PATTERN.test(gstNumber.trim().toUpperCase());
+
+  return (
+    <div className="settings-hub">
+      <header className="settings-hub-header">
+        <div>
+          <h1>{t("Settings")}</h1>
+          <p className="settings-hub-subtitle">
+            {subtitleByTab[active] ?? t("Your information")}
+          </p>
+        </div>
+      </header>
+
+      {/* Segmented Pill Tabs */}
+      <nav
+        className="settings-pill-tabs"
         role="tablist"
         aria-label={t("Settings")}
       >
-        {tabs.map((tab, index) => (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "profile"}
+          className={`settings-pill-tab${active === "profile" ? " is-active" : ""}`}
+          onClick={() => selectTab("profile")}
+        >
+          {t("Profile")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "agency"}
+          className={`settings-pill-tab${active === "agency" ? " is-active" : ""}`}
+          onClick={() => selectTab("agency")}
+        >
+          {t("Business")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "ui"}
+          className={`settings-pill-tab${active === "ui" ? " is-active" : ""}`}
+          onClick={() => selectTab("ui")}
+        >
+          {t("Language & display")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "security"}
+          className={`settings-pill-tab${active === "security" ? " is-active" : ""}`}
+          onClick={() => selectTab("security")}
+        >
+          {t("Security")}
+        </button>
+        {canSeeAdvanced && (
           <button
-            key={tab.id}
-            id={`settings-tab-${tab.id}`}
             type="button"
             role="tab"
-            aria-selected={visibleActive === tab.id}
-            aria-controls="settings-panel"
-            tabIndex={visibleActive === tab.id ? 0 : -1}
-            onClick={() => selectTab(tab.id)}
-            onKeyDown={(event) => {
-              let next: number;
-              if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-              else if (event.key === "ArrowLeft")
-                next = (index - 1 + tabs.length) % tabs.length;
-              else if (event.key === "Home") next = 0;
-              else if (event.key === "End") next = tabs.length - 1;
-              else return;
-              event.preventDefault();
-              selectTab(tabs[next].id);
-              document.getElementById(`settings-tab-${tabs[next].id}`)?.focus();
-            }}
+            aria-selected={active === "access"}
+            className={`settings-pill-tab${active === "access" ? " is-active" : ""}`}
+            onClick={() => selectTab("access")}
           >
-            <tab.icon size={17} />
-            {t(tab.label)}
+            {t("Advanced")}
           </button>
-        ))}
-      </div>
-      <div
-        id="settings-panel"
-        role="tabpanel"
-        aria-labelledby={`settings-tab-${visibleActive}`}
-        tabIndex={0}
-      >
-        {(visibleActive === "profile" || visibleActive === "security") && (
-          <div className="settings-stack">
-            <SettingsHero
-              icon={visibleActive === "profile" ? CircleUserRound : ShieldCheck}
-              eyebrow="ACCOUNT"
-              title={visibleActive === "profile" ? "Profile" : "Security"}
-              description={
-                visibleActive === "profile"
-                  ? "Manage your personal details and account information."
-                  : "Protect your sign-in and manage your account email."
-              }
-            />
-            <ProfileWorkspace key={visibleActive} section={visibleActive} />
-            {visibleActive === "profile" && <WorkspaceTourCard />}
-          </div>
         )}
-        {visibleActive === "agency" && (
-          <AgencySettingsWorkspace section="agency" />
-        )}
-        {visibleActive === "billing" && (
-          <div className="settings-stack">
-            <SettingsHero
-              icon={CreditCard}
-              eyebrow="BILLING"
-              title="Subscription & billing"
-              description="Review your plan, renewal and payment status."
-            />
-            <AgencySettingsWorkspace section="billing" />
-          </div>
-        )}
-        {visibleActive === "notifications" && (
-          <NotificationsPage preferencesOnly />
-        )}
-        {visibleActive === "access" && (
-          <div className="settings-stack">
-            <SettingsHero
-              icon={ShieldCheck}
-              eyebrow="ACCESS CONTROL"
-              title="Advanced access"
-              description="Manage custom roles and review who can use your workspace."
-            />
-            <AccessSettings />
-            <WorkspaceTourCard />
-          </div>
-        )}
-        {visibleActive === "ui" && (
-          <div className="settings-stack">
-            <SettingsHero
-              icon={Monitor}
-              eyebrow="APPEARANCE"
-              title="UI"
-              description="Choose how the workspace looks and behaves on this device."
-            />
-            <Card className="preferences-card ui-preferences">
-              <SectionHeader
-                eyebrow={t("WORKSPACE PREFERENCES")}
-                title={t("Make the workspace yours")}
-                description={t(
-                  "Set how the whole workspace looks and behaves on this device.",
-                )}
+      </nav>
+
+      {/* Tab 1: Profile */}
+      {active === "profile" && (
+        <form
+          className="settings-card"
+          onSubmit={(event) => void handleSaveProfile(event)}
+        >
+          <div className="settings-avatar-row">
+            <span className="settings-avatar-circle" aria-hidden="true">
+              {photoPreview ? <img src={photoPreview} alt="" /> : initials}
+            </span>
+            <label className="settings-photo-btn">
+              <Camera size={15} aria-hidden="true" />
+              <span>{t("Change photo")}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handlePhotoUpload}
               />
-              <div className="ui-preference-group"><span>01</span><div><h3>Appearance</h3><p>Make content comfortable to read.</p></div></div>
-              <div className="preference-row">
-                <div>
-                  <strong>{t("Language")}</strong>
-                  <p>{t("Select the language used across the platform.")}</p>
-                </div>
-                <LanguageSelector />
-              </div>
-              <label className="preference-row">
-                <span>
-                  <SunMoon size={20} />
-                  <strong>{t("Theme")}</strong>
-                  <span className="preference-help">
-                    Use light, dark or your system appearance.
-                  </span>
-                </span>
-                <select
-                  value={theme}
-                  onChange={(event) =>
-                    applyPreference("theme", event.target.value)
-                  }
-                >
-                  <option value="system">System</option>
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span>
-                  <Type size={20} />
-                  <strong>Text size</strong>
-                  <span className="preference-help">
-                    Make workspace text easier to read.
-                  </span>
-                </span>
-                <select
-                  value={fontSize}
-                  onChange={(event) =>
-                    applyPreference("font-size", event.target.value)
-                  }
-                >
-                  <option value="standard">Standard</option>
-                  <option value="large">Large</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span>
-                  <Contrast size={20} />
-                  <strong>Contrast</strong>
-                  <span className="preference-help">
-                    Strengthen borders and secondary text.
-                  </span>
-                </span>
-                <select
-                  value={contrast}
-                  onChange={(event) =>
-                    applyPreference("contrast", event.target.value)
-                  }
-                >
-                  <option value="standard">Standard</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span><Link2 size={20} /><strong>Link style</strong><span className="preference-help">Underline links throughout the workspace.</span></span>
-                <select value={linkStyle} onChange={(event) => applyPreference("link-style", event.target.value)}>
-                  <option value="standard">Standard</option><option value="underlined">Underlined</option>
-                </select>
-              </label>
-              <div className="ui-preference-group"><span>02</span><div><h3>Layout & tables</h3><p>Choose how navigation and records appear.</p></div></div>
-              <label className="preference-row">
-                <span>
-                  <Rows3 size={20} />
-                  <strong>{t("Display density")}</strong>
-                  <span className="preference-help">
-                    {t("Adjust spacing in navigation, forms and tables.")}
-                  </span>
-                </span>
-                <select
-                  value={density}
-                  onChange={(event) =>
-                    applyPreference("density", event.target.value)
-                  }
-                >
-                  <option value="comfortable">{t("Comfortable")}</option>
-                  <option value="compact">{t("Compact")}</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span><PanelLeft size={20} /><strong>Sidebar</strong><span className="preference-help">Choose whether navigation starts expanded or collapsed.</span></span>
-                <select value={sidebar} onChange={(event) => applyPreference("sidebar", event.target.value)}>
-                  <option value="expanded">Expanded</option><option value="collapsed">Collapsed</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span>
-                  <Rows3 size={20} />
-                  <strong>{t("Default table rows")}</strong>
-                  <span className="preference-help">
-                    {t("Choose how many records appear on each table page.")}
-                  </span>
-                </span>
-                <select
-                  value={pageSize}
-                  onChange={(event) =>
-                    applyPreference("table-size", event.target.value)
-                  }
-                >
-                  {[10, 20, 50].map((count) => (
-                    <option value={count} key={count}>
-                      {count}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="preference-row">
-                <span><ListFilter size={20} /><strong>Alternating table rows</strong><span className="preference-help">Shade every other row to make records easier to scan.</span></span>
-                <select value={tableStripes} onChange={(event) => applyPreference("table-stripes", event.target.value)}>
-                  <option value="off">Off</option><option value="on">On</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span><MousePointer2 size={20} /><strong>Table row highlight</strong><span className="preference-help">Highlight a row when you point at it.</span></span>
-                <select value={rowHover} onChange={(event) => applyPreference("row-hover", event.target.value)}>
-                  <option value="on">On</option><option value="off">Off</option>
-                </select>
-              </label>
-              <div className="ui-preference-group"><span>03</span><div><h3>Interaction</h3><p>Adjust movement and keyboard navigation.</p></div></div>
-              <label className="preference-row">
-                <span>
-                  <Sparkles size={20} />
-                  <strong>{t("Motion")}</strong>
-                  <span className="preference-help">
-                    {t("Reduce decorative animation across the workspace.")}
-                  </span>
-                </span>
-                <select
-                  value={motion}
-                  onChange={(event) =>
-                    applyPreference("motion", event.target.value)
-                  }
-                >
-                  <option value="standard">{t("Standard")}</option>
-                  <option value="reduced">{t("Reduced")}</option>
-                </select>
-              </label>
-              <label className="preference-row">
-                <span>
-                  <ScanEye size={20} />
-                  <strong>{t("Focus visibility")}</strong>
-                  <span className="preference-help">
-                    {t("Make keyboard focus easier to see.")}
-                  </span>
-                </span>
-                <select
-                  value={focus}
-                  onChange={(event) =>
-                    applyPreference("focus", event.target.value)
-                  }
-                >
-                  <option value="standard">{t("Standard")}</option>
-                  <option value="enhanced">{t("Enhanced")}</option>
-                </select>
-              </label>
-              <div className="ui-preference-footer">
-                <p>Preferences are saved on this device and apply across the workspace.</p>
-                <button type="button" className="button button-secondary" onClick={resetPreferences}><RotateCcw size={16} /> Reset display preferences</button>
-              </div>
-              {notice && <p role="status">{notice}</p>}
-            </Card>
-            <WorkspaceTourCard />
+            </label>
           </div>
-        )}
-      </div>
+
+          <div className="settings-form-grid">
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="prof-name">
+                {t("Name")}
+              </label>
+              <div className="settings-input-wrap">
+                <input
+                  id="prof-name"
+                  type="text"
+                  className="settings-input"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="prof-mobile">
+                {t("Mobile")}
+              </label>
+              <div className="settings-input-wrap">
+                <span className="settings-input-prefix">+91</span>
+                <input
+                  id="prof-mobile"
+                  type="tel"
+                  className="settings-input"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="prof-email">
+                {t("Email")}
+              </label>
+              <div className="settings-input-wrap is-readonly">
+                <Mail
+                  size={16}
+                  className="settings-input-icon"
+                  aria-hidden="true"
+                />
+                <input
+                  id="prof-email"
+                  type="email"
+                  className="settings-input"
+                  value={email}
+                  readOnly
+                />
+              </div>
+              <button
+                type="button"
+                className="settings-field-link"
+                onClick={() => {
+                  selectTab("security");
+                  setSecuritySubView("email");
+                }}
+              >
+                {t("Open the Security tab to change email")}
+              </button>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="prof-role">
+                {t("Role")}
+              </label>
+              <div className="settings-input-wrap is-readonly">
+                <CustomSelect
+                  id="prof-role"
+                  className="settings-select"
+                  value={roleLabel || t("Owner")}
+                  disabled
+                >
+                  <option value={roleLabel || t("Owner")}>
+                    {roleLabel || t("Owner")}
+                  </option>
+                </CustomSelect>
+              </div>
+            </div>
+          </div>
+
+          {profileError && (
+            <p className="settings-feedback is-error" role="alert">
+              {profileError}
+            </p>
+          )}
+          {profileNotice && (
+            <p className="settings-feedback is-success" role="status">
+              {profileNotice}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="settings-primary-full"
+            disabled={profileBusy}
+          >
+            <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+            <span>{profileBusy ? t("Saving…") : t("Save")}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Tab 2: Business */}
+      {active === "agency" && (
+        <form
+          className="settings-card"
+          onSubmit={(event) => void handleSaveBusiness(event)}
+        >
+          <div className="settings-form-grid">
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="biz-name">
+                {t("Agency name")}
+              </label>
+              <div className="settings-input-wrap">
+                <input
+                  id="biz-name"
+                  type="text"
+                  className="settings-input"
+                  value={agencyName}
+                  disabled={!canEditAgency || !agencyLoaded}
+                  onChange={(e) => setAgencyName(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="biz-gst">
+                {t("GST number")}
+              </label>
+              <div
+                className={`settings-input-wrap${gstValid ? " is-valid" : ""}`}
+              >
+                <input
+                  id="biz-gst"
+                  type="text"
+                  className="settings-input"
+                  value={gstNumber}
+                  disabled={!canEditAgency || !agencyLoaded}
+                  onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
+                />
+                {gstValid && (
+                  <Check
+                    size={16}
+                    className="settings-valid-check"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="biz-city">
+                {t("Main city")}
+              </label>
+              <div className="settings-input-wrap">
+                <MapPin
+                  size={16}
+                  className="settings-input-icon"
+                  aria-hidden="true"
+                />
+                <input
+                  id="biz-city"
+                  type="text"
+                  className="settings-input"
+                  value={city}
+                  disabled={!canEditAgency || !agencyLoaded}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-field-label" htmlFor="biz-phone">
+                {t("Helpline number")}
+              </label>
+              <div className="settings-input-wrap">
+                <span className="settings-input-prefix">+91</span>
+                <input
+                  id="biz-phone"
+                  type="tel"
+                  className="settings-input"
+                  value={helpline}
+                  disabled={!canEditAgency || !agencyLoaded}
+                  onChange={(e) => setHelpline(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="settings-field-group">
+            <label className="settings-field-label" htmlFor="biz-address">
+              {t("Agency address")}
+            </label>
+            <div className="settings-textarea-wrap">
+              <textarea
+                id="biz-address"
+                className="settings-textarea"
+                value={address}
+                disabled={!canEditAgency || !agencyLoaded}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-field-group">
+            <label className="settings-field-label" htmlFor="biz-footer">
+              {t("Ticket footer text")}
+            </label>
+            <div className="settings-textarea-wrap">
+              <textarea
+                id="biz-footer"
+                className="settings-textarea"
+                value={ticketFooter}
+                disabled={!canEditAgency}
+                onChange={(e) => setTicketFooter(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <label className="settings-logo-dropzone">
+            {logoUrl ? (
+              <div className="settings-logo-preview">
+                <img src={logoUrl} alt={t("Agency name")} />
+                <span>{t("Change logo (PNG)")}</span>
+              </div>
+            ) : (
+              <>
+                <Upload size={18} aria-hidden="true" />
+                <span>
+                  {agencyBusy === "logo"
+                    ? t("Saving…")
+                    : t("Change logo (PNG)")}
+                </span>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!canEditAgency || agencyBusy === "logo"}
+              onChange={(e) => void handleLogoUpload(e)}
+            />
+          </label>
+
+          {agencyError && (
+            <p className="settings-feedback is-error" role="alert">
+              {agencyError}
+            </p>
+          )}
+          {agencyNotice && (
+            <p className="settings-feedback is-success" role="status">
+              {agencyNotice}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="settings-primary-full"
+            disabled={!canEditAgency || agencyBusy === "save"}
+          >
+            <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+            <span>{agencyBusy === "save" ? t("Saving…") : t("Save")}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Tab 3: Language & Display */}
+      {active === "ui" && (
+        <div className="settings-card">
+          <div className="settings-field-group">
+            <span className="settings-field-label">{t("Language")}</span>
+            <div className="settings-option-grid">
+              {[
+                { code: "hi" as Locale, label: "हिंदी", sub: "Hindi" },
+                { code: "gu" as Locale, label: "ગુજરાતી", sub: "Gujarati" },
+                { code: "en" as Locale, label: "English", sub: "अंग्रेज़ी" },
+              ].map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={`settings-lang-card${draftLocale === item.code ? " is-selected" : ""}`}
+                  onClick={() => {
+                    setDraftLocale(item.code);
+                    setDisplayNotice("");
+                  }}
+                >
+                  <div>
+                    <strong>{item.label}</strong>
+                    <small>{item.sub}</small>
+                  </div>
+                  {draftLocale === item.code && (
+                    <Check
+                      size={18}
+                      strokeWidth={2.5}
+                      className="settings-lang-check"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-field-group">
+            <span className="settings-field-label">{t("Text size")}</span>
+            <div className="settings-option-grid">
+              {[
+                { value: "standard", label: t("Normal") },
+                { value: "large", label: t("Large") },
+                { value: "largest", label: t("Largest") },
+              ].map((size) => (
+                <button
+                  key={size.value}
+                  type="button"
+                  className={`settings-segment-btn${fontSize === size.value ? " is-selected" : ""}`}
+                  onClick={() => {
+                    setFontSize(size.value);
+                    setDisplayNotice("");
+                  }}
+                >
+                  {size.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-field-group">
+            <span className="settings-field-label">{t("Colour (Theme)")}</span>
+            <div className="settings-option-grid">
+              {[
+                { value: "light", label: t("Light") },
+                { value: "dark", label: t("Dark") },
+                { value: "system", label: t("System") },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`settings-segment-btn${theme === opt.value ? " is-selected" : ""}`}
+                  onClick={() => {
+                    setTheme(opt.value);
+                    setDisplayNotice("");
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {displayNotice && (
+            <p className="settings-feedback is-success" role="status">
+              {displayNotice}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="settings-primary-full"
+            onClick={handleSaveDisplay}
+          >
+            <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+            <span>{t("Save")}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Tab 4: Security Overview */}
+      {active === "security" && (
+        <SettingsSecurityPanel
+          subView={securitySubView}
+          onChangeSubView={setSecuritySubView}
+        />
+      )}
+
+      {/* Tab 5: Advanced */}
+      {active === "access" && (
+        <div className="settings-list-card">
+          <Link href="/dashboard/team/roles" className="settings-nav-row">
+            <span className="settings-row-icon is-pink" aria-hidden="true">
+              <Shield size={18} />
+            </span>
+            <span className="settings-row-copy">
+              <strong>{t("Custom roles")}</strong>
+              <small>{t("Create or edit roles")}</small>
+            </span>
+            <ArrowRight
+              size={17}
+              className="settings-row-arrow"
+              aria-hidden="true"
+            />
+          </Link>
+
+          <Link href="/dashboard/team" className="settings-nav-row">
+            <span className="settings-row-icon is-pink" aria-hidden="true">
+              <Users size={18} />
+            </span>
+            <span className="settings-row-copy">
+              <strong>{t("Members & access")}</strong>
+              <small>{t("Who can do what")}</small>
+            </span>
+            <ArrowRight
+              size={17}
+              className="settings-row-arrow"
+              aria-hidden="true"
+            />
+          </Link>
+
+          <Link href="/dashboard/branches" className="settings-nav-row">
+            <span className="settings-row-icon is-pink" aria-hidden="true">
+              <Building2 size={18} />
+            </span>
+            <span className="settings-row-copy">
+              <strong>{t("Branches")}</strong>
+              <small>{t("Add or edit branches")}</small>
+            </span>
+            <ArrowRight
+              size={17}
+              className="settings-row-arrow"
+              aria-hidden="true"
+            />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

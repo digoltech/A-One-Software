@@ -445,3 +445,88 @@ export async function finishLoginMfa(token: string, code: string) {
     token: await createSession(context, false, true, prisma, new Date(), true),
   };
 }
+
+export async function changePasswordDirect(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  currentSessionId?: string,
+) {
+  const user = await checkPassword(userId, currentPassword);
+  if (await verifyPassword(newPassword, user.passwordHash)) {
+    fail("Choose a different new password");
+  }
+  const hash = await Bun.password.hash(newPassword, { algorithm: "argon2id" });
+  const revokedCount = await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash: hash },
+    });
+    const revoked = await tx.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
+    return revoked.count;
+  });
+  return { updated: true, revokedOtherSessions: revokedCount };
+}
+
+export async function listActiveSessions(
+  userId: string,
+  currentSessionId?: string,
+) {
+  const sessions = await prisma.session.findMany({
+    where: {
+      userId,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: [{ lastSeenAt: "desc" }, { createdAt: "desc" }],
+    take: 20,
+    select: {
+      id: true,
+      realm: true,
+      createdAt: true,
+      lastSeenAt: true,
+      expiresAt: true,
+    },
+  });
+  return sessions.map((session) => ({
+    ...session,
+    current: Boolean(currentSessionId && session.id === currentSessionId),
+  }));
+}
+
+export async function revokeOtherSessions(
+  userId: string,
+  currentSessionId?: string,
+) {
+  const result = await prisma.session.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+      ...(currentSessionId ? { id: { not: currentSessionId } } : {}),
+    },
+    data: { revokedAt: new Date() },
+  });
+  return { revokedCount: result.count };
+}
+
+export async function revokeSessionById(
+  userId: string,
+  sessionId: string,
+  currentSessionId?: string,
+) {
+  if (currentSessionId && sessionId === currentSessionId) {
+    fail("Use Sign out to end your current session");
+  }
+  const updated = await prisma.session.updateMany({
+    where: { id: sessionId, userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  return { revokedCount: updated.count };
+}

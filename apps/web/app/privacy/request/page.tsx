@@ -11,6 +11,7 @@ import { PublicLayout } from "../../../src/ui/PublicLayout";
 import { Button } from "../../../src/ui/Button";
 import { Card } from "../../../src/ui/Card";
 import { Input } from "../../../src/ui/Input";
+import { CustomSelect } from "../../../src/ui/CustomSelect";
 
 export default function PublicPrivacyRequestPage() {
   const [type, setType] = useState<"ACCESS" | "ERASURE">("ACCESS");
@@ -73,7 +74,7 @@ export default function PublicPrivacyRequestPage() {
         <form className="public-privacy-form" onSubmit={submit}>
           <label>
             <Translate text={"Request type"} />
-            <select
+            <CustomSelect
               value={type}
               onChange={(event) =>
                 setType(event.target.value as "ACCESS" | "ERASURE")
@@ -85,7 +86,7 @@ export default function PublicPrivacyRequestPage() {
               <option value="ERASURE">
                 <Translate text={"Request deletion"} />
               </option>
-            </select>
+            </CustomSelect>
           </label>
           <Input
             label="Passenger name"

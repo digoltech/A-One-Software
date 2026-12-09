@@ -18,6 +18,7 @@ import "../styles/table-sort.css";
 import { useMobileViewport } from "./useMobileViewport";
 import { useTranslations } from "../i18n/LocaleProvider";
 import { mobileRowCells } from "./mobile-record-fields";
+import { CustomSelect } from "./CustomSelect";
 
 export function SortHeader({
   children,
@@ -171,7 +172,7 @@ export function SortableTable({
       <div className="mobile-record-list">
         <label className="mobile-record-sort">
           {t("Sort by")}
-          <select
+          <CustomSelect
             value={sort?.column ?? ""}
             onChange={(event) =>
               setSort(
@@ -190,12 +191,12 @@ export function SortableTable({
                 {header}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </label>
         {sort && (
           <label className="mobile-record-sort">
             {t("Order by")}
-            <select
+            <CustomSelect
               value={sort.direction}
               onChange={(event) =>
                 setSort({
@@ -206,7 +207,7 @@ export function SortableTable({
             >
               <option value="asc">{t("Ascending")}</option>
               <option value="desc">{t("Descending")}</option>
-            </select>
+            </CustomSelect>
           </label>
         )}
         {elements(body?.props.children).map((row, index) => (

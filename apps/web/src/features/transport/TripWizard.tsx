@@ -16,6 +16,7 @@ import {
 import { RecordSkeleton } from "../../ui/Skeleton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { LocationInput } from "../../ui/LocationInput";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   completeTripDraft,
@@ -1267,7 +1268,7 @@ export function TripWizard({
             {user?.role === "SUPER_ADMIN" && agencies.length > 1 && (
               <label className="twiz-field">
                 <span className="twiz-field-label">Agency</span>
-                <select
+                <CustomSelect
                   name="agencyId"
                   className="twiz-control"
                   value={draft.agencyId}
@@ -1282,7 +1283,7 @@ export function TripWizard({
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
             )}
 
@@ -1321,7 +1322,7 @@ export function TripWizard({
 
               <label className="twiz-field">
                 <span className="twiz-field-label">Branch</span>
-                <select
+                <CustomSelect
                   name="branchId"
                   className={`twiz-control ${issueFor("branchId") ? "is-invalid" : ""}`}
                   value={draft.branchId}
@@ -1333,7 +1334,7 @@ export function TripWizard({
                       {branch.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
                 {issueFor("branchId") && (
                   <span className="twiz-field-error">
                     {issueFor("branchId")}
@@ -1386,7 +1387,7 @@ export function TripWizard({
 
               <label className="twiz-field">
                 <span className="twiz-field-label">Or choose route</span>
-                <select
+                <CustomSelect
                   name="routeId"
                   className="twiz-control"
                   value={draft.routeMode === "existing" ? draft.routeId : ""}
@@ -1398,7 +1399,7 @@ export function TripWizard({
                       {r.source} → {r.destination || r.name}
                     </option>
                   ))}
-                </select>
+                </CustomSelect>
               </label>
             </div>
 
@@ -1537,7 +1538,7 @@ export function TripWizard({
                             </label>
                             <label className="twiz-field">
                               <span className="twiz-field-label">Type</span>
-                              <select
+                              <CustomSelect
                                 className="twiz-control"
                                 value={stop.kind}
                                 onChange={(e) =>
@@ -1549,7 +1550,7 @@ export function TripWizard({
                                 <option value="HOTEL">Hotel / stay</option>
                                 <option value="ACTIVITY">Activity</option>
                                 <option value="OTHER">Other</option>
-                              </select>
+                              </CustomSelect>
                             </label>
                             <label className="twiz-field">
                               <span className="twiz-field-label">City</span>
@@ -1702,7 +1703,7 @@ export function TripWizard({
               <div className="twiz-grid-2">
                 <label className="twiz-field">
                   <span className="twiz-field-label">Package status</span>
-                  <select
+                  <CustomSelect
                     className="twiz-control"
                     value={draft.status}
                     onChange={(e) => setField("status", e.target.value)}
@@ -1711,7 +1712,7 @@ export function TripWizard({
                     <option value="IN_PROGRESS">In progress</option>
                     <option value="COMPLETED">Completed</option>
                     <option value="CANCELLED">Cancelled</option>
-                  </select>
+                  </CustomSelect>
                 </label>
                 <div className="twiz-info-banner" role="note">
                   <Info size={16} aria-hidden="true" />

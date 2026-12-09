@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LoaderCircle,
   RotateCcw,
   Search,
@@ -32,6 +33,7 @@ import {
   CancellationChargePicker,
   type CancellationCharge,
 } from "./CancellationChargePicker";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   CancellationDetailModal,
   type CancellationDetail,
@@ -618,15 +620,14 @@ export function CancellationRequests({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -661,7 +662,7 @@ export function CancellationRequests({
         role="group"
         aria-label="Cancellation filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${statusChip !== "ALL" ? "is-active" : ""}`}
           aria-label={t("Status filter")}
           value={statusChip}
@@ -674,9 +675,9 @@ export function CancellationRequests({
           <option value="PENDING">{t("Pending")}</option>
           <option value="APPROVED">{t("Approved")}</option>
           <option value="REJECTED">{t("Rejected")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${dateChip ? "is-active" : ""}`}
           aria-label={t("Date filter")}
           value={dateChip}
@@ -688,9 +689,9 @@ export function CancellationRequests({
           <option value="">{t("All dates")}</option>
           <option value="week">{t("This week")}</option>
           <option value="month">{t("This month")}</option>
-        </select>
+        </CustomSelect>
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${branchFilter ? "is-active" : ""}`}
           aria-label={t("Branch")}
           value={branchFilter}
@@ -705,18 +706,18 @@ export function CancellationRequests({
               {name}
             </option>
           ))}
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || branchFilter || statusChip !== "ALL" || dateChip ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || branchFilter || statusChip !== "ALL" || dateChip ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -964,16 +965,18 @@ export function CancellationRequests({
                           </span>
                         </td>
                         <td className="is-right">
-                          <div className="finance-row-actions">
+                          <div className="icon-actions-group">
                             {row.statusKey === "PENDING" &&
                               canReview &&
                               row.requestId && (
                                 <button
                                   type="button"
-                                  className="finance-pill-action is-green"
+                                  className="icon-action-btn is-restore"
+                                  title="Review"
+                                  aria-label="Review"
                                   onClick={() => openReviewModal(row)}
                                 >
-                                  <Translate text="Review" />
+                                  <Check size={15} aria-hidden="true" />
                                 </button>
                               )}
                             {row.statusKey === "APPROVED" &&
@@ -981,16 +984,20 @@ export function CancellationRequests({
                               canRefund && (
                                 <button
                                   type="button"
-                                  className="finance-pill-action is-green"
+                                  className="icon-action-btn is-soft-brand"
+                                  title="Issue refund"
+                                  aria-label="Issue refund"
                                   onClick={() => openRefundModal(row)}
                                 >
-                                  <Translate text="Issue refund" />
+                                  <RotateCcw size={15} aria-hidden="true" />
                                 </button>
                               )}
                             {(row.request || row.activity) && (
                               <button
                                 type="button"
-                                className="finance-pill-action"
+                                className="icon-action-btn is-view"
+                                title="Details"
+                                aria-label="Details"
                                 onClick={() => {
                                   if (row.request) {
                                     setDetail({
@@ -1005,7 +1012,7 @@ export function CancellationRequests({
                                   }
                                 }}
                               >
-                                <Translate text="Details" />
+                                <Eye size={15} aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -1331,7 +1338,7 @@ export function CancellationRequests({
               <span>
                 <Translate text="Method" />
               </span>
-              <select
+              <CustomSelect
                 value={refundMethod}
                 onChange={(event) =>
                   setRefundMethod(event.target.value as FinanceMethod)
@@ -1341,7 +1348,7 @@ export function CancellationRequests({
                 <option value="CASH">Cash</option>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="CARD">Card</option>
-              </select>
+              </CustomSelect>
             </div>
 
             <div className="finance-modal-field">

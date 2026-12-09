@@ -85,15 +85,14 @@ export function FinanceSelectionBar({
         <div className="finance-bulk-wrap" ref={menuRef}>
           <button
             type="button"
-            className="finance-bulk-btn"
+            className="icon-action-btn"
             disabled={selectedCount === 0 || exporting}
             aria-expanded={menuOpen}
+            title="Download selected"
+            aria-label="Download selected"
             onClick={() => setMenuOpen((curr) => !curr)}
           >
-            <Download size={14} aria-hidden="true" />
-            <span>
-              <Translate text="Download selected" />
-            </span>
+            <Download size={15} aria-hidden="true" />
           </button>
           {menuOpen && (
             <div className="finance-download-menu" role="menu">
@@ -133,14 +132,13 @@ export function FinanceSelectionBar({
 
         <button
           type="button"
-          className="finance-bulk-btn"
+          className="icon-action-btn"
           disabled={selectedCount === 0}
+          title="Clear selection"
+          aria-label="Clear selection"
           onClick={onClearSelection}
         >
-          <X size={14} aria-hidden="true" />
-          <span>
-            <Translate text="Clear selection" />
-          </span>
+          <X size={15} aria-hidden="true" />
         </button>
       </div>
     </div>

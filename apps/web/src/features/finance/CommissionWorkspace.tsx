@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -22,6 +23,7 @@ import { useFormattingLocale } from "../../i18n/format-client";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { useModalFocus } from "../../ui/useModalFocus";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getBranches,
@@ -874,15 +876,14 @@ export function CommissionWorkspace({
         <div className="finance-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="finance-soft-pink-btn"
+            className="icon-action-btn is-lg is-soft-brand"
             disabled={exporting}
             aria-expanded={downloadOpen}
+            title={exporting ? "Downloading…" : "Download"}
+            aria-label={exporting ? "Downloading…" : "Download"}
             onClick={() => setDownloadOpen((current) => !current)}
           >
-            <Download size={15} aria-hidden="true" />
-            <span>
-              <Translate text={exporting ? "Downloading…" : "Download"} />
-            </span>
+            <Download size={17} aria-hidden="true" />
           </button>
           {downloadOpen && (
             <div className="finance-download-menu" role="menu">
@@ -917,7 +918,7 @@ export function CommissionWorkspace({
         role="group"
         aria-label="Commission filters"
       >
-        <select
+        <CustomSelect
           className={`finance-dropdown ${selectedMonth && !customFrom && !customTo ? "is-active" : ""}`}
           aria-label={t("Month")}
           value={selectedMonth}
@@ -934,10 +935,10 @@ export function CommissionWorkspace({
             </option>
           ))}
           <option value="">{t("All months")}</option>
-        </select>
+        </CustomSelect>
 
         {!selfOnly && scopeBranches.length > 0 && (
-          <select
+          <CustomSelect
             className={`finance-dropdown ${branchId ? "is-active" : ""}`}
             aria-label={t("Branch")}
             value={branchId}
@@ -952,10 +953,10 @@ export function CommissionWorkspace({
                 {branch.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         )}
 
-        <select
+        <CustomSelect
           className={`finance-dropdown ${statusFilter ? "is-active" : ""}`}
           aria-label={t("Status")}
           value={statusFilter}
@@ -967,21 +968,18 @@ export function CommissionWorkspace({
           <option value="">{t("All statuses")}</option>
           <option value="PENDING">{t("Pending")}</option>
           <option value="SETTLED">{t("Settled")}</option>
-        </select>
+        </CustomSelect>
 
         <button
           type="button"
-          className={`finance-more-button ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || hasAdvancedFilter ? "is-active" : ""}`}
           aria-expanded={filterOpen}
+          title="Filter"
+          aria-label="Filter"
+          style={{ marginLeft: "auto" }}
           onClick={() => setFilterOpen((current) => !current)}
         >
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          <span>
-            <Translate text="More" />
-          </span>
-          {hasAdvancedFilter && (
-            <span className="finance-filter-dot" aria-hidden="true" />
-          )}
+          <SlidersHorizontal size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -992,7 +990,7 @@ export function CommissionWorkspace({
               <span>
                 <Translate text="Agency" />
               </span>
-              <select
+              <CustomSelect
                 value={agencyId}
                 onChange={(event) => {
                   setAgencyId(event.target.value);
@@ -1005,7 +1003,7 @@ export function CommissionWorkspace({
                     {a.name}
                   </option>
                 ))}
-              </select>
+              </CustomSelect>
             </label>
           )}
           <label>
@@ -1038,7 +1036,7 @@ export function CommissionWorkspace({
             <span>
               <Translate text="View" />
             </span>
-            <select
+            <CustomSelect
               value={viewMode}
               onChange={(event) => {
                 setViewMode(event.target.value as "summary" | "settled");
@@ -1049,7 +1047,7 @@ export function CommissionWorkspace({
             >
               <option value="summary">{t("Commission summary")}</option>
               <option value="settled">{t("Settlement history")}</option>
-            </select>
+            </CustomSelect>
           </label>
         </div>
       )}
@@ -1278,19 +1276,20 @@ export function CommissionWorkspace({
                             <td className="is-right">
                               <button
                                 type="button"
-                                className={`finance-pill-action ${row.statusKey === "PENDING" ? "is-green" : ""}`}
+                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
+                                title={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
+                                aria-label={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
                                 onClick={() => void beginSettlement(row)}
                               >
-                                <Wallet size={13} aria-hidden="true" />
-                                <span>
-                                  <Translate
-                                    text={
-                                      row.statusKey === "PENDING"
-                                        ? "Settle"
-                                        : "Adjust"
-                                    }
-                                  />
-                                </span>
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             </td>
                           )}
@@ -1346,16 +1345,20 @@ export function CommissionWorkspace({
                               <span>{row.bookingCount} bookings</span>
                               <button
                                 type="button"
-                                className={`finance-pill-action ${row.statusKey === "PENDING" ? "is-green" : ""}`}
+                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
+                                title={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
+                                aria-label={
+                                  row.statusKey === "PENDING"
+                                    ? "Settle"
+                                    : "Adjust"
+                                }
                                 onClick={() => void beginSettlement(row)}
                               >
-                                <Translate
-                                  text={
-                                    row.statusKey === "PENDING"
-                                      ? "Settle"
-                                      : "Adjust"
-                                  }
-                                />
+                                <Wallet size={15} aria-hidden="true" />
                               </button>
                             </div>
                           )}
@@ -1548,10 +1551,12 @@ export function CommissionWorkspace({
                       <td className="is-right">
                         <button
                           type="button"
-                          className="finance-pill-action"
+                          className="icon-action-btn is-view"
+                          title="Details"
+                          aria-label="Details"
                           onClick={() => setSelectedSettlement(r)}
                         >
-                          <Translate text="Details" />
+                          <Eye size={15} aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -1665,7 +1670,7 @@ export function CommissionWorkspace({
                 <div className="commission-rule-row">
                   <label>
                     Commission type
-                    <select
+                    <CustomSelect
                       value={mode}
                       onChange={(e) => {
                         setMode(e.target.value as typeof mode);
@@ -1676,7 +1681,7 @@ export function CommissionWorkspace({
                         Percentage of eligible sales
                       </option>
                       <option value="AMOUNT">Manual total amount</option>
-                    </select>
+                    </CustomSelect>
                   </label>
                   <label>
                     {mode === "PERCENTAGE"
@@ -1746,7 +1751,7 @@ export function CommissionWorkspace({
                   </label>
                   <label>
                     Payment method
-                    <select
+                    <CustomSelect
                       value={method}
                       onChange={(e) =>
                         setMethod(e.target.value as typeof method)
@@ -1757,7 +1762,7 @@ export function CommissionWorkspace({
                       <option value="CASH">Cash</option>
                       <option value="CARD">Card</option>
                       <option value="OTHER">Other</option>
-                    </select>
+                    </CustomSelect>
                   </label>
                   <label className="wide">
                     Payment reference (optional)

@@ -1,9 +1,10 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
-import { Bell, Mail, Monitor, ShieldCheck, Save } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowLeft, Check } from "lucide-react";
 import {
   notificationCategories,
-  notificationCategoryLabels,
   type NotificationCategory,
   type NotificationPreferences,
 } from "@traos/shared";
@@ -11,7 +12,6 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   getNotificationPreferences,
   saveNotificationPreferences,
-  sendTestEmailNotification,
 } from "../auth/services/api-client";
 import {
   enableBrowserPush,
@@ -21,10 +21,8 @@ import {
   rememberBrowserPushEnabled,
   type PushConfig,
 } from "./notification-client";
-import { Card } from "../../ui/Card";
-import { RecordSkeleton } from "../../ui/Skeleton";
-import { SettingsHero } from "../../ui/SettingsHero";
-import "../../styles/notification-settings.css";
+import { useTranslations } from "../../i18n/LocaleProvider";
+import "../../styles/notifications-hub.css";
 
 function normalize(value: NotificationPreferences) {
   return {
@@ -38,8 +36,53 @@ function normalize(value: NotificationPreferences) {
     ) as Record<NotificationCategory, { email: boolean; browser: boolean }>,
   };
 }
+
+type PrefRowSpec = {
+  id: string;
+  titleKey: string;
+  subtitleKey: string;
+  primaryKey: NotificationCategory;
+  syncedKeys: NotificationCategory[];
+};
+
+const PREFERENCE_ROWS: PrefRowSpec[] = [
+  {
+    id: "bookings",
+    titleKey: "New bookings",
+    subtitleKey: "On every ticket",
+    primaryKey: "bookings",
+    syncedKeys: ["bookings"],
+  },
+  {
+    id: "payments",
+    titleKey: "Payments & refunds",
+    subtitleKey: "Due amounts, approvals",
+    primaryKey: "payments",
+    syncedKeys: ["payments", "cancellationRequests", "cancellationResults"],
+  },
+  {
+    id: "tourPackages",
+    titleKey: "Tour packages",
+    subtitleKey: "Almost full, cancelled",
+    primaryKey: "tourPackages",
+    syncedKeys: ["tourPackages"],
+  },
+  {
+    id: "team",
+    titleKey: "Team",
+    subtitleKey: "New member, invitation",
+    primaryKey: "team",
+    syncedKeys: ["team"],
+  },
+];
+
 export function NotificationSettings() {
+  const t = useTranslations();
   const { user } = useAuth();
+  const userId = user?.id;
+  const userRole = user?.role;
+  const userPermissions = user?.permissions;
+
   const [preferences, setPreferences] = useState<ReturnType<
     typeof normalize
   > | null>(null);
@@ -49,31 +92,15 @@ export function NotificationSettings() {
     "loading" | "unsupported" | "blocked" | "enabled" | "disabled"
   >("loading");
   const [busy, setBusy] = useState("");
-  const [emailWait, setEmailWait] = useState(0);
-  const [emailUntil, setEmailUntil] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [dirty, setDirty] = useState(false);
+
   const refreshDevice = useCallback(async () => {
     const result = await inspectBrowserPush();
     setConfig(result.config);
     setDevice(result.state === "unavailable" ? "disabled" : result.state);
   }, []);
-  useEffect(() => {
-    const update = () => {
-      try {
-        const until = Number(
-          localStorage.getItem(`digol-test-email-until-${user?.id}`) ?? 0,
-        );
-        setEmailWait(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
-      } catch {
-        setEmailWait(Math.max(0, Math.ceil((emailUntil - Date.now()) / 1000)));
-      }
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [user?.id, emailUntil]);
+
   useEffect(() => {
     let active = true;
     getNotificationPreferences()
@@ -82,13 +109,22 @@ export function NotificationSettings() {
       })
       .catch((cause) => {
         if (active) {
-          setError(cause.message);
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load preferences.",
+          );
           setPreferencesFailed(true);
         }
       });
+
     const refresh = () => {
       void refreshDevice().catch((cause) => {
-        if (active) setError(cause.message);
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : "Unable to check device.",
+          );
+        }
       });
     };
     refresh();
@@ -98,12 +134,80 @@ export function NotificationSettings() {
       window.removeEventListener("focus", refresh);
     };
   }, [refreshDevice]);
-  async function action(name: string, work: () => Promise<void>) {
-    setBusy(name);
+
+  const allowedKeys: NotificationCategory[] =
+    config?.categories ??
+    notificationCategories.filter((key) => {
+      if (
+        key === "bookings" ||
+        key === "tourPackages" ||
+        key === "team" ||
+        key === "cancellationResults"
+      ) {
+        return true;
+      }
+      if (key === "cancellationRequests") {
+        return Boolean(
+          userRole !== "AGENT" && userPermissions?.includes("finance:cancel"),
+        );
+      }
+      return userRole === "AGENCY_ADMIN";
+    });
+
+  const isRowChecked = (row: PrefRowSpec, channel: "browser" | "email") => {
+    if (!preferences) return false;
+    const targetKey =
+      row.id === "payments" && !allowedKeys.includes("payments")
+        ? allowedKeys.includes("cancellationRequests")
+          ? "cancellationRequests"
+          : "cancellationResults"
+        : row.primaryKey;
+    return Boolean(preferences.categories[targetKey]?.[channel]);
+  };
+
+  const toggleRow = (
+    row: PrefRowSpec,
+    channel: "browser" | "email",
+    checked: boolean,
+  ) => {
+    setPreferences((current) => {
+      if (!current) return current;
+      const nextCategories = { ...current.categories };
+      for (const key of row.syncedKeys) {
+        if (allowedKeys.includes(key)) {
+          nextCategories[key] = {
+            ...nextCategories[key],
+            [channel]: checked,
+          };
+        }
+      }
+      return {
+        ...current,
+        [channel]:
+          checked ||
+          Object.values(nextCategories).some((entry) => entry[channel]),
+        categories: nextCategories,
+      };
+    });
+    setMessage("");
+    setError("");
+  };
+
+  const handleSave = async () => {
+    if (!preferences) return;
+    setBusy("save");
     setError("");
     setMessage("");
     try {
-      await work();
+      const categories = Object.fromEntries(
+        allowedKeys.map((key) => [key, preferences.categories[key]]),
+      );
+      const saved = await saveNotificationPreferences({
+        ...preferences,
+        categories,
+      });
+      setPreferences(normalize(saved));
+      setMessage(t("Preferences saved"));
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -113,80 +217,45 @@ export function NotificationSettings() {
     } finally {
       setBusy("");
     }
-  }
-  const relevant =
-    config?.categories ??
-    notificationCategories.filter(
-      (key) =>
-        key === "bookings" ||
-        key === "cancellationResults" ||
-        (key === "cancellationRequests"
-          ? user?.permissions.includes("finance:cancel")
-          : user?.role === "AGENCY_ADMIN"),
-    );
-  const master = (key: "email" | "browser" | "inApp", value: boolean) => {
-    setPreferences((current) =>
-      current ? { ...current, [key]: value } : current,
-    );
-    setDirty(true);
-    setMessage("");
   };
-  const category = (
-    key: NotificationCategory,
-    channel: "email" | "browser",
-    value: boolean,
-  ) => {
-    setPreferences((current) =>
-      current
-        ? {
-            ...current,
-            categories: {
-              ...current.categories,
-              [key]: { ...current.categories[key], [channel]: value },
-            },
-          }
-        : current,
-    );
-    setDirty(true);
+
+  const handleEnableDevice = async () => {
+    if (!config) {
+      setError("Browser notifications are not available on this device yet.");
+      return;
+    }
+    setBusy("device");
+    setError("");
     setMessage("");
-  };
-  const save = () =>
-    action("save", async () => {
-      if (!preferences) return;
-      const categories = Object.fromEntries(
-        relevant.map((key) => [key, preferences.categories[key]]),
-      );
-      setPreferences(
-        normalize(
-          await saveNotificationPreferences({ ...preferences, categories }),
-        ),
-      );
-      setDirty(false);
-      setMessage("Notification preferences saved.");
-    });
-  const enable = () =>
-    action("device", async () => {
-      if (!config)
-        throw new Error(
-          "Browser notifications are not available on this device yet.",
-        );
-      try {
-        await enableBrowserPush(config);
-      } catch (cause) {
-        if (Notification.permission === "denied") setDevice("blocked");
-        throw cause;
-      }
+    try {
+      await enableBrowserPush(config);
       setPreferences((current) =>
         current ? { ...current, browser: true } : current,
       );
       await refreshDevice();
-      if (user) rememberBrowserPushEnabled(user.id);
-      setMessage(
-        "This device is enabled. Save any other preference changes below.",
+      if (userId) rememberBrowserPushEnabled(userId);
+    } catch (cause) {
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "denied"
+      ) {
+        setDevice("blocked");
+      }
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to enable phone notifications on this device.",
       );
-    });
-  const disable = () =>
-    action("device", async () => {
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const handleDisableDevice = async () => {
+    setBusy("device");
+    setError("");
+    setMessage("");
+    try {
       const registration = await navigator.serviceWorker.getRegistration(
         "/notifications-sw.js",
       );
@@ -200,245 +269,188 @@ export function NotificationSettings() {
         await subscription.unsubscribe();
       }
       await refreshDevice();
-      if (user) forgetBrowserPushEnabled(user.id);
-      setMessage(
-        "Notifications are disabled on this device. Your other devices and preferences are unchanged.",
+      if (userId) forgetBrowserPushEnabled(userId);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to disable phone notifications on this device.",
       );
-    });
-  const test = () =>
-    action("test", async () => {
-      const registration = await navigator.serviceWorker.getRegistration(
-        "/notifications-sw.js",
-      );
-      const subscription = await registration?.pushManager.getSubscription();
-      if (!subscription) throw new Error("Enable this device first.");
-      await pushRequest("/test", { endpoint: subscription.endpoint });
-      setMessage(
-        "Test notification queued. Browser and system settings may affect its arrival.",
-      );
-    });
-  const testEmail = () =>
-    action("test-email", async () => {
-      const result = await sendTestEmailNotification();
-      const until = Date.now() + result.retryAfterSeconds * 1000;
-      setEmailWait(result.retryAfterSeconds);
-      setEmailUntil(until);
-      try {
-        localStorage.setItem(
-          `digol-test-email-until-${user?.id}`,
-          String(until),
-        );
-      } catch {
-        /* The server still enforces the cooldown. */
-      }
-      setMessage("Test email sent. Check your inbox.");
-    });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const phoneActive = device === "enabled" || Boolean(preferences?.browser);
+
   return (
-    <section className="notice-settings" aria-label="Notification preferences">
-      <SettingsHero
-        icon={Bell}
-        eyebrow="NOTIFICATIONS"
-        title="Notifications"
-        description="Choose what reaches you and where. Your account preferences follow you; browser permission belongs to this device."
-        action={
-          <div className="notice-test-actions">
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={!!busy || emailWait > 0}
-              onClick={() => void testEmail()}
-            >
-              {emailWait > 0 ? `Email test in ${emailWait}s` : "Test email"}
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={
-                !!busy || device !== "enabled" || !preferences?.browser || dirty
-              }
-              onClick={() => void test()}
-            >
-              Test browser
-            </button>
+    <section
+      className="notice-prefs-hub"
+      aria-label={t("Notification preferences")}
+    >
+      {/* Header with Circular Back Button (Screenshot 3) */}
+      <header className="notice-prefs-header">
+        <Link
+          href="/dashboard/notifications"
+          className="notice-prefs-back"
+          aria-label={t("Notifications")}
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+        </Link>
+        <div>
+          <h1>{t("Notification preferences")}</h1>
+          <p>{t("Which updates you want and where")}</p>
+        </div>
+      </header>
+
+      {/* Top Phone Notifications Status Card */}
+      <div className="notice-prefs-banner">
+        <div className="notice-prefs-banner-left">
+          <span
+            className={`notice-prefs-status-icon ${
+              device === "blocked"
+                ? "is-blocked"
+                : phoneActive
+                  ? "is-on"
+                  : "is-off"
+            }`}
+            aria-hidden="true"
+          >
+            {device === "blocked" ? (
+              <AlertCircle size={19} />
+            ) : (
+              <Check size={19} strokeWidth={2.5} />
+            )}
+          </span>
+          <div className="notice-prefs-banner-text">
+            <strong>
+              {device === "blocked"
+                ? t("Phone notifications are blocked")
+                : phoneActive
+                  ? t("Phone notifications are on")
+                  : t("Phone notifications are off")}
+            </strong>
+            <small>{t("Sound plays on new booking")}</small>
           </div>
-        }
-      />
+        </div>
+
+        {device === "enabled" ? (
+          <button
+            type="button"
+            className="notice-prefs-active-pill"
+            disabled={busy === "device"}
+            onClick={() => void handleDisableDevice()}
+            title={t("Disable on this device")}
+          >
+            {t("Active")}
+          </button>
+        ) : device !== "blocked" &&
+          device !== "unsupported" &&
+          config?.configured ? (
+          <button
+            type="button"
+            className="notice-prefs-enable-pill"
+            disabled={busy === "device" || device === "loading"}
+            onClick={() => void handleEnableDevice()}
+          >
+            {t("Enable on this device")}
+          </button>
+        ) : phoneActive ? (
+          <span className="notice-prefs-active-pill">{t("Active")}</span>
+        ) : null}
+      </div>
+
       {error && (
-        <p className="notice-settings-error" role="alert">
+        <p className="notice-prefs-feedback is-error" role="alert">
           {error}
         </p>
       )}
+
+      {/* Matrix Card (Phone | Email) */}
       {!preferences && !preferencesFailed ? (
-        <RecordSkeleton />
-      ) : !preferences ? null : (
-        <>
-          <Card className="notice-settings-card">
-            <label className="notice-master">
-              <span>
-                <Bell size={22} />
-                <span>
-                  <strong>In-app notifications</strong>
-                  <small>
-                    Updates in your notification inbox and bell menu.
-                  </small>
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                checked={preferences.inApp}
-                disabled={!!busy}
-                onChange={(event) => master("inApp", event.target.checked)}
-              />
-            </label>
-          </Card>
-          {(["email", "browser"] as const).map((channel) => (
-            <Card className="notice-settings-card" key={channel}>
-              <label className="notice-master">
-                <span>
-                  {channel === "email" ? (
-                    <Mail size={22} />
-                  ) : (
-                    <Monitor size={22} />
-                  )}
-                  <span>
-                    <strong>
-                      {channel === "email"
-                        ? "Email notifications"
-                        : "Browser notifications"}
-                    </strong>
-                    <small>
-                      {channel === "email"
-                        ? "Optional activity messages sent to your inbox."
-                        : "Desktop alerts, including when this website tab is closed."}
-                    </small>
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={preferences[channel]}
-                  disabled={!!busy}
-                  onChange={(event) => master(channel, event.target.checked)}
-                />
-              </label>
-              <fieldset
-                className="notice-category-list"
-                disabled={!!busy || !preferences[channel]}
-              >
-                <legend className="sr-only">
-                  {channel === "email"
-                    ? "Email notification types"
-                    : "Browser notification types"}
-                </legend>
-                {relevant
-                  .filter((key) => channel !== "email" || key !== "payments")
-                  .map((key) => (
-                    <label key={key}>
-                      <span>{notificationCategoryLabels[key]}</span>
-                      <input
-                        type="checkbox"
-                        checked={preferences.categories[key][channel]}
-                        onChange={(event) =>
-                          category(key, channel, event.target.checked)
-                        }
-                      />
-                    </label>
-                  ))}
-              </fieldset>
-              {channel === "browser" && (
-                <div className="notice-device">
-                  <strong>This device</strong>
-                  <p>
-                    {!config?.configured && config
-                      ? "Browser push is not configured yet. Email and your in-app inbox still work."
-                      : device === "unsupported"
-                        ? "This browser does not support push notifications, or the connection is not secure."
-                        : device === "blocked"
-                          ? "Permission is blocked. Open your browser’s site settings, allow Notifications, then return here."
-                          : device === "enabled"
-                            ? "Enabled for this signed-in session. Signing out disables delivery to this session."
-                            : device === "loading"
-                              ? "Checking browser permission…"
-                              : "Not enabled. You choose when to grant browser permission."}
-                  </p>
-                  <div className="notice-device-actions">
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={
-                        !!busy ||
-                        !config?.configured ||
-                        device === "unsupported" ||
-                        device === "blocked" ||
-                        device === "loading"
-                      }
-                      onClick={() =>
-                        void (device === "enabled" ? disable() : enable())
-                      }
-                    >
-                      {device === "enabled"
-                        ? "Disable on this device"
-                        : "Enable this device"}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={
-                        !!busy ||
-                        device !== "enabled" ||
-                        !preferences.browser ||
-                        dirty
-                      }
-                      onClick={() => void test()}
-                    >
-                      Send test notification
-                    </button>
-                  </div>
-                  <small>
-                    Save preference changes before sending a test. Delivery also
-                    depends on your browser and operating system.
-                  </small>
-                </div>
-              )}
-            </Card>
-          ))}
-          <Card className="notice-essential">
-            <ShieldCheck size={22} />
-            <div>
-              <h3>
-                Essential service emails <span>Always sent</span>
-              </h3>
-              <p>
-                Account verification, password recovery, invitations, payment
-                receipts, failed payments, and subscription cancellation
-                confirmations remain enabled. Passenger booking and cancellation
-                emails are independent of your staff preferences.
-              </p>
+        <div className="notice-prefs-matrix" aria-hidden="true">
+          <div className="notice-prefs-row">
+            <div className="notice-prefs-row-label">
+              <strong>…</strong>
+              <small>…</small>
             </div>
-          </Card>
-          <div className="notice-save">
+          </div>
+        </div>
+      ) : (
+        preferences && (
+          <>
+            <div className="notice-prefs-matrix">
+              <div className="notice-prefs-matrix-head">
+                <span aria-hidden="true" />
+                <span>{t("Phone")}</span>
+                <span>{t("Email")}</span>
+              </div>
+
+              {PREFERENCE_ROWS.map((row) => {
+                const phoneChecked = isRowChecked(row, "browser");
+                const emailChecked = isRowChecked(row, "email");
+                return (
+                  <div className="notice-prefs-row" key={row.id}>
+                    <div className="notice-prefs-row-label">
+                      <strong>{t(row.titleKey)}</strong>
+                      <small>{t(row.subtitleKey)}</small>
+                    </div>
+
+                    <div className="notice-prefs-check-cell">
+                      <label
+                        className={`notice-prefs-checkbox${phoneChecked ? " is-checked" : ""}`}
+                        aria-label={`${t(row.titleKey)} — ${t("Phone")}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={phoneChecked}
+                          disabled={busy === "save"}
+                          onChange={(event) =>
+                            toggleRow(row, "browser", event.target.checked)
+                          }
+                        />
+                        {phoneChecked && <Check size={14} strokeWidth={3} />}
+                      </label>
+                    </div>
+
+                    <div className="notice-prefs-check-cell">
+                      <label
+                        className={`notice-prefs-checkbox${emailChecked ? " is-checked" : ""}`}
+                        aria-label={`${t(row.titleKey)} — ${t("Email")}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={emailChecked}
+                          disabled={busy === "save"}
+                          onChange={(event) =>
+                            toggleRow(row, "email", event.target.checked)
+                          }
+                        />
+                        {emailChecked && <Check size={14} strokeWidth={3} />}
+                      </label>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             <button
               type="button"
-              className="button button-primary"
-              disabled={!!busy || !dirty}
-              onClick={() => void save()}
+              className="notice-prefs-save-btn"
+              disabled={busy === "save"}
+              onClick={() => void handleSave()}
             >
-              <Save size={16} />
-              {busy === "save" ? "Saving…" : "Save preferences"}
+              <Check size={17} strokeWidth={2.5} aria-hidden="true" />
+              <span>{busy === "save" ? t("Saving…") : t("Save")}</span>
             </button>
-            <span>
-              {dirty
-                ? "You have unsaved changes."
-                : "Preferences are saved to your account."}
-            </span>
-          </div>
-          {message && (
-            <p role="status" className="notice-settings-success">
-              {message}
-            </p>
-          )}
-        </>
+
+            {message && (
+              <p className="notice-prefs-feedback is-success" role="status">
+                {message}
+              </p>
+            )}
+          </>
+        )
       )}
     </section>
   );
