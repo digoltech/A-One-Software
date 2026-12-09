@@ -8,6 +8,7 @@ import { Card } from "../../ui/Card";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { Button } from "../../ui/Button";
+import { CustomSelect } from "../../ui/CustomSelect";
 import {
   createSubscriptionInvoice,
   getAdminSubscription,
@@ -131,7 +132,7 @@ export function SubscriptionAdmin() {
         {error && <p role="alert">{error}</p>}
         <label>
           <Translate text={"Agency"} />
-          <select
+          <CustomSelect
             value={agencyId}
             onChange={(e) => {
               const selected = e.target.value;
@@ -150,7 +151,7 @@ export function SubscriptionAdmin() {
                 {agency.name}
               </option>
             ))}
-          </select>
+          </CustomSelect>
         </label>
         {agencyId && (
           <>
@@ -210,7 +211,7 @@ export function SubscriptionAdmin() {
               </label>
               <label>
                 <Translate text={"Status"} />
-                <select
+                <CustomSelect
                   value={status}
                   onChange={(e) =>
                     setStatus(e.target.value as SubscriptionContract["status"])
@@ -228,7 +229,7 @@ export function SubscriptionAdmin() {
                   <option value="CANCELED">
                     <Translate text={"Canceled"} />
                   </option>
-                </select>
+                </CustomSelect>
               </label>
             </div>
             <div className="subscription-admin-style-164">

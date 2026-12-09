@@ -49,6 +49,7 @@ const gujarati = Noto_Sans_Gujarati({
   variable: "--font-gujarati",
 });
 import "../src/index.css";
+import "../src/styles/custom-select.css";
 import { LocaleProvider } from "../src/i18n/LocaleProvider";
 import { AppearanceSettings } from "../src/ui/AppearanceSettings";
 import { PublicSiteFrame } from "../src/ui/PublicSiteFrame";

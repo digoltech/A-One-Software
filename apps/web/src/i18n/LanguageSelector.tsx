@@ -9,6 +9,7 @@ import {
   type Locale,
 } from "./dictionaries";
 import { useLocale, useTranslations } from "./LocaleProvider";
+import { CustomSelect } from "../ui/CustomSelect";
 
 export function LanguageSelector({ className = "" }: { className?: string }) {
   const locale = useLocale();
@@ -26,10 +27,10 @@ export function LanguageSelector({ className = "" }: { className?: string }) {
   }
 
   return (
-    <label className={`language-selector ${className}`}>
+    <div className={`language-selector ${className}`}>
       <Globe2 size={16} aria-hidden="true" />
       <span className="visually-hidden">{t("Language")}</span>
-      <select
+      <CustomSelect
         aria-label={t("Language")}
         value={locale}
         onChange={(event) => choose(event.target.value as Locale)}
@@ -39,7 +40,7 @@ export function LanguageSelector({ className = "" }: { className?: string }) {
             {languageNames[item]}
           </option>
         ))}
-      </select>
-    </label>
+      </CustomSelect>
+    </div>
   );
 }

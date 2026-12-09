@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ArrowRight, Building2, Plus, Search, X } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { createAgency, getAgencies } from "../auth/services/api-client";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 type AgencyRow = {
   id: string;
@@ -177,7 +178,7 @@ export function PlatformAgencies() {
             />
           </label>
           <label>
-            <select
+            <CustomSelect
               aria-label="Filter by status"
               value={status}
               onChange={(event) => setStatus(event.target.value)}
@@ -185,7 +186,7 @@ export function PlatformAgencies() {
               <option value="">All statuses</option>
               <option value="ACTIVE">Active</option>
               <option value="INACTIVE">Suspended</option>
-            </select>
+            </CustomSelect>
           </label>
           <Button onClick={() => setShowCreate((value) => !value)}>
             <Plus size={17} /> New agency
@@ -196,7 +197,12 @@ export function PlatformAgencies() {
             Loading agencies…
           </div>
         ) : agencies.length ? (
-          <div className="platform-table-wrap" role="region" aria-label="Agencies table" tabIndex={0}>
+          <div
+            className="platform-table-wrap"
+            role="region"
+            aria-label="Agencies table"
+            tabIndex={0}
+          >
             <SortableTable className="platform-table">
               <thead>
                 <tr>

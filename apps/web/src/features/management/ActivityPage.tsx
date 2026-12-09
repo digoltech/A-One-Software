@@ -25,6 +25,7 @@ import { SectionHeader } from "../../ui/SectionHeader";
 import { SkeletonList } from "../../ui/Skeleton";
 import { useAuth } from "../auth/components/AuthProvider";
 import { getBranches, getAuditLogs } from "../auth/services/api-client";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 type ActivityRow = Awaited<ReturnType<typeof getAuditLogs>>[number];
 type Filters = {
@@ -205,202 +206,206 @@ export function ActivityPage() {
         }
       />
       <MobileFilterPanel count={activeFilters.length}>
-      <Card className="activity-filter-card">
-        <SectionHeader
-          eyebrow={<Translate text={"FILTERS"} />}
-          title={<Translate text={"Filter activity"} />}
-          description={
-            <Translate
-              text={
-                "Narrow the timeline by date, team member, action or record."
-              }
-            />
-          }
-          action={
-            hasFilters ? (
-              <button type="button" className="activity-clear" onClick={clear}>
-                <FilterX size={16} /> <Translate text={"Clear filters"} />
-              </button>
-            ) : undefined
-          }
-        />
-        <p className="activity-filter-description">
-          <Translate text="Narrow activity by branch, date, team member, action or record type." />
-        </p>
-        <ValidatedForm onSubmit={apply} className="activity-filter-form">
-          <div
-            className="activity-filter-scroll"
-            role="region"
-            aria-label="Activity filter controls"
-            tabIndex={0}
-          >
-            <div className="activity-filter-grid">
-              {!branchScoped && (
+        <Card className="activity-filter-card">
+          <SectionHeader
+            eyebrow={<Translate text={"FILTERS"} />}
+            title={<Translate text={"Filter activity"} />}
+            description={
+              <Translate
+                text={
+                  "Narrow the timeline by date, team member, action or record."
+                }
+              />
+            }
+            action={
+              hasFilters ? (
+                <button
+                  type="button"
+                  className="activity-clear"
+                  onClick={clear}
+                >
+                  <FilterX size={16} /> <Translate text={"Clear filters"} />
+                </button>
+              ) : undefined
+            }
+          />
+          <p className="activity-filter-description">
+            <Translate text="Narrow activity by branch, date, team member, action or record type." />
+          </p>
+          <ValidatedForm onSubmit={apply} className="activity-filter-form">
+            <div
+              className="activity-filter-scroll"
+              role="region"
+              aria-label="Activity filter controls"
+              tabIndex={0}
+            >
+              <div className="activity-filter-grid">
+                {!branchScoped && (
+                  <label>
+                    <Translate text="Branch" />
+                    <span className="activity-input-wrap">
+                      <CustomSelect
+                        value={filters.branchId}
+                        onChange={(event) =>
+                          setFilters((current) => ({
+                            ...current,
+                            branchId: event.target.value,
+                            actorId: "",
+                          }))
+                        }
+                      >
+                        <option value="">
+                          <Translate text="Agency and all branches" />
+                        </option>
+                        {branches.map((branch) => (
+                          <option key={branch.id} value={branch.id}>
+                            {branch.name}
+                          </option>
+                        ))}
+                      </CustomSelect>
+                    </span>
+                  </label>
+                )}
                 <label>
-                  <Translate text="Branch" />
+                  <Translate text={"From date"} />{" "}
                   <span className="activity-input-wrap">
-                    <select
-                      value={filters.branchId}
+                    <input
+                      type="date"
+                      value={filters.from}
+                      max={filters.to || undefined}
                       onChange={(event) =>
                         setFilters((current) => ({
                           ...current,
-                          branchId: event.target.value,
-                          actorId: "",
+                          from: event.target.value,
+                        }))
+                      }
+                    />
+                  </span>
+                </label>
+                <label>
+                  <Translate text={"To date"} />{" "}
+                  <span className="activity-input-wrap">
+                    <input
+                      type="date"
+                      value={filters.to}
+                      min={filters.from || undefined}
+                      onChange={(event) =>
+                        setFilters((current) => ({
+                          ...current,
+                          to: event.target.value,
+                        }))
+                      }
+                    />
+                  </span>
+                </label>
+                <label>
+                  <Translate text={"Team member"} />{" "}
+                  <span className="activity-input-wrap">
+                    <UserRound size={16} />
+                    <CustomSelect
+                      value={filters.actorId}
+                      onChange={(event) =>
+                        setFilters((current) => ({
+                          ...current,
+                          actorId: event.target.value,
                         }))
                       }
                     >
                       <option value="">
-                        <Translate text="Agency and all branches" />
+                        <Translate text={"Anyone"} />
                       </option>
-                      {branches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.name}
+                      {actors.map((actor) => (
+                        <option key={actor.id} value={actor.id}>
+                          {actor.name}
                         </option>
                       ))}
-                    </select>
+                    </CustomSelect>
                   </span>
                 </label>
-              )}
-              <label>
-                <Translate text={"From date"} />{" "}
-                <span className="activity-input-wrap">
-                  <input
-                    type="date"
-                    value={filters.from}
-                    max={filters.to || undefined}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        from: event.target.value,
-                      }))
-                    }
-                  />
-                </span>
-              </label>
-              <label>
-                <Translate text={"To date"} />{" "}
-                <span className="activity-input-wrap">
-                  <input
-                    type="date"
-                    value={filters.to}
-                    min={filters.from || undefined}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        to: event.target.value,
-                      }))
-                    }
-                  />
-                </span>
-              </label>
-              <label>
-                <Translate text={"Team member"} />{" "}
-                <span className="activity-input-wrap">
-                  <UserRound size={16} />
-                  <select
-                    value={filters.actorId}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        actorId: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">
-                      <Translate text={"Anyone"} />
-                    </option>
-                    {actors.map((actor) => (
-                      <option key={actor.id} value={actor.id}>
-                        {actor.name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </label>
-              <label>
-                <Translate text={"Action"} />{" "}
-                <span className="activity-input-wrap">
-                  <Search size={16} />
-                  <input
-                    value={filters.action}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        action: event.target.value,
-                      }))
-                    }
-                    placeholder="e.g. TRIP_CREATED"
-                  />
-                </span>
-              </label>
-              <label>
-                <Translate text={"Record type"} />{" "}
-                <span className="activity-input-wrap">
-                  <Search size={16} />
-                  <input
-                    value={filters.entityType}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        entityType: event.target.value,
-                      }))
-                    }
-                    placeholder="Bus, Trip, Role…"
-                  />
-                </span>
-              </label>
-              <Button
-                type="submit"
-                loading={loading}
-                loadingLabel="Loading activity…"
-                className="activity-apply-button"
-              >
-                <SlidersHorizontal size={16} aria-hidden="true" />{" "}
-                <Translate text={"Apply filters"} />
-              </Button>
+                <label>
+                  <Translate text={"Action"} />{" "}
+                  <span className="activity-input-wrap">
+                    <Search size={16} />
+                    <input
+                      value={filters.action}
+                      onChange={(event) =>
+                        setFilters((current) => ({
+                          ...current,
+                          action: event.target.value,
+                        }))
+                      }
+                      placeholder="e.g. TRIP_CREATED"
+                    />
+                  </span>
+                </label>
+                <label>
+                  <Translate text={"Record type"} />{" "}
+                  <span className="activity-input-wrap">
+                    <Search size={16} />
+                    <input
+                      value={filters.entityType}
+                      onChange={(event) =>
+                        setFilters((current) => ({
+                          ...current,
+                          entityType: event.target.value,
+                        }))
+                      }
+                      placeholder="Bus, Trip, Role…"
+                    />
+                  </span>
+                </label>
+                <Button
+                  type="submit"
+                  loading={loading}
+                  loadingLabel="Loading activity…"
+                  className="activity-apply-button"
+                >
+                  <SlidersHorizontal size={16} aria-hidden="true" />{" "}
+                  <Translate text={"Apply filters"} />
+                </Button>
+              </div>
             </div>
-          </div>
-        </ValidatedForm>
-        <p className="activity-scroll-hint">
-          <Translate text="Scroll across to see all filters and Apply filters." />
-        </p>
-      </Card>
+          </ValidatedForm>
+          <p className="activity-scroll-hint">
+            <Translate text="Scroll across to see all filters and Apply filters." />
+          </p>
+        </Card>
       </MobileFilterPanel>
-        <div
-          className="activity-active-filters"
-          aria-label="Applied activity filters"
-        >
-          <span className="activity-active-label">
-            <Translate text="Active filters" />{" "}
-            <span>{activeFilters.length}</span>
+      <div
+        className="activity-active-filters"
+        aria-label="Applied activity filters"
+      >
+        <span className="activity-active-label">
+          <Translate text="Active filters" />{" "}
+          <span>{activeFilters.length}</span>
+        </span>
+        {activeFilters.length ? (
+          activeFilters.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="activity-filter-chip"
+              onClick={() => removeFilter(key)}
+              aria-label={`Remove ${filterLabels[key]} filter: ${filterValue(key)}`}
+            >
+              <span>
+                <Translate text={filterLabels[key]} />:{" "}
+                <strong>{filterValue(key)}</strong>
+              </span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          ))
+        ) : (
+          <span className="activity-filter-hint">
+            <Translate text="No filters applied" />
           </span>
-          {activeFilters.length ? (
-            activeFilters.map((key) => (
-              <button
-                key={key}
-                type="button"
-                className="activity-filter-chip"
-                onClick={() => removeFilter(key)}
-                aria-label={`Remove ${filterLabels[key]} filter: ${filterValue(key)}`}
-              >
-                <span>
-                  <Translate text={filterLabels[key]} />:{" "}
-                  <strong>{filterValue(key)}</strong>
-                </span>
-                <X size={13} aria-hidden="true" />
-              </button>
-            ))
-          ) : (
-            <span className="activity-filter-hint">
-              <Translate text="No filters applied" />
-            </span>
-          )}
-          {pendingChanges && (
-            <span className="activity-pending-note" role="status">
-              <Translate text="Changes not applied" />
-            </span>
-          )}
-        </div>
+        )}
+        {pendingChanges && (
+          <span className="activity-pending-note" role="status">
+            <Translate text="Changes not applied" />
+          </span>
+        )}
+      </div>
       {error && (
         <div className="state-message state-error" role="alert">
           {error}

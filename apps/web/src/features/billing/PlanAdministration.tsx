@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { billingRequest, money, type Catalog, type Plan } from "./api";
 import "../../styles/billing.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 function PlanEditor({
   plan,
@@ -108,7 +109,7 @@ function PlanEditor({
         </label>
         <label>
           Visibility
-          <select
+          <CustomSelect
             value={String(values.enabled)}
             onChange={(event) =>
               setValues({ ...values, enabled: event.target.value === "true" })
@@ -116,7 +117,7 @@ function PlanEditor({
           >
             <option value="false">Draft / hidden</option>
             <option value="true">Published</option>
-          </select>
+          </CustomSelect>
         </label>
         <button
           className="billing-secondary"
