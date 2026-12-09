@@ -779,59 +779,41 @@ export function TourCatalog({
           <div className="new-booking-chips-stack">
             <div
               className="new-booking-chip-row"
-              role="group"
-              aria-label="Duration filter"
+              style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}
             >
-              <button
-                type="button"
-                className={`new-booking-chip ${durationFilter === "ALL" ? "is-active" : ""}`}
-                onClick={() => setDurationFilter("ALL")}
+              <CustomSelect
+                aria-label="Duration filter"
+                value={
+                  durationFilter === "ALL" ? "ALL" : String(durationFilter)
+                }
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setDurationFilter(val === "ALL" ? "ALL" : Number(val));
+                }}
               >
-                All
-              </button>
-              {durationOptions.map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  className={`new-booking-chip ${durationFilter === days ? "is-active" : ""}`}
-                  onClick={() =>
-                    setDurationFilter((curr) => (curr === days ? "ALL" : days))
-                  }
-                >
-                  {days} {days === 1 ? "Day" : "Days"}
-                </button>
-              ))}
-            </div>
-
-            {branchOptions.length > 0 && (
-              <div
-                className="new-booking-chip-row"
-                role="group"
-                aria-label="Branch filter"
-              >
-                <button
-                  type="button"
-                  className={`new-booking-chip ${branchFilter === "ALL" ? "is-active" : ""}`}
-                  onClick={() => setBranchFilter("ALL")}
-                >
-                  All branches
-                </button>
-                {branchOptions.map((branch) => (
-                  <button
-                    key={branch.id}
-                    type="button"
-                    className={`new-booking-chip ${branchFilter === branch.id ? "is-active" : ""}`}
-                    onClick={() =>
-                      setBranchFilter((curr) =>
-                        curr === branch.id ? "ALL" : branch.id,
-                      )
-                    }
-                  >
-                    {branch.name}
-                  </button>
+                <option value="ALL">All durations</option>
+                {durationOptions.map((days) => (
+                  <option key={days} value={String(days)}>
+                    {days} {days === 1 ? "Day" : "Days"}
+                  </option>
                 ))}
-              </div>
-            )}
+              </CustomSelect>
+
+              {branchOptions.length > 0 && (
+                <CustomSelect
+                  aria-label="Branch filter"
+                  value={branchFilter}
+                  onChange={(event) => setBranchFilter(event.target.value)}
+                >
+                  <option value="ALL">All branches</option>
+                  {branchOptions.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </CustomSelect>
+              )}
+            </div>
           </div>
 
           {!sortedTours.length ? (

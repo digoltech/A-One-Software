@@ -2208,15 +2208,19 @@ export function BookingRecordPage({
                         return (
                           <tr key={p.id ?? index}>
                             <td className="review-cell-name">{fullName}</td>
-                            <td>{Number.isInteger(p.age) ? p.age : "—"}</td>
-                            <td>{formatGenderLabel(p.gender)}</td>
-                            <td>
+                            <td data-label="Age">
+                              {Number.isInteger(p.age) ? p.age : "—"}
+                            </td>
+                            <td data-label="Gender">
+                              {formatGenderLabel(p.gender)}
+                            </td>
+                            <td data-label="Category">
                               {shortCategoryLabel(
                                 p.tourCategoryLabel ??
                                   booking.tourCategoryLabel,
                               )}
                             </td>
-                            <td>
+                            <td data-label="ID proof">
                               {formatIdProof(
                                 p.documentType,
                                 p.documentReference,

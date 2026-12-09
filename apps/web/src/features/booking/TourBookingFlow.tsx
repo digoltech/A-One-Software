@@ -2342,8 +2342,8 @@ export function TourBookingFlow({
                           return (
                             <tr key={index}>
                               <td className="review-cell-name">{fullName}</td>
-                              <td>{ageVal}</td>
-                              <td>{slot.label}</td>
+                              <td data-label="Age">{ageVal}</td>
+                              <td data-label="Category">{slot.label}</td>
                             </tr>
                           );
                         })

@@ -1103,3 +1103,91 @@ body:has(.booking-detail-dialog[open]) {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 767px) {
+  .booking-view-card-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .booking-view-card-head h2 {
+    font-size: 17px;
+    white-space: nowrap;
+    margin: 0;
+  }
+
+  .booking-view-traveller-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .booking-view-icon-btn,
+  .booking-view-download-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .booking-view-download-btn span {
+    display: none;
+  }
+
+  .booking-view-table,
+  .booking-view-table tbody {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .booking-view-table thead {
+    display: none;
+  }
+
+  .booking-view-table tr {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid #e7e1da;
+    border-radius: 16px;
+    background: #ffffff;
+  }
+
+  .booking-view-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+    border: none;
+    text-align: right;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .booking-view-table td.review-cell-name {
+    display: block;
+    text-align: left;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .booking-view-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 13px;
+    font-weight: 500;
+    color: #6b7280;
+    text-align: left;
+  }
+}

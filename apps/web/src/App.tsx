@@ -1181,9 +1181,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <WalkthroughController />
           <footer className="dashboard-footer">
-            <span>
-              © {new Date().getFullYear()} DigolTech · A-One by DigolTech
-            </span>
+            <span>© {new Date().getFullYear()} AOne · A-One by DigolTech</span>
             <nav aria-label="Support and legal">
               <Link href="/contact">
                 <Translate text={"Contact"} />

@@ -334,9 +334,11 @@ export function TicketReadyView({
                   return (
                     <tr key={p.id ?? index}>
                       <td className="review-cell-name">{fullName}</td>
-                      <td>{Number.isInteger(p.age) ? p.age : "—"}</td>
-                      <td>{p.gender || "Other"}</td>
-                      <td>{catText}</td>
+                      <td data-label="Age">
+                        {Number.isInteger(p.age) ? p.age : "—"}
+                      </td>
+                      <td data-label="Gender">{p.gender || "Other"}</td>
+                      <td data-label="Category">{catText}</td>
                     </tr>
                   );
                 })}
