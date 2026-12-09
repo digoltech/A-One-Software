@@ -1,5 +1,7 @@
 "use client";
 
+import { CustomSelect } from "../../ui/CustomSelect";
+
 export type CancellationCharge = {
   mode: "NONE" | "FIXED";
   amount?: number;
@@ -20,7 +22,7 @@ export function CancellationChargePicker({
     <div className="record-form">
       <label>
         Cancellation charge
-        <select
+        <CustomSelect
           value={value.mode}
           disabled={disabled}
           onChange={(event) => {
@@ -33,7 +35,7 @@ export function CancellationChargePicker({
         >
           <option value="NONE">No charge</option>
           <option value="FIXED">Deduct a fixed amount</option>
-        </select>
+        </CustomSelect>
       </label>
       {value.mode === "FIXED" && (
         <div>
