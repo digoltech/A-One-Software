@@ -1,28 +1,35 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getOperator, updateOperator, type Operator } from "../auth/services/api-client";
-import { useAuth } from "../auth/components/AuthProvider";
-import { RecordPage, RecordSection } from "../../ui/RecordPage";
-import { ValidatedForm } from "../../ui/ValidatedForm";
-import { Button } from "../../ui/Button";
+import { ArrowLeft, Check, LoaderCircle, MapPin } from "lucide-react";
+import { getOperator, updateOperator } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
-import "../../styles/transport.css";
-
-type OperatorFields = { name: string; contactPhone: string; contactPerson: string; alternatePhone: string; email: string; address: string; gstin: string; pan: string; website: string; notes: string };
-const emptyFields: OperatorFields = { name: "", contactPhone: "", contactPerson: "", alternatePhone: "", email: "", address: "", gstin: "", pan: "", website: "", notes: "" };
+import {
+  formatOperatorPhoneSubmit,
+  packOperatorMeta,
+  parseOperatorMeta,
+  stripOperatorIndiaPrefix,
+} from "./operator-formatters";
+import "../../styles/operators-hub.css";
+import { CustomSelect } from "../../ui/CustomSelect";
 
 export function OperatorEditPage({ id }: { id: string }) {
   const router = useRouter();
   const t = useTranslations();
-  const { user } = useAuth();
-  const [operator, setOperator] = useState<Operator | null>(null);
-  const [fields, setFields] = useState<OperatorFields>(emptyFields);
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [commissionPct, setCommissionPct] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [cleanNotes, setCleanNotes] = useState("");
+
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const allowed = user?.role === "SUPER_ADMIN" || user?.role === "AGENCY_ADMIN";
 
   useEffect(() => {
     if (id.toLowerCase() === "self") {
@@ -30,55 +37,223 @@ export function OperatorEditPage({ id }: { id: string }) {
       return;
     }
     let active = true;
-    void getOperator(id).then((row) => {
-      if (!active) return;
-      setOperator(row);
-      setFields({ name: row.name, contactPhone: row.contactPhone ?? "", contactPerson: row.contactPerson ?? "", alternatePhone: row.alternatePhone ?? "", email: row.email ?? "", address: row.address ?? "", gstin: row.gstin ?? "", pan: row.pan ?? "", website: row.website ?? "", notes: row.notes ?? "" });
-    }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Unable to load operator.");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [id]);
+    void getOperator(id)
+      .then((row) => {
+        if (!active) return;
+        setName(row.name);
+        setPhone(stripOperatorIndiaPrefix(row.contactPhone));
+        setCity(row.address ?? "");
+        setGstin(row.gstin ?? "");
+        const meta = parseOperatorMeta(row.notes);
+        setCommissionPct(meta.commissionPct);
+        setPaused(meta.paused);
+        setCleanNotes(meta.cleanNotes);
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : "Unable to load operator",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, router]);
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  const nameValid = name.trim().length >= 2;
+  const backHref = `/dashboard/operators/${encodeURIComponent(id)}`;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !fields.name.trim() || !fields.contactPhone.trim()) return;
-    setSaving(true);
+    if (!name.trim()) {
+      setError(t("Enter operator name."));
+      return;
+    }
+    const formattedPhone = formatOperatorPhoneSubmit(phone);
+    if (formattedPhone.replace(/\D/g, "").length < 7) {
+      setError(t("Enter a valid phone number."));
+      return;
+    }
+
+    setBusy(true);
     setError("");
     try {
-      await updateOperator(id, { ...fields, name: fields.name.trim() });
-      router.push(`/dashboard/operators/${encodeURIComponent(id)}`);
+      const notes = packOperatorMeta({
+        commissionPct: commissionPct.trim(),
+        paused,
+        cleanNotes,
+      });
+      await updateOperator(id, {
+        name: name.trim(),
+        contactPhone: formattedPhone,
+        address: city.trim(),
+        gstin: gstin.trim().toUpperCase(),
+        notes,
+      });
+      router.push(backHref);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update operator.");
-    } finally {
-      setSaving(false);
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update operator",
+      );
+      setBusy(false);
     }
   }
 
   return (
-    <RecordPage title={operator?.name ?? "Edit operator"} eyebrow="OPERATORS" description="Update the operator's contact and business details." backHref={`/dashboard/operators/${encodeURIComponent(id)}`} backLabel="Back to operator">
-      {error && <div className="state-message state-error" role="alert">{t(error)}</div>}
-      {!loading && !allowed ? <RecordSection title="Access denied"><p>You do not have permission to edit this operator.</p></RecordSection> : (
-        <RecordSection title="Operator details">
-          <ValidatedForm onSubmit={(event) => void save(event)} className="operator-add-form">
-            <label><span>Operator name <span className="record-required" aria-hidden="true">*</span></span><input required maxLength={160} value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} /></label>
-            <label><span>Contact phone <span className="record-required" aria-hidden="true">*</span></span><input type="tel" required minLength={7} maxLength={30} pattern="[+()0-9 .-]{7,30}" autoComplete="tel" value={fields.contactPhone} onChange={(event) => setFields({ ...fields, contactPhone: event.target.value })} /></label>
-            <label><span>Contact person</span><input maxLength={120} autoComplete="name" value={fields.contactPerson} onChange={(event) => setFields({ ...fields, contactPerson: event.target.value })} /></label>
-            <label><span>Alternate phone</span><input type="tel" maxLength={30} value={fields.alternatePhone} onChange={(event) => setFields({ ...fields, alternatePhone: event.target.value })} /></label>
-            <label><span>Email</span><input type="email" maxLength={254} autoComplete="email" value={fields.email} onChange={(event) => setFields({ ...fields, email: event.target.value })} /></label>
-            <label><span>GSTIN</span><input maxLength={15} value={fields.gstin} onChange={(event) => setFields({ ...fields, gstin: event.target.value.toUpperCase() })} /></label>
-            <label><span>PAN</span><input maxLength={10} autoCapitalize="characters" value={fields.pan} onChange={(event) => setFields({ ...fields, pan: event.target.value.toUpperCase() })} /></label>
-            <label><span>Website</span><input type="url" maxLength={200} autoComplete="url" value={fields.website} onChange={(event) => setFields({ ...fields, website: event.target.value })} /></label>
-            <label className="operator-add-wide"><span>Registered or billing address</span><textarea rows={3} maxLength={500} autoComplete="street-address" value={fields.address} onChange={(event) => setFields({ ...fields, address: event.target.value })} /></label>
-            <label className="operator-add-wide"><span>Internal notes</span><textarea rows={3} maxLength={1000} value={fields.notes} onChange={(event) => setFields({ ...fields, notes: event.target.value })} /></label>
-            <div className="operator-add-actions">
-              <button type="button" className="button button-secondary" onClick={() => router.push(`/dashboard/operators/${encodeURIComponent(id)}`)}>Cancel</button>
-              <Button type="submit" loading={saving} disabled={loading || !fields.name.trim() || !fields.contactPhone.trim()}>Save changes</Button>
+    <div className="operators-editor-shell">
+      <div className="operators-header-row">
+        <div className="operators-title-wrap">
+          <Link
+            href={backHref}
+            className="operators-back-circle"
+            aria-label={t("Back to list")}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
+          <div className="operators-title-group">
+            <h1>{t("Edit operator")}</h1>
+            <p className="operators-subtitle">{t("Fill in details")}</p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="operators-editor-card">
+        {error && (
+          <div className="state-message state-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="operators-loading" role="status">
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            <span>{t("Loading…")}</span>
+          </div>
+        ) : (
+          <>
+            <div className="operators-editor-grid">
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">{t("Name")}</span>
+                <div
+                  className={`operators-input-shell ${nameValid ? "is-valid" : ""}`}
+                >
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                    maxLength={160}
+                    placeholder="Shree Travels"
+                  />
+                  {nameValid && (
+                    <Check
+                      size={16}
+                      className="operators-valid-check"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">{t("Phone")}</span>
+                <div className="operators-input-shell">
+                  <span className="operators-phone-prefix">+91</span>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    required
+                    placeholder="98250 70011"
+                    autoComplete="tel"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">{t("City")}</span>
+                <div className="operators-input-shell">
+                  <MapPin size={16} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                    maxLength={500}
+                    placeholder="Surat"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("Commission (%)")}
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.1"
+                    value={commissionPct}
+                    onChange={(event) => setCommissionPct(event.target.value)}
+                    placeholder="8"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("GST (optional)")}
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="text"
+                    value={gstin}
+                    onChange={(event) =>
+                      setGstin(event.target.value.toUpperCase())
+                    }
+                    maxLength={15}
+                    placeholder="24ABCDE1234F1Z5"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">{t("Status")}</span>
+                <CustomSelect
+                  className="operators-editor-select"
+                  value={paused ? "PAUSED" : "ACTIVE"}
+                  onChange={(event) =>
+                    setPaused(event.target.value === "PAUSED")
+                  }
+                >
+                  <option value="ACTIVE">{t("Active")}</option>
+                  <option value="PAUSED">{t("Paused")}</option>
+                </CustomSelect>
+              </label>
             </div>
-          </ValidatedForm>
-        </RecordSection>
-      )}
-    </RecordPage>
+
+            <div className="operators-editor-actions">
+              <button
+                type="submit"
+                className="operators-primary-pill"
+                disabled={busy}
+              >
+                <Check size={16} aria-hidden="true" />
+                <span>{busy ? t("Loading…") : t("Save")}</span>
+              </button>
+              <Link href={backHref} className="operators-cancel-pill">
+                {t("Cancel")}
+              </Link>
+            </div>
+          </>
+        )}
+      </form>
+    </div>
   );
 }
