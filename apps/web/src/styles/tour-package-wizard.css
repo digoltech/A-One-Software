@@ -757,9 +757,12 @@ html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .dashboard-footer {
 
 @media (max-width: 760px) {
   .twiz-grid-2,
-  .twiz-grid-3,
-  .twiz-review-grid {
+  .twiz-grid-3 {
     grid-template-columns: 1fr;
+  }
+  .twiz-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
   }
   .twiz-card {
     padding: 18px 16px;
@@ -803,4 +806,127 @@ html[data-theme="dark"] .twiz-edit-pill {
   background: var(--surface-subtle);
   border-color: var(--line);
   color: var(--ink);
+}
+
+.twiz-mobile-stepper {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .twiz-header {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .twiz-header-left {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 10px;
+  }
+
+  .twiz-header-left > div {
+    min-width: 0;
+  }
+
+  .twiz-back-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+
+  .twiz-header h1 {
+    font-size: 15.5px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .twiz-cancel-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .twiz-steps-row {
+    display: none;
+  }
+
+  .twiz-mobile-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .twiz-mobile-nav-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid #e5dfdd;
+    background: #ffffff;
+    color: #141923;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .twiz-mobile-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .twiz-mobile-step-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e5dfdd;
+    font-size: 13.5px;
+    color: #141923;
+    min-width: 0;
+  }
+
+  .twiz-mobile-step-pill .twiz-step-circle {
+    background: #d60a22;
+    color: #ffffff;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .twiz-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .twiz-btn-back,
+  .twiz-btn-skip {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .twiz-footer:not(:has(.twiz-btn-skip)) .twiz-btn-back {
+    grid-column: 1 / -1;
+  }
+
+  .twiz-btn-next,
+  .twiz-btn-create {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
 }

@@ -433,6 +433,28 @@
     grid-template-columns: 1fr;
     gap: 9px;
   }
+  .tour-pricing-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+    width: 100%;
+  }
+  .tour-pricing-choices > button {
+    min-width: 0 !important;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 10px;
+    border-radius: 12px !important;
+    justify-content: center;
+  }
+  .tour-pricing-optional-badge {
+    margin-left: 0;
+  }
+  .tour-pricing-step-content {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+  }
   .tour-pricing-price-entry {
     grid-template-columns: 1fr;
   }
@@ -447,9 +469,25 @@
   }
   .tour-pricing-discount-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .tour-pricing-discount-row > div:first-child {
     grid-column: 1 / -1;
+  }
+  .tour-pricing-discount-row .custom-select-wrap,
+  .tour-pricing-discount-row .custom-select-trigger,
+  .tour-pricing-discount-row input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .tour-pricing-discount-row .custom-select-trigger {
+    padding: 0 28px 0 12px;
+    font-size: 13.5px;
+  }
+  .tour-pricing-discount-row .tour-pricing-row-actions {
+    justify-self: end;
   }
 }
 

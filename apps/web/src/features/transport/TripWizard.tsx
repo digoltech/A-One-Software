@@ -1190,6 +1190,30 @@ export function TripWizard({
       </header>
 
       <nav className="twiz-stepper" aria-label="Tour package setup steps">
+        <div className="twiz-mobile-stepper">
+          <button
+            type="button"
+            className="twiz-mobile-nav-btn"
+            aria-label="Previous step"
+            disabled={saving || step <= 1}
+            onClick={() => goToStep(step - 1)}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+          </button>
+          <div className="twiz-mobile-step-pill">
+            <span className="twiz-step-circle">{step}</span>
+            <strong>{WIZARD_STEPS[step - 1]}</strong>
+          </div>
+          <button
+            type="button"
+            className="twiz-mobile-nav-btn"
+            aria-label="Next step"
+            disabled={saving || step >= WIZARD_STEPS.length}
+            onClick={() => goToStep(step + 1)}
+          >
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
         <div className="twiz-steps-row">
           {WIZARD_STEPS.map((label, index) => {
             const stepNum = index + 1;

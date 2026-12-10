@@ -1755,57 +1755,68 @@ export function TripPage({
                                   {trip.tripCode}
                                 </Link>
                               )}
-                              <span className={cn("trip-pill", pill.tone)}>
-                                {pill.label}
-                              </span>
                             </div>
-                            <div className="trips-mobile-mid">
+                            <div className="trips-mobile-kv">
+                              <span>Package</span>
                               <strong>{tripPackageName(trip)}</strong>
-                              <span>{tripPlacesLabel(trip)}</span>
                             </div>
-                            <div className="trips-mobile-foot">
-                              <span>
-                                {tripRouteLabel(trip)} ·{" "}
+                            <div className="trips-mobile-kv">
+                              <span>Route</span>
+                              <strong>{tripRouteLabel(trip)}</strong>
+                            </div>
+                            <div className="trips-mobile-kv">
+                              <span>Date</span>
+                              <strong>
                                 {formatTripShortDate(
                                   trip.travelDate,
                                   formattingLocale,
                                 )}
-                              </span>
-                              {!trip.deletedAt && (
-                                <div className="trips-row-actions-stack">
-                                  {(can("update") || can("cancel")) && (
-                                    <div className="trips-row-actions">
-                                      {can("update") && (
-                                        <Link
-                                          prefetch={false}
-                                          href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
-                                          className="trips-action-pill"
-                                        >
-                                          Edit
-                                        </Link>
-                                      )}
-                                      {can("cancel") && (
-                                        <DeleteRecordButton
-                                          resource="trips"
-                                          id={trip.id}
-                                          triggerClassName="trips-action-pill is-danger"
-                                          triggerAriaLabel={`Delete ${trip.tripCode}`}
-                                          onDeleted={load}
-                                        />
-                                      )}
-                                    </div>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="trips-action-pill is-whatsapp"
-                                    onClick={() => setShareTrip(trip)}
-                                  >
-                                    <WhatsAppIcon size={14} />
-                                    <span>Share</span>
-                                  </button>
-                                </div>
-                              )}
+                              </strong>
                             </div>
+                            <div className="trips-mobile-kv">
+                              <span>Seats</span>
+                              <strong>{tripPlacesLabel(trip)}</strong>
+                            </div>
+                            <div className="trips-mobile-kv">
+                              <span>Status</span>
+                              <span className={cn("trip-pill", pill.tone)}>
+                                {pill.label}
+                              </span>
+                            </div>
+                            {!trip.deletedAt && (
+                              <div className="trips-mobile-actions">
+                                {(can("update") || can("cancel")) && (
+                                  <div className="trips-row-actions">
+                                    {can("update") && (
+                                      <Link
+                                        prefetch={false}
+                                        href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
+                                        className="trips-action-pill"
+                                      >
+                                        Edit
+                                      </Link>
+                                    )}
+                                    {can("cancel") && (
+                                      <DeleteRecordButton
+                                        resource="trips"
+                                        id={trip.id}
+                                        triggerClassName="trips-action-pill is-danger"
+                                        triggerAriaLabel={`Delete ${trip.tripCode}`}
+                                        onDeleted={load}
+                                      />
+                                    )}
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  className="trips-action-pill is-whatsapp"
+                                  onClick={() => setShareTrip(trip)}
+                                >
+                                  <WhatsAppIcon size={14} />
+                                  <span>Share</span>
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

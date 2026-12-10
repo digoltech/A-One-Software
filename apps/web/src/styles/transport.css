@@ -1986,3 +1986,107 @@ html[data-theme="dark"] .trips-sort-btn.is-sorted {
 html[data-theme="dark"] .trips-mobile-card-row {
   border-bottom-color: var(--line);
 }
+
+@media (max-width: 720px) {
+  .trips-page,
+  .trips-table-card,
+  .trips-mobile-list,
+  .trips-mobile-card,
+  .trips-mobile-card-row,
+  .trips-mobile-card-body {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .trips-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .trips-mobile-card {
+    border: 1px solid #e7e1da;
+    border-radius: 18px;
+    background: #ffffff;
+    overflow: hidden;
+  }
+
+  .trips-mobile-card-row {
+    position: relative;
+    display: block;
+    padding: 16px;
+    border-bottom: 0;
+  }
+
+  .trips-mobile-card-row .trips-checkbox {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+
+  .trips-mobile-card-body {
+    gap: 10px;
+  }
+
+  .trips-mobile-top {
+    padding-right: 36px;
+    min-width: 0;
+  }
+
+  .trips-mobile-top .trips-code-link {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .trips-mobile-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    min-width: 0;
+  }
+
+  .trips-mobile-kv > span:first-child {
+    color: var(--muted, #6b7280);
+    font-size: 13px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .trips-mobile-kv > strong {
+    color: var(--ink, #141923);
+    font-weight: 600;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .trips-mobile-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .trips-mobile-actions .trips-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .trips-mobile-actions .trips-action-pill {
+    width: auto;
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
