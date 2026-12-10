@@ -350,7 +350,7 @@ export function ActivityPage() {
                           entityType: event.target.value,
                         }))
                       }
-                      placeholder="Bus, Trip, Role…"
+                      placeholder="Bus, Tour, Role…"
                     />
                   </span>
                 </label>
@@ -559,7 +559,7 @@ export function ActivityPage() {
                 value={
                   hasFilters
                     ? "Try a wider date range or clear the filters to see more events."
-                    : "Changes to bookings, trips and your team will appear here."
+                    : "Changes to bookings, tours and your team will appear here."
                 }
               />
             </p>

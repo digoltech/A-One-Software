@@ -886,17 +886,24 @@ export function BusesHubView() {
                         >
                           {bus.busNumber}
                         </Link>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Type")}</span>
+                        <strong>
+                          {busTypeLabel(bus)} {bus.totalSeats} {t("seats")}
+                        </strong>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Driver")}</span>
+                        <strong>{bus.assignedDriver?.name ?? "—"}</strong>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Status")}</span>
                         <span
                           className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
                         >
                           {isActive ? t("Active") : t("In maintenance")}
                         </span>
-                      </div>
-                      <div className="fleet-mobile-card-meta">
-                        <span>
-                          {busTypeLabel(bus)} {bus.totalSeats} {t("seats")}
-                        </span>
-                        <span>{bus.assignedDriver?.name ?? "—"}</span>
                       </div>
                     </div>
                   </div>

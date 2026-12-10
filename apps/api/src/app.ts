@@ -20,7 +20,7 @@ import { stage4Router } from "./routes/stage4.routes.js";
 import { rolesRouter } from "./routes/roles.routes.js";
 import { bulkRouter } from "./routes/bulk.routes.js";
 import { requireSameOrigin } from "./middleware/csrf.js";
-import { generalLimit, webhookLimit } from "./middleware/rate-limit.js";
+import { generalLimit } from "./middleware/rate-limit.js";
 import { auditPlatformMutation } from "./middleware/security-audit.js";
 import { privacyRouter } from "./routes/privacy.routes.js";
 import { platformReportsRouter } from "./routes/platform-reports.routes.js";
@@ -63,7 +63,25 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: environment.CORS_ORIGIN, credentials: true }));
+const devLanOriginPattern =
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (
+        !origin ||
+        origin === environment.CORS_ORIGIN ||
+        (environment.NODE_ENV !== "production" &&
+          devLanOriginPattern.test(origin))
+      ) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  }),
+);
 app.use((_request, response, next) => {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");

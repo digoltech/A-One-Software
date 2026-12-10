@@ -554,9 +554,14 @@ export function SettingsWorkspace({
                 <input
                   id="prof-mobile"
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern={mobile ? "[0-9]{10}" : undefined}
                   className="settings-input"
                   value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
+                  onChange={(e) =>
+                    setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
                 />
               </div>
             </div>
@@ -711,10 +716,15 @@ export function SettingsWorkspace({
                 <input
                   id="biz-phone"
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern={helpline ? "[0-9]{10}" : undefined}
                   className="settings-input"
                   value={helpline}
                   disabled={!canEditAgency || !agencyLoaded}
-                  onChange={(e) => setHelpline(e.target.value)}
+                  onChange={(e) =>
+                    setHelpline(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
                 />
               </div>
             </div>

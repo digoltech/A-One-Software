@@ -23,6 +23,7 @@ import { useStepFocus } from "../../ui/useStepFocus";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { Button } from "../../ui/Button";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { randomUuid } from "../../ui/random-id";
 import { PageHeader } from "../../ui/PageHeader";
 import { Translate } from "../../i18n/Translate";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -155,7 +156,7 @@ export function TourBookingFlow({
     () =>
       initialDraft?.id ??
       draftId ??
-      `draft-${selected?.id ?? "preview"}-${crypto.randomUUID()}`,
+      `draft-${selected?.id ?? "preview"}-${randomUuid()}`,
   );
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [ageCounts, setAgeCounts] = useState<{
@@ -267,7 +268,7 @@ export function TourBookingFlow({
   const [paymentNote, setPaymentNote] = useState("");
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    initialDraft ? crypto.randomUUID() : "",
+    initialDraft ? randomUuid() : "",
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -376,8 +377,7 @@ export function TourBookingFlow({
   }, [hold, selected?.id, goToStep]);
 
   const phoneDigitsOnly = customerPhoneInput.replace(/\D/g, "");
-  const isPhoneValid =
-    phoneDigitsOnly.length >= 10 && phoneDigitsOnly.length <= 13;
+  const isPhoneValid = phoneDigitsOnly.length === 10;
 
   useEffect(() => {
     if (step !== 1 || phoneDigitsOnly.length < 10) {
@@ -544,10 +544,12 @@ export function TourBookingFlow({
 
   function continueToPayment() {
     const primaryPhone = passengers[0]?.phone?.replace(/[ ()-]/g, "") ?? "";
-    if (quantity > 0 && primaryPhone && !/^\+?\d{7,15}$/.test(primaryPhone)) {
-      setError(
-        "A valid phone number (7-15 digits) is required for Traveller 1 (Primary contact).",
-      );
+    if (
+      quantity > 0 &&
+      (phoneDigitsOnly.length === 0 || phoneDigitsOnly.length !== 10) &&
+      (!primaryPhone || !/^\+?\d{10,12}$/.test(primaryPhone))
+    ) {
+      setError("Enter a valid 10-digit phone number for the customer.");
       return;
     }
     const invalidCoPhone = passengers.slice(1).some((p) => {
@@ -789,7 +791,7 @@ export function TourBookingFlow({
     try {
       const result = await createTourHold(selected.id, seatQuantity);
       setHold(result);
-      setIdempotencyKey(crypto.randomUUID());
+      setIdempotencyKey(randomUuid());
       setPassengers((prev) =>
         Array.from(
           { length: quantity },
@@ -1015,7 +1017,7 @@ export function TourBookingFlow({
       const result = await confirmTourBooking({
         tripId: selected.id,
         holdToken: hold.holdToken,
-        idempotencyKey: idempotencyKey || crypto.randomUUID(),
+        idempotencyKey: idempotencyKey || randomUuid(),
         applyGst,
         ...(applyDiscount && discountValue.trim() !== ""
           ? { discountType, discountValue: discountNumber }
@@ -1120,11 +1122,13 @@ export function TourBookingFlow({
         </span>
         <input
           type="tel"
-          pattern={isPrimary ? "\\+?[0-9]{7,15}" : undefined}
+          inputMode="numeric"
+          maxLength={10}
+          pattern={isPrimary ? "[0-9]{10}" : undefined}
           required={isPrimary}
           placeholder={
             isPrimary
-              ? "+91 98765 43210"
+              ? "9876543210"
               : `Uses primary (${passengers[0]?.phone || "phone"})`
           }
           value={p.phone}
@@ -1132,7 +1136,7 @@ export function TourBookingFlow({
             updatePassenger(
               index,
               "phone",
-              e.target.value.replace(/[ ()-]/g, ""),
+              e.target.value.replace(/\D/g, "").slice(0, 10),
             )
           }
         />
@@ -1342,15 +1346,10 @@ export function TourBookingFlow({
     : "No package selected";
 
   function handleCustomerPhoneChange(raw: string) {
-    const cleaned = raw.replace(/[^\d\s-]/g, "");
-    setCustomerPhoneInput(cleaned);
-    const digits = cleaned.replace(/\D/g, "");
+    const digits = raw.replace(/\D/g, "").slice(0, 10);
+    setCustomerPhoneInput(digits);
     if (digits.length < 10) setReturningCustomer(null);
-    const normalizedPhone = digits
-      ? digits.length === 10
-        ? `+91${digits}`
-        : `+${digits}`
-      : "";
+    const normalizedPhone = digits ? `+91${digits}` : "";
     updatePassenger(0, "phone", normalizedPhone);
   }
 
@@ -1971,8 +1970,10 @@ export function TourBookingFlow({
                       id="traveller-customer-phone"
                       type="tel"
                       inputMode="numeric"
+                      maxLength={10}
+                      pattern="[0-9]{10}"
                       autoComplete="tel-national"
-                      placeholder="98980 22610"
+                      placeholder="9898022610"
                       value={customerPhoneInput}
                       onChange={(e) =>
                         handleCustomerPhoneChange(e.target.value)

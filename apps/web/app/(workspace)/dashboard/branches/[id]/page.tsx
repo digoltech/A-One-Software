@@ -3,7 +3,17 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bus as BusIcon,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Route as RouteIcon,
+  Users,
+} from "lucide-react";
 import {
   getBranch,
   getBuses,
@@ -12,15 +22,9 @@ import {
   type Bus,
   type Trip,
 } from "../../../../../src/features/auth/services/api-client";
-import {
-  RecordPage,
-  RecordSection,
-  EditRecordLink,
-} from "../../../../../src/ui/RecordPage";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
-import { Card } from "../../../../../src/ui/Card";
-import { Badge } from "../../../../../src/ui/Badge";
-import "../../../../../src/styles/experience.css";
+import { Translate } from "../../../../../src/i18n/Translate";
+import "../../../../../src/styles/branches-hub.css";
 
 type BranchProfile = Branch & {
   email?: string | null;
@@ -40,7 +44,9 @@ export default function BranchProfilePage() {
   const [branch, setBranch] = useState<BranchProfile | null>(null);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   useEffect(() => {
     let active = true;
     void Promise.allSettled([
@@ -58,129 +64,234 @@ export default function BranchProfilePage() {
         );
       if (busResult.status === "fulfilled") setBuses(busResult.value.data);
       if (tripResult.status === "fulfilled") setTrips(tripResult.value.data);
+      setLoading(false);
     });
     return () => {
       active = false;
     };
   }, [id]);
+
+  const canEdit =
+    user?.role === "SUPER_ADMIN" || user?.permissions.includes("branch:update");
+
+  const fullAddress = branch
+    ? [branch.address, branch.city, branch.state, branch.country]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+
   return (
-    <RecordPage
-      title={branch?.name ?? "Branch profile"}
-      description={
-        branch
-          ? [branch.agency?.name, branch.code].filter(Boolean).join(" · ") ||
-            "Branch"
-          : "Loading branch"
-      }
-      backHref="/dashboard/branches"
-      eyebrow="Branch profile"
-      summary={
-        branch
-          ? [
-              {
-                label: "Team members",
-                value: branch._count?.users ?? 0,
-                href: `/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`,
-              },
-              { label: "Buses", value: buses.length },
-              { label: "Status", value: branch.status },
-              { label: "City", value: branch.city || "—" },
-            ]
-          : undefined
-      }
-      actions={
-        (user?.role === "SUPER_ADMIN" ||
-          user?.permissions.includes("branch:update")) && (
-          <EditRecordLink href={`/dashboard/branches/${id}/edit`} />
-        )
-      }
+    <section
+      className="branch-detail-page"
+      aria-labelledby="branch-detail-title"
     >
+      <header className="branch-detail-header">
+        <div className="branch-detail-title-wrap">
+          <Link
+            href="/dashboard/branches"
+            className="branches-back-circle"
+            aria-label="Back to branches"
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+          </Link>
+          <div className="branch-detail-title-copy">
+            <div className="branch-detail-title-row">
+              <h1 id="branch-detail-title">
+                {branch?.name ??
+                  (loading ? "Loading branch…" : "Branch profile")}
+              </h1>
+              {branch && (
+                <span
+                  className={`branches-status-pill ${
+                    branch.status === "ACTIVE" ? "is-active" : "is-inactive"
+                  }`}
+                >
+                  {branch.status}
+                </span>
+              )}
+            </div>
+            <p>
+              {branch
+                ? [branch.agency?.name, branch.code]
+                    .filter(Boolean)
+                    .join(" · ") || "Branch"
+                : "Branch details and assigned resources"}
+            </p>
+          </div>
+        </div>
+
+        {canEdit && (
+          <Link
+            href={`/dashboard/branches/${id}/edit`}
+            className="branch-detail-edit-btn"
+          >
+            <Pencil size={14} aria-hidden="true" />
+            <span>
+              <Translate text="Edit" />
+            </span>
+          </Link>
+        )}
+      </header>
+
       {error && (
         <div className="state-message state-error" role="alert">
           {error}
         </div>
       )}
+
       {branch && (
-        <div className="directory-profile">
-          <RecordSection
-            title="Branch team"
-            description="View people assigned to this location."
-          >
+        <>
+          <div className="branch-detail-stats">
             <Link
-              className="record-related-link"
               href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
+              className="branch-detail-stat-card is-link"
             >
-              View team members <ArrowRight size={16} />
+              <span>Team members</span>
+              <strong>{branch._count?.users ?? 0}</strong>
             </Link>
-          </RecordSection>
-          <div className="directory-columns">
-            <Card className="directory-panel">
-              <h2>Contact & location</h2>
-              <p>
-                <Mail size={17} />
-                {branch.email ?? "No email added"}
-              </p>
-              <p>
-                <Phone size={17} />
-                {branch.phone ?? "No phone added"}
-              </p>
-              <p>
-                <MapPin size={17} />
-                {[branch.address, branch.city, branch.state, branch.country]
-                  .filter(Boolean)
-                  .join(", ") || "No address added"}
-              </p>
-            </Card>
-            <Card className="directory-panel">
-              <h2>Assigned buses</h2>
-              {buses.length ? (
-                buses.map((bus) => (
-                  <Link
-                    key={bus.id}
-                    href={`/dashboard/buses/${bus.id}`}
-                    className="directory-row"
-                  >
-                    <span>
-                      <strong>{bus.busNumber}</strong>
-                      <small>{bus.registrationNumber}</small>
-                    </span>
-                    <ArrowRight size={16} />
-                  </Link>
-                ))
-              ) : (
-                <p>No buses assigned.</p>
-              )}
-            </Card>
-          </div>
-          <Card className="directory-panel">
-            <div className="directory-panel-heading">
-              <h2>Trips from this branch</h2>
-              <Link href="/dashboard/trips">
-                All trips <ArrowRight size={15} />
-              </Link>
+            <div className="branch-detail-stat-card">
+              <span>Buses</span>
+              <strong>{buses.length}</strong>
             </div>
-            {trips.length ? (
-              trips.map((trip) => (
-                <Link
-                  key={trip.id}
-                  href={`/dashboard/trips/${trip.id}`}
-                  className="directory-row"
-                >
+            <div className="branch-detail-stat-card">
+              <span>Status</span>
+              <strong>{branch.status}</strong>
+            </div>
+            <div className="branch-detail-stat-card">
+              <span>City</span>
+              <strong>{branch.city || "—"}</strong>
+            </div>
+          </div>
+
+          <div className="branch-detail-grid">
+            <article className="branch-detail-card">
+              <div className="branch-detail-card-head">
+                <h2>Contact &amp; location</h2>
+              </div>
+              <div className="branch-detail-kv-list">
+                <div className="branch-detail-kv">
                   <span>
-                    <strong>
-                      {trip.route.source} → {trip.route.destination}
-                    </strong>
-                    <small>{trip.tripCode}</small>
+                    <Mail size={14} aria-hidden="true" /> Email
                   </span>
-                  <Badge>{trip.status}</Badge>
+                  <strong>{branch.email || "No email added"}</strong>
+                </div>
+                <div className="branch-detail-kv">
+                  <span>
+                    <Phone size={14} aria-hidden="true" /> Phone
+                  </span>
+                  <strong>{branch.phone || "No phone added"}</strong>
+                </div>
+                <div className="branch-detail-kv">
+                  <span>
+                    <MapPin size={14} aria-hidden="true" /> Address
+                  </span>
+                  <strong>{fullAddress || "No address added"}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article className="branch-detail-card">
+              <div className="branch-detail-card-head">
+                <h2>Branch team</h2>
+                <Link
+                  href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
+                  className="branch-detail-link"
+                >
+                  View all <ArrowRight size={14} aria-hidden="true" />
                 </Link>
-              ))
-            ) : (
-              <p>No trips scheduled.</p>
-            )}
-          </Card>
-        </div>
+              </div>
+              <p className="branch-detail-card-sub">
+                View staff members and roles assigned to this branch.
+              </p>
+              <Link
+                href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
+                className="branch-detail-item"
+              >
+                <span className="branch-detail-item-icon">
+                  <Users size={16} aria-hidden="true" />
+                </span>
+                <span className="branch-detail-item-copy">
+                  <strong>{branch._count?.users ?? 0} team members</strong>
+                  <small>Manage branch staff &amp; permissions</small>
+                </span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </article>
+
+            <article className="branch-detail-card">
+              <div className="branch-detail-card-head">
+                <h2>Assigned buses ({buses.length})</h2>
+                <Link href="/dashboard/buses" className="branch-detail-link">
+                  All buses <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+              {buses.length ? (
+                <div className="branch-detail-items">
+                  {buses.map((bus) => (
+                    <Link
+                      key={bus.id}
+                      href={`/dashboard/buses/${bus.id}`}
+                      className="branch-detail-item"
+                    >
+                      <span className="branch-detail-item-icon">
+                        <BusIcon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="branch-detail-item-copy">
+                        <strong>{bus.busNumber}</strong>
+                        <small>{bus.registrationNumber}</small>
+                      </span>
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="branch-detail-empty">No buses assigned.</p>
+              )}
+            </article>
+
+            <article className="branch-detail-card">
+              <div className="branch-detail-card-head">
+                <h2>Tours from this branch</h2>
+                <Link href="/dashboard/trips" className="branch-detail-link">
+                  All tours <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+              {trips.length ? (
+                <div className="branch-detail-items">
+                  {trips.map((trip) => (
+                    <Link
+                      key={trip.id}
+                      href={`/dashboard/trips/${trip.id}`}
+                      className="branch-detail-item"
+                    >
+                      <span className="branch-detail-item-icon">
+                        <RouteIcon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="branch-detail-item-copy">
+                        <strong>
+                          {trip.route.source} → {trip.route.destination}
+                        </strong>
+                        <small>{trip.tripCode}</small>
+                      </span>
+                      <span
+                        className={`branches-status-pill ${
+                          trip.status === "CANCELLED"
+                            ? "is-inactive"
+                            : "is-active"
+                        }`}
+                      >
+                        {trip.status}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="branch-detail-empty">No tours scheduled.</p>
+              )}
+            </article>
+          </div>
+        </>
       )}
-    </RecordPage>
+    </section>
   );
 }

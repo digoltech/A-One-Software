@@ -408,7 +408,7 @@ function BookingCancellationDetails({
             <strong>{booking.pnr}</strong>
           </div>
           <div>
-            <span>Trip number</span>
+            <span>Tour code</span>
             <strong>{booking.trip.tripCode}</strong>
           </div>
           <div>
@@ -2037,11 +2037,14 @@ export function BookingRecordPage({
     for (const [idx, refund] of (booking.refunds ?? []).entries()) {
       const ts = formatHistoryTimestamp(refund.refundedAt);
       const amtText = formatInrWhole(Number(refund.amount ?? 0));
+      const feeNum = Number(booking.cancellationFee ?? 0);
+      const deductionText =
+        feeNum > 0 ? ` (Deduction ${formatInrWhole(feeNum)})` : "";
       historyEvents.push({
         id: `refund-${refund.id ?? idx}`,
         text: ts
-          ? `Refund recorded ${amtText} · ${ts}`
-          : `Refund recorded ${amtText}`,
+          ? `Refund recorded ${amtText}${deductionText} · ${ts}`
+          : `Refund recorded ${amtText}${deductionText}`,
       });
     }
 
@@ -2339,11 +2342,14 @@ export function BookingRecordPage({
                     </button>
                   )}
 
-                {booking.status === "CONFIRMED" && (
+                {booking.status === "CONFIRMED" && !can("finance:cancel") && (
                   <button
                     type="button"
                     className="booking-view-cancel-outline-btn"
-                    disabled={pendingCancelRequest}
+                    disabled={pendingCancelRequest || departurePassed}
+                    title={
+                      departurePassed ? "Travel date has passed" : undefined
+                    }
                     onClick={openCancelRequestView}
                   >
                     <Undo2 size={15} aria-hidden="true" />
@@ -2355,20 +2361,19 @@ export function BookingRecordPage({
                   </button>
                 )}
 
-                {booking.status === "CONFIRMED" &&
-                  can("finance:cancel") &&
-                  !departurePassed && (
-                    <button
-                      type="button"
-                      className="booking-view-direct-cancel-btn"
-                      disabled={cancelLoading}
-                      onClick={() => void openCancellation()}
-                    >
-                      {cancelLoading
-                        ? "Loading cancellation…"
-                        : "Cancel booking directly"}
-                    </button>
-                  )}
+                {booking.status === "CONFIRMED" && can("finance:cancel") && (
+                  <button
+                    type="button"
+                    className="booking-view-direct-cancel-btn"
+                    disabled={cancelLoading || departurePassed}
+                    title={
+                      departurePassed ? "Travel date has passed" : undefined
+                    }
+                    onClick={() => void openCancellation()}
+                  >
+                    {cancelLoading ? "Loading cancellation…" : "Cancel booking"}
+                  </button>
+                )}
               </div>
             </section>
           </aside>
@@ -2520,7 +2525,7 @@ export function BookingRecordPage({
                 ]}
               />
             </RecordSection>
-            {booking.status === "CONFIRMED" && (
+            {booking.status === "CONFIRMED" && !can("finance:cancel") && (
               <RecordSection
                 title="Request cancellation"
                 description="Send a reason to the agency for review."

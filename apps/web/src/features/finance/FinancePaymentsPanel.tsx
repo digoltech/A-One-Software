@@ -886,42 +886,46 @@ export function FinancePaymentsPanel({
                           >
                             {row.pnr}
                           </Link>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Customer</span>
+                          <strong>{row.customerName}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Tour package</span>
+                          <strong>{row.packageName}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Total</span>
                           <strong>{formatInr(row.totalAmount)}</strong>
                         </div>
-                        <div className="finance-mobile-mid">
-                          <span>{row.customerName}</span>
-                          <span>{row.packageName}</span>
+                        <div className="finance-mobile-kv">
+                          <span>Paid</span>
+                          <strong>{formatInr(row.paidAmount)}</strong>
                         </div>
-                        <div className="finance-mobile-foot">
-                          <span>
-                            <Translate text="Paid" />{" "}
-                            {formatInr(row.paidAmount)} ·{" "}
-                            <Translate text="Due" /> {formatInr(row.balance)}
-                          </span>
-                          <div className="icon-actions-group">
-                            {row.balance > 0.01 && canCollect && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-restore"
-                                title="Take payment"
-                                aria-label="Take payment"
-                                onClick={() => openPaymentModal(row)}
-                              >
-                                <Wallet size={15} aria-hidden="true" />
-                              </button>
-                            )}
-                            {row.latestPayment && (
-                              <Link
-                                prefetch={false}
-                                href={`/dashboard/finance/vouchers/${encodeURIComponent(row.latestPayment.id)}`}
-                                className="icon-action-btn is-view"
-                                title="Voucher"
-                                aria-label="Voucher"
-                              >
-                                <FileText size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                          </div>
+                        <div className="finance-mobile-kv">
+                          <span>Due</span>
+                          <strong>{formatInr(row.balance)}</strong>
+                        </div>
+                        <div className="finance-mobile-actions">
+                          {row.balance > 0.01 && canCollect && (
+                            <button
+                              type="button"
+                              className="finance-mobile-pill is-collect"
+                              onClick={() => openPaymentModal(row)}
+                            >
+                              Take payment
+                            </button>
+                          )}
+                          {row.latestPayment && (
+                            <Link
+                              prefetch={false}
+                              href={`/dashboard/finance/vouchers/${encodeURIComponent(row.latestPayment.id)}`}
+                              className="finance-mobile-pill is-voucher"
+                            >
+                              Voucher
+                            </Link>
+                          )}
                         </div>
                       </div>
                     </div>

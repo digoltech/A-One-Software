@@ -1,0 +1,326 @@
+/* Bus Detail Page (/dashboard/buses/[id]) */
+
+.bus-detail-page {
+  display: grid;
+  gap: 18px;
+}
+
+.bus-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bus-detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bus-detail-back {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #f3ecea;
+  color: #181414;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.bus-detail-back:hover {
+  background: #eaded9;
+}
+
+.bus-detail-title-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bus-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bus-detail-title-row h1 {
+  margin: 0;
+  color: #141923;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.bus-detail-title-copy p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13.5px;
+}
+
+.bus-detail-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.bus-detail-status.is-active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.bus-detail-status.is-inactive {
+  background: #f3ecea;
+  color: #5c4e4b;
+}
+
+.bus-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bus-detail-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #d60a22;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.bus-detail-edit-btn:hover {
+  background: #b9091e;
+}
+
+.bus-detail-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #e6dedc;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #141923;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.bus-detail-secondary-btn:hover:not(:disabled) {
+  background: #faf6f5;
+}
+
+.bus-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bus-detail-stat-card {
+  display: grid;
+  gap: 4px;
+  padding: 15px 18px;
+  border: 1px solid #e7e1da;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.bus-detail-stat-card span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bus-detail-stat-card strong {
+  color: #141923;
+  font-size: 17px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.bus-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.bus-detail-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 20px 22px;
+  border: 1px solid #e7e1da;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(17, 24, 39, 0.03);
+  min-width: 0;
+}
+
+.bus-detail-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bus-detail-card-head h2 {
+  margin: 0;
+  color: #141923;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.bus-detail-kv-list {
+  display: grid;
+  gap: 12px;
+}
+
+.bus-detail-kv {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f4eeec;
+  font-size: 13.5px;
+}
+
+.bus-detail-kv:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.bus-detail-kv span {
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.bus-detail-kv strong,
+.bus-detail-kv a {
+  color: #141923;
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.bus-detail-kv a {
+  color: #c8102e;
+  text-decoration: none;
+}
+
+.bus-detail-kv a:hover {
+  text-decoration: underline;
+}
+
+.bus-detail-desc {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #f4eeec;
+  color: #4b5563;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.bus-detail-amenities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bus-detail-amenity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid #ece3e1;
+  border-radius: 999px;
+  background: #fcfaf9;
+  color: #141923;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.bus-detail-empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .bus-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bus-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bus-detail-card {
+    padding: 16px;
+  }
+}
+
+html[data-theme="dark"] .bus-detail-back {
+  background: #272120;
+  color: #f4ecea;
+}
+
+html[data-theme="dark"] .bus-detail-title-row h1,
+html[data-theme="dark"] .bus-detail-stat-card strong,
+html[data-theme="dark"] .bus-detail-card-head h2,
+html[data-theme="dark"] .bus-detail-kv strong,
+html[data-theme="dark"] .bus-detail-amenity-pill,
+html[data-theme="dark"] .fleet-stats-metric-card .value {
+  color: #f4ecea;
+}
+
+html[data-theme="dark"] .bus-detail-title-copy p,
+html[data-theme="dark"] .bus-detail-stat-card span,
+html[data-theme="dark"] .bus-detail-kv span,
+html[data-theme="dark"] .bus-detail-desc,
+html[data-theme="dark"] .bus-detail-empty,
+html[data-theme="dark"] .fleet-stats-metric-card .label,
+html[data-theme="dark"] .fleet-stats-metric-card .sub {
+  color: #b5a7a4;
+}
+
+html[data-theme="dark"] .bus-detail-stat-card,
+html[data-theme="dark"] .bus-detail-card,
+html[data-theme="dark"] .bus-detail-secondary-btn,
+html[data-theme="dark"] .bus-detail-amenity-pill,
+html[data-theme="dark"] .fleet-tabs button,
+html[data-theme="dark"] .fleet-stats-metric-card {
+  background: #1c1818;
+  border-color: #322a2a;
+  color: #f4ecea;
+}
+
+html[data-theme="dark"] .bus-detail-secondary-btn:hover:not(:disabled) {
+  background: #241f1e;
+}
+
+html[data-theme="dark"] .bus-detail-kv,
+html[data-theme="dark"] .bus-detail-desc {
+  border-color: #2c2524;
+}

@@ -9,7 +9,6 @@ import { createTicketDocument } from "@traos/shared/ticket";
 import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
-import { QrCode } from "../../ui/QrCode";
 import { Translate } from "../../i18n/Translate";
 import { createTripBrochurePdf } from "../transport/TripBrochure";
 import {
@@ -92,10 +91,6 @@ export function TicketReadyView({
     "ticket" | "brochure" | "print" | null
   >(null);
   const [actionError, setActionError] = useState("");
-  const qrValue =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/pub-ticket/pub-${booking.pnr}?share=true`
-      : `PNR:${booking.pnr}`;
 
   const totalNum = Number(booking.totalAmount ?? 0);
   const paymentsSum = (booking.payments ?? []).reduce(
@@ -344,16 +339,6 @@ export function TicketReadyView({
                 })}
               </tbody>
             </table>
-          </div>
-
-          <div className="ticket-ready-qr-box">
-            <QrCode
-              value={qrValue}
-              size={62}
-              color="#1f2937"
-              bgColor="#ffffff"
-            />
-            <span>QR code (scan at boarding)</span>
           </div>
         </article>
 

@@ -899,19 +899,29 @@ export function DriversHubView() {
                         >
                           {fullName || "—"}
                         </Link>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Phone")}</span>
+                        <strong>{formatFleetPhone(driver.phone)}</strong>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Bus")}</span>
+                        <strong>{driver.assignedBus?.busNumber ?? "—"}</strong>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("License")}</span>
+                        <strong>
+                          {expiryYear
+                            ? `${t("License")} ${expiryYear}`
+                            : driver.licenseNumber}
+                        </strong>
+                      </div>
+                      <div className="fleet-mobile-kv">
+                        <span>{t("Status")}</span>
                         <span
                           className={`fleet-status-pill ${pill.isWarn ? "is-warn" : "is-active"}`}
                         >
                           {pill.label}
-                        </span>
-                      </div>
-                      <div className="fleet-mobile-card-meta">
-                        <span>{formatFleetPhone(driver.phone)}</span>
-                        <span>{driver.assignedBus?.busNumber ?? "—"}</span>
-                        <span>
-                          {expiryYear
-                            ? `${t("License")} ${expiryYear}`
-                            : driver.licenseNumber}
                         </span>
                       </div>
                     </div>

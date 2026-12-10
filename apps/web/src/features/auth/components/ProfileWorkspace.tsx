@@ -70,7 +70,9 @@ export function ProfileWorkspace({
   const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<ProfileDetails | null>(null);
   const [values, setValues] = useState<Values>(empty);
-  const [securityMode, setSecurityMode] = useState<"email" | "password" | "mfa" | "disable" | null>(null);
+  const [securityMode, setSecurityMode] = useState<
+    "email" | "password" | "mfa" | "disable" | null
+  >(null);
   const [mfaMethod, setMfaMethod] = useState<AccountMfaMethod | null>(null);
   const [mfaLoaded, setMfaLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,7 +88,21 @@ export function ProfileWorkspace({
         if (active) {
           setProfile(result);
           setValues(fields(result));
-          void getAccountSecurity().then((status) => { if (active) { setMfaMethod(status.method); setMfaLoaded(true); } }).catch(() => { if (active) setNotice({ section: "page", error: true, text: "Unable to load two-factor settings" }); });
+          void getAccountSecurity()
+            .then((status) => {
+              if (active) {
+                setMfaMethod(status.method);
+                setMfaLoaded(true);
+              }
+            })
+            .catch(() => {
+              if (active)
+                setNotice({
+                  section: "page",
+                  error: true,
+                  text: "Unable to load two-factor settings",
+                });
+            });
         }
       })
       .catch((error) => {
@@ -296,8 +312,14 @@ export function ProfileWorkspace({
                       containerClassName="profile-field"
                       label="Mobile number"
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={values.phone}
-                      onChange={(event) => change("phone")(event.target.value)}
+                      onChange={(event) =>
+                        change("phone")(
+                          event.target.value.replace(/\D/g, "").slice(0, 10),
+                        )
+                      }
                       placeholder="Add a mobile number"
                     />
                     <Input
@@ -380,9 +402,13 @@ export function ProfileWorkspace({
                       containerClassName="profile-field"
                       label="Contact phone"
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={values.agencyPhone}
                       onChange={(event) =>
-                        change("agencyPhone")(event.target.value)
+                        change("agencyPhone")(
+                          event.target.value.replace(/\D/g, "").slice(0, 10),
+                        )
                       }
                       disabled={!canEditAgency}
                     />
@@ -467,7 +493,9 @@ export function ProfileWorkspace({
                     </h2>
                     <p>
                       <Translate
-                        text={"Manage your sign-in details and two-factor authentication."}
+                        text={
+                          "Manage your sign-in details and two-factor authentication."
+                        }
                       />
                     </p>
                   </div>
@@ -501,9 +529,57 @@ export function ProfileWorkspace({
                   </p>
                 )}
                 <div className="account-security-actions">
-                  <button type="button" className="account-security-action" onClick={() => setSecurityMode("email")}><Mail size={20} /><span><strong>Change email</strong><small>Confirm password and new address with a code</small></span></button>
-                  <button type="button" className="account-security-action" onClick={() => setSecurityMode("password")}><KeyRound size={20} /><span><strong>Change password</strong><small>Confirm an email code in this dialog</small></span></button>
-                  <button type="button" className="account-security-action" disabled={!mfaLoaded} onClick={() => setSecurityMode(mfaMethod ? "disable" : "mfa")}><Smartphone size={20} /><span><strong>Two-factor authentication: {mfaLoaded ? mfaMethod ? mfaMethod === "EMAIL" ? "Email code" : "Authenticator app" : "Off" : "Loading…"}</strong><small>{mfaMethod ? "Manage your sign-in verification" : "Add a second step to every sign in"}</small></span></button>
+                  <button
+                    type="button"
+                    className="account-security-action"
+                    onClick={() => setSecurityMode("email")}
+                  >
+                    <Mail size={20} />
+                    <span>
+                      <strong>Change email</strong>
+                      <small>
+                        Confirm password and new address with a code
+                      </small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="account-security-action"
+                    onClick={() => setSecurityMode("password")}
+                  >
+                    <KeyRound size={20} />
+                    <span>
+                      <strong>Change password</strong>
+                      <small>Confirm an email code in this dialog</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="account-security-action"
+                    disabled={!mfaLoaded}
+                    onClick={() =>
+                      setSecurityMode(mfaMethod ? "disable" : "mfa")
+                    }
+                  >
+                    <Smartphone size={20} />
+                    <span>
+                      <strong>
+                        Two-factor authentication:{" "}
+                        {mfaLoaded
+                          ? mfaMethod
+                            ? mfaMethod === "EMAIL"
+                              ? "Email code"
+                              : "Authenticator app"
+                            : "Off"
+                          : "Loading…"}
+                      </strong>
+                      <small>
+                        {mfaMethod
+                          ? "Manage your sign-in verification"
+                          : "Add a second step to every sign in"}
+                      </small>
+                    </span>
+                  </button>
                 </div>
               </section>
             )}
@@ -519,7 +595,14 @@ export function ProfileWorkspace({
           </div>
         </div>
       </div>
-      {securityMode && profile && <AccountSecurityDialog mode={securityMode} currentEmail={profile.email} currentMethod={mfaMethod} onClose={() => setSecurityMode(null)} />}
+      {securityMode && profile && (
+        <AccountSecurityDialog
+          mode={securityMode}
+          currentEmail={profile.email}
+          currentMethod={mfaMethod}
+          onClose={() => setSecurityMode(null)}
+        />
+      )}
     </>
   );
 }

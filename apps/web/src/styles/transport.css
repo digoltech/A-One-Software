@@ -1274,6 +1274,7 @@ html:not([data-theme="dark"]) .app-shell:has(.trips-page) .dashboard-footer {
 .trips-advanced-filters label {
   display: grid;
   gap: 5px;
+  min-width: 0;
 }
 
 .trips-advanced-filters label span {
@@ -1282,8 +1283,16 @@ html:not([data-theme="dark"]) .app-shell:has(.trips-page) .dashboard-footer {
   font-weight: 600;
 }
 
+.trips-advanced-filters
+  :is(select, input, .custom-select-wrap, .custom-select-trigger) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .trips-advanced-filters :is(select, input) {
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 10px;
   border: 1px solid #e5e0de;
   border-radius: 9px;
@@ -1294,7 +1303,9 @@ html:not([data-theme="dark"]) .app-shell:has(.trips-page) .dashboard-footer {
 }
 
 .trips-reset-button {
-  min-height: 38px;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
   padding: 0 14px;
   border: 1px solid #f5d0d4;
   border-radius: 9px;
@@ -1754,6 +1765,27 @@ html[data-theme="dark"] .trips-download-menu {
   color: var(--ink);
 }
 
+html[data-theme="dark"] .trips-download-menu button {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .trips-download-menu button:hover {
+  background: rgba(214, 10, 34, 0.16);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .trips-bulk-btn.is-danger {
+  background: rgba(214, 10, 34, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .trips-bulk-btn.is-danger:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.28);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
 html[data-theme="dark"] .trips-table th,
 html[data-theme="dark"] .trips-table td,
 html[data-theme="dark"] .trips-mobile-card {
@@ -2006,7 +2038,8 @@ html[data-theme="dark"] .trips-mobile-card-row {
     padding: 12px;
   }
 
-  .trips-mobile-card {
+  .trips-mobile-card,
+  .trips-mobile-card:last-child {
     border: 1px solid #e7e1da;
     border-radius: 18px;
     background: #ffffff;

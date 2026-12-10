@@ -84,7 +84,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
       setError(
         cause instanceof Error
           ? cause.message
-          : "Unable to load bookings for this trip",
+          : "Unable to load bookings for this tour",
       );
     } finally {
       setLoading(false);
@@ -149,7 +149,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
     setCancellingId(row.id);
     setError("");
     try {
-      await cancelBookingFinance(row.id, "Cancelled from trip bookings");
+      await cancelBookingFinance(row.id, "Cancelled from tour bookings");
       await load();
     } catch (cause) {
       setError(
@@ -180,7 +180,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
     setError("");
     try {
       for (const row of confirmedRows) {
-        await cancelBookingFinance(row.id, "Cancelled from trip bookings");
+        await cancelBookingFinance(row.id, "Cancelled from tour bookings");
       }
       clearSelection();
       await load();
@@ -204,8 +204,8 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
       style={{ display: "grid", gap: "1.25rem" }}
     >
       <SectionHeader
-        eyebrow={<Translate text="Trip management" />}
-        title={<Translate text="Trip bookings" />}
+        eyebrow={<Translate text="Tour management" />}
+        title={<Translate text="Tour bookings" />}
         description={
           <Translate text="All passenger bookings reserved for this journey." />
         }
@@ -252,7 +252,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
             }),
           )
         }
-        title="Trip bookings"
+        title="Tour bookings"
         data={rows}
         rowKey={(row) => row.id}
         rowClassName={rowTone}

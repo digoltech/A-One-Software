@@ -961,3 +961,74 @@ html[data-theme="dark"]
   border-color: #d75f68;
   color: #fff;
 }
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-download-menu,
+    .operators-download-menu,
+    .team-download-menu,
+    .branches-download-menu,
+    .routes-download-menu,
+    .customers-download-menu,
+    .fleet-download-menu,
+    .notifications-download-menu,
+    .trips-download-menu
+  )
+  button {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-download-menu,
+    .operators-download-menu,
+    .team-download-menu,
+    .branches-download-menu,
+    .routes-download-menu,
+    .customers-download-menu,
+    .fleet-download-menu,
+    .notifications-download-menu,
+    .trips-download-menu
+  )
+  button:hover {
+  background: rgba(214, 10, 34, 0.16);
+  color: #ffffff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-bulk-btn,
+    .operators-bulk-btn,
+    .team-bulk-btn,
+    .branches-bulk-btn,
+    .routes-bulk-btn,
+    .customers-bulk-btn,
+    .fleet-bulk-btn,
+    .notifications-bulk-btn,
+    .trips-bulk-btn
+  ).is-danger {
+  background: rgba(214, 10, 34, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-bulk-btn,
+    .operators-bulk-btn,
+    .team-bulk-btn,
+    .branches-bulk-btn,
+    .routes-bulk-btn,
+    .customers-bulk-btn,
+    .fleet-bulk-btn,
+    .notifications-bulk-btn,
+    .trips-bulk-btn
+  ).is-danger:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.28);
+  border-color: #ef4444;
+  color: #ffffff;
+}

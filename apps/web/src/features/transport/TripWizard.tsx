@@ -17,6 +17,7 @@ import { RecordSkeleton } from "../../ui/Skeleton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { LocationInput } from "../../ui/LocationInput";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { randomUuid } from "../../ui/random-id";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   completeTripDraft,
@@ -348,7 +349,7 @@ export function TripWizard({
         if (!tripId) {
           setDraft((current) => ({
             ...current,
-            tripCode: `TRP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            tripCode: `TRP-${randomUuid().slice(0, 8).toUpperCase()}`,
             agencyId:
               current.agencyId ||
               user?.agencyId ||
@@ -936,7 +937,7 @@ export function TripWizard({
       const repeatingTour = !tripId && repeatChoice === "REPEAT";
       if (repeatingTour) {
         const datesToCreate = repeatDatesPreview;
-        const seriesId = crypto.randomUUID();
+        const seriesId = randomUuid();
         const startDate = new Date(`${draft.travelDate}T00:00:00.000Z`);
         const baseCode = draft.tripCode.trim().slice(0, 29);
         const shiftIso = (value: string | null | undefined, offset: number) => {

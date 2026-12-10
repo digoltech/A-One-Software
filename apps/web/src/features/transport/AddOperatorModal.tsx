@@ -197,14 +197,20 @@ export function AddOperatorModal({
             </span>
             <input
               type="tel"
+              inputMode="numeric"
               required
-              minLength={7}
-              maxLength={30}
-              pattern="[+()0-9 .-]{7,30}"
-              autoComplete="tel"
+              minLength={10}
+              maxLength={10}
+              pattern="[0-9]{10}"
+              autoComplete="tel-national"
               value={form.contactPhone}
-              onChange={(event) => update("contactPhone", event.target.value)}
-              placeholder={t("Primary phone number")}
+              onChange={(event) =>
+                update(
+                  "contactPhone",
+                  event.target.value.replace(/\D/g, "").slice(0, 10),
+                )
+              }
+              placeholder={t("10-digit mobile number")}
             />
           </label>
           <label>
@@ -221,10 +227,17 @@ export function AddOperatorModal({
             <span>{t("Alternate phone")}</span>
             <input
               type="tel"
-              maxLength={30}
+              inputMode="numeric"
+              maxLength={10}
+              pattern={form.alternatePhone ? "[0-9]{10}" : undefined}
               value={form.alternatePhone}
-              onChange={(event) => update("alternatePhone", event.target.value)}
-              placeholder={t("Backup contact number")}
+              onChange={(event) =>
+                update(
+                  "alternatePhone",
+                  event.target.value.replace(/\D/g, "").slice(0, 10),
+                )
+              }
+              placeholder={t("Backup 10-digit number")}
             />
           </label>
           <label>

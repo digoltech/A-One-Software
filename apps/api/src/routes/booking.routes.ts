@@ -55,6 +55,11 @@ bookingRouter.post(
   controller.confirmTour,
 );
 bookingRouter.get("/bookings/pnr/:pnr", controller.byPnr);
+bookingRouter.delete(
+  "/bookings/:id",
+  requirePermission("finance:cancel"),
+  controller.removeBooking,
+);
 bookingRouter.get("/bookings/discount-cap", controller.getDiscountCap);
 bookingRouter.put(
   "/bookings/discount-cap",

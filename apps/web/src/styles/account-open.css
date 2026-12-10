@@ -365,6 +365,9 @@
   inset-inline-end: 6px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 2;
+  touch-action: manipulation;
+  cursor: pointer;
   display: grid;
   place-items: center;
   width: 36px;

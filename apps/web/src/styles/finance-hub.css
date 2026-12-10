@@ -1540,3 +1540,141 @@ html[data-theme="dark"] .app-shell .finance-chip.is-active {
   border-color: #f4ecea;
   color: #181414;
 }
+
+@media (max-width: 767px) {
+  .app-shell .finance-segmented-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 999px;
+  }
+
+  .app-shell .finance-segmented-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-shell .finance-seg-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .finance-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 4px 0;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .finance-mobile-card,
+  .finance-mobile-card:last-child {
+    border: 1px solid #e7e1da;
+    border-radius: 18px;
+    background: #ffffff;
+    overflow: hidden;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .finance-mobile-card-row {
+    position: relative;
+    display: block;
+    padding: 16px;
+    border-bottom: 0;
+  }
+
+  .finance-mobile-card-row .finance-checkbox {
+    position: absolute;
+    top: 15px;
+    right: 16px;
+    margin-top: 0;
+  }
+
+  .finance-mobile-card-body {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .finance-mobile-top {
+    padding-right: 36px;
+    min-width: 0;
+  }
+
+  .finance-mobile-top .finance-pnr-link,
+  .finance-mobile-top .finance-pnr-btn {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: left;
+  }
+
+  .finance-mobile-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    min-width: 0;
+  }
+
+  .finance-mobile-kv > span:first-child {
+    color: var(--muted, #6b7280);
+    font-size: 13px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .finance-mobile-kv > strong {
+    color: var(--ink, #141923);
+    font-weight: 600;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .finance-mobile-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .finance-mobile-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .finance-mobile-pill.is-collect {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .finance-mobile-pill.is-voucher {
+    background: #f3efee;
+    color: #141923;
+  }
+}

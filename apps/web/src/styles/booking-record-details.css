@@ -730,20 +730,36 @@ body:has(.booking-detail-dialog[open]) {
 }
 
 .booking-view-direct-cancel-btn {
-  border: 0;
-  background: transparent;
-  padding: 4px;
-  color: #6b7280;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1.5px solid #e5b4b6;
+  background: #ffffff;
+  color: #c8222b;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  text-align: center;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .booking-view-direct-cancel-btn:hover:not(:disabled) {
+  background: #fff5f5;
+  border-color: #c8222b;
   color: #b91c1c;
-  text-decoration: underline;
+}
+
+.booking-view-direct-cancel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .booking-view-modal {
@@ -827,7 +843,7 @@ body:has(.booking-detail-dialog[open]) {
   gap: 10px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .booking-view-layout {
     grid-template-columns: 1fr;
   }
@@ -835,11 +851,22 @@ body:has(.booking-detail-dialog[open]) {
   .booking-view-sidebar {
     position: static;
   }
+
+  .booking-view-page,
+  .booking-view-layout,
+  .booking-view-main,
+  .booking-view-sidebar,
+  .booking-view-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 @media (max-width: 560px) {
   .booking-view-overview-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -1190,4 +1217,60 @@ body:has(.booking-detail-dialog[open]) {
     color: #6b7280;
     text-align: left;
   }
+}
+
+html[data-theme="dark"] .booking-view-card,
+html[data-theme="dark"] .booking-view-search-bar,
+html[data-theme="dark"] .booking-view-icon-btn,
+html[data-theme="dark"] .booking-view-download-btn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .booking-view-icon-btn:hover,
+html[data-theme="dark"] .booking-view-download-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .booking-view-overview-grid dd,
+html[data-theme="dark"] .booking-view-card-head h2,
+html[data-theme="dark"] .booking-view-table td,
+html[data-theme="dark"] .booking-view-history-list li,
+html[data-theme="dark"] .booking-view-search-bar input,
+html[data-theme="dark"] .payment-summary-rows dd,
+html[data-theme="dark"] .payment-summary-rows .payment-summary-due dt,
+html[data-theme="dark"] .payment-summary-rows .payment-summary-due dd,
+html[data-theme="dark"] .booking-view-summary-head h2,
+html[data-theme="dark"] .booking-view-actions-card h2 {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .booking-view-overview-grid dt,
+html[data-theme="dark"] .booking-view-table th,
+html[data-theme="dark"] .booking-view-table-empty,
+html[data-theme="dark"] .payment-summary-rows dt,
+html[data-theme="dark"] .booking-view-table td[data-label]::before {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .payment-summary-rows .payment-summary-due,
+html[data-theme="dark"] .booking-view-table th,
+html[data-theme="dark"] .booking-view-table td {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .booking-view-direct-cancel-btn,
+html[data-theme="dark"] .booking-view-cancel-outline-btn {
+  background: var(--surface);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .booking-view-direct-cancel-btn:hover:not(:disabled),
+html[data-theme="dark"] .booking-view-cancel-outline-btn:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.16);
+  border-color: #ef4444;
+  color: #ffffff;
 }

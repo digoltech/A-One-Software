@@ -57,9 +57,9 @@ export function getTourClimates(tour: BookingTrip): Set<"AC" | "NON_AC"> {
   }
 
   const combined = `${tour.route?.name ?? ""} ${tour.bus?.busType ?? ""} ${tour.bus?.busNumber ?? ""} ${tour.tripCode ?? ""}`;
-  if (/\bNON[- ]?AC\b/i.test(combined)) {
+  if (/(?:^|[^a-z0-9])non[- _]?ac(?:[^a-z0-9]|$)/i.test(combined)) {
     result.add("NON_AC");
-  } else if (/\bAC\b/i.test(combined)) {
+  } else if (/(?:^|[^a-z0-9])ac(?:[^a-z0-9]|$)/i.test(combined)) {
     result.add("AC");
   }
 

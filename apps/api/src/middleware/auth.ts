@@ -7,7 +7,6 @@ import {
 import { AUTH_COOKIE, ADMIN_COOKIE, readCookie } from "../utils/cookies.js";
 import { sendError } from "../utils/api-response.js";
 import { canAccessTenant } from "./tenant-policy.js";
-import { billingAllowsOperations } from "../services/billing-policy.js";
 
 export async function authenticate(
   request: Request,
@@ -66,14 +65,6 @@ export async function authenticate(
   }
 }
 
-function enforceBillingBoundary(
-  _request: Request,
-  _response: Response,
-  next: NextFunction,
-) {
-  return next();
-}
-
 const platformMutationAllowlist = [
   ["POST", /^\/api\/super-admin\/auth\//],
   ["DELETE", /^\/api\/super-admin\/auth\/sessions\//],
@@ -113,24 +104,6 @@ export function isPlatformMutationAllowed(method: string, path: string) {
   );
 }
 
-function enforcePlatformMutationBoundary(
-  request: Request,
-  response: Response,
-  next: NextFunction,
-) {
-  if (
-    request.auth?.role === "SUPER_ADMIN" &&
-    !isPlatformMutationAllowed(request.method, request.originalUrl)
-  )
-    return sendError(
-      response,
-      403,
-      "PLATFORM_OPERATION_READ_ONLY",
-      "Platform administrators have read-only access to agency operations",
-    );
-  return next();
-}
-
 function readBearerToken(request: Request) {
   const value = request.headers.authorization;
   return value?.startsWith("Bearer ") ? value.slice(7) : undefined;
@@ -168,6 +141,31 @@ export function requirePermission(permission: string) {
     if (
       request.auth.role !== "SUPER_ADMIN" &&
       !request.auth.permissions.includes(permission)
+    )
+      return sendError(
+        response,
+        403,
+        "FORBIDDEN",
+        "You do not have permission to perform this action",
+      );
+    return next();
+  };
+}
+
+export function requireAnyPermission(...permissions: string[]) {
+  return (request: Request, response: Response, next: NextFunction) => {
+    if (!request.auth)
+      return sendError(
+        response,
+        401,
+        "UNAUTHENTICATED",
+        "Authentication is required",
+      );
+    if (
+      request.auth.role !== "SUPER_ADMIN" &&
+      !permissions.some((permission) =>
+        request.auth!.permissions.includes(permission),
+      )
     )
       return sendError(
         response,

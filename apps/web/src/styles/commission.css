@@ -466,6 +466,15 @@
   .commission-modal footer {
     padding: 14px 16px;
   }
+  .commission-modal footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .commission-modal footer .button {
+    white-space: nowrap;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
   .commission-modal-body {
     padding: 16px;
   }

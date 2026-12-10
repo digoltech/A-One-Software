@@ -162,9 +162,16 @@ export function MemberEditForm({ id }: { id: string }) {
                   <span className="team-phone-prefix">+91</span>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern={phone ? "[0-9]{10}" : undefined}
                     value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder="98980 22610"
+                    onChange={(event) =>
+                      setPhone(
+                        event.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
+                    placeholder="9898022610"
                   />
                 </div>
               </label>

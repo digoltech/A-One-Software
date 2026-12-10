@@ -6,7 +6,11 @@ import { Info } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
 import { SectionHeader } from "../../ui/SectionHeader";
 import { useFormattingLocale } from "../../i18n/format-client";
-import { getCancellationActivity, type FinanceFilters, type Trip } from "../auth/services/api-client";
+import {
+  getCancellationActivity,
+  type FinanceFilters,
+  type Trip,
+} from "../auth/services/api-client";
 
 type ActivityRows = Awaited<ReturnType<typeof getCancellationActivity>>;
 
@@ -18,8 +22,6 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
     const filters: FinanceFilters = { tripId: trip.id };
     void getCancellationActivity(filters)
       .then((activity) => {
@@ -27,7 +29,11 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Unable to load trip cancellation activity.");
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load tour cancellation activity.",
+          );
         }
       })
       .finally(() => {
@@ -41,36 +47,57 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
   return (
     <div style={{ display: "grid", gap: "1.25rem" }}>
       <SectionHeader
-        eyebrow="Trip management"
+        eyebrow="Tour management"
         title="Cancellations and refunds"
-        description="Cancellation and refund activity recorded for this trip."
+        description="Cancellation and refund activity recorded for this tour."
       />
-      {error && <div className="state-message state-error" role="alert">{error}</div>}
+      {error && (
+        <div className="state-message state-error" role="alert">
+          {error}
+        </div>
+      )}
       <DataTable
         mobileCards
-        title="Trip cancellations and refunds"
+        title="Tour cancellations and refunds"
         data={rows}
         rowKey={(row) => row.id}
         loading={loading}
-        emptyMessage="No cancellations or refunds recorded for this trip."
+        emptyMessage="No cancellations or refunds recorded for this tour."
         searchPlaceholder="Search PNR, reason, method or reference"
         filters={[
           {
             id: "branch",
             label: "Branch",
             allLabel: "All branches",
-            options: Array.from(new Set(rows.map((r) => r.branchName).filter(Boolean))).sort().map((b) => ({ value: b, label: b })),
+            options: Array.from(
+              new Set(rows.map((r) => r.branchName).filter(Boolean)),
+            )
+              .sort()
+              .map((b) => ({ value: b, label: b })),
             matches: (r, val) => !val || r.branchName === val,
           },
           {
             id: "employee",
             label: "Employee name",
             allLabel: "All employees",
-            options: Array.from(new Set(rows.map((r) => r.recordedByName).filter((x): x is string => Boolean(x)))).sort().map((e) => ({ value: e, label: e })),
-            matches: (r, val) => !val || (r.recordedByName?.toLowerCase().includes(val.toLowerCase()) ?? false),
+            options: Array.from(
+              new Set(
+                rows
+                  .map((r) => r.recordedByName)
+                  .filter((x): x is string => Boolean(x)),
+              ),
+            )
+              .sort()
+              .map((e) => ({ value: e, label: e })),
+            matches: (r, val) =>
+              !val ||
+              (r.recordedByName?.toLowerCase().includes(val.toLowerCase()) ??
+                false),
           },
         ]}
-        searchText={(row) => `${row.pnr} ${row.type} ${row.reason ?? ""} ${row.method ?? ""} ${row.reference ?? ""} ${row.branchName ?? ""} ${row.recordedByName ?? ""}`}
+        searchText={(row) =>
+          `${row.pnr} ${row.type} ${row.reason ?? ""} ${row.method ?? ""} ${row.reference ?? ""} ${row.branchName ?? ""} ${row.recordedByName ?? ""}`
+        }
         columns={[
           {
             id: "date",
@@ -81,7 +108,10 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
             id: "pnr",
             header: "Booking PNR",
             render: (row) => (
-              <Link className="text-link" href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}>
+              <Link
+                className="text-link"
+                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+              >
                 {row.pnr}
               </Link>
             ),
@@ -89,29 +119,36 @@ export function TripCancellationsTab({ trip }: { trip: Trip }) {
           {
             id: "type",
             header: "Activity",
-            render: (row) => row.type === "CANCELLATION" ? "Cancellation" : "Refund",
+            render: (row) =>
+              row.type === "CANCELLATION" ? "Cancellation" : "Refund",
           },
           {
             id: "reason",
             header: "Reason",
-            render: (row) => row.type === "CANCELLATION" ? row.reason || "—" : "—",
+            render: (row) =>
+              row.type === "CANCELLATION" ? row.reason || "—" : "—",
           },
           {
             id: "total",
             header: "Ticket amount",
-            render: (row) => `${row.currency} ${Number(row.bookingTotal).toFixed(2)}`,
+            render: (row) =>
+              `${row.currency} ${Number(row.bookingTotal).toFixed(2)}`,
           },
           {
             id: "fee",
             header: "Cancellation fee",
-            render: (row) => row.feeAmount == null ? "—" : `${row.currency} ${Number(row.feeAmount).toFixed(2)}`,
+            render: (row) =>
+              row.feeAmount == null
+                ? "—"
+                : `${row.currency} ${Number(row.feeAmount).toFixed(2)}`,
           },
           {
             id: "refund",
             header: "Refund",
-            render: (row) => row.type === "CANCELLATION"
-              ? `${row.currency} ${Number(row.eligibleRefund ?? 0).toFixed(2)} eligible`
-              : `${row.currency} ${Number(row.amount).toFixed(2)} · ${row.method ?? "Recorded"}`,
+            render: (row) =>
+              row.type === "CANCELLATION"
+                ? `${row.currency} ${Number(row.eligibleRefund ?? 0).toFixed(2)} eligible`
+                : `${row.currency} ${Number(row.amount).toFixed(2)} · ${row.method ?? "Recorded"}`,
           },
           {
             id: "reference",

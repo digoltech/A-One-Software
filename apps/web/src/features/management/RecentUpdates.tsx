@@ -74,10 +74,10 @@ const TAB_CONFIGS: TabConfig[] = [
   },
   {
     id: "trips",
-    label: "Trips",
+    label: "Tours",
     icon: Bus,
     viewAllHref: "/dashboard/trips?type=TRANSPORT",
-    viewAllText: "View all normal trips",
+    viewAllText: "View all tours",
   },
   {
     id: "tours",
@@ -123,9 +123,6 @@ export function RecentUpdates() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-
     const bPromise: Promise<PageResult<BookingRecord> | null> = hasBookingPerm
       ? getBookings({ limit: "10" }).catch(() => null)
       : Promise.resolve(null);
@@ -150,7 +147,9 @@ export function RecentUpdates() {
       .catch((err) => {
         if (active) {
           setError(
-            err instanceof Error ? err.message : "Unable to load recent updates",
+            err instanceof Error
+              ? err.message
+              : "Unable to load recent updates",
           );
         }
       })
@@ -363,7 +362,7 @@ export function RecentUpdates() {
             <Translate text="No recent updates found" />
           </h4>
           <p>
-            <Translate text="Updates will appear here as bookings, cancellations, trips, and tours are created." />
+            <Translate text="Updates will appear here as bookings, cancellations, and tours are created." />
           </p>
         </div>
       ) : (

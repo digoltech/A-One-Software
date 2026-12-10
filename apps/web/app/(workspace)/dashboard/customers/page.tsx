@@ -929,22 +929,32 @@ export default function CustomersPage() {
                         >
                           {name || "—"}
                         </Link>
+                      </div>
+                      <div className="customers-mobile-kv">
+                        <span>{t("Phone")}</span>
+                        <strong>{formatPhoneDisplay(customer.phone)}</strong>
+                      </div>
+                      <div className="customers-mobile-kv">
+                        <span>{t("City")}</span>
+                        <strong>{getCityLabel(customer)}</strong>
+                      </div>
+                      <div className="customers-mobile-kv">
+                        <span>{t("Bookings")}</span>
+                        <strong>
+                          {customer.bookings}{" "}
+                          {customer.bookings === 1
+                            ? t("booking")
+                            : t("bookings")}
+                        </strong>
+                      </div>
+                      <div className="customers-mobile-kv">
+                        <span>{t("Total spent")}</span>
                         <strong>
                           {formatCompactRupees(
                             customer.totalSpent ?? 0,
                             locale,
                           )}
                         </strong>
-                      </div>
-                      <div className="customers-mobile-card-meta">
-                        <span>{formatPhoneDisplay(customer.phone)}</span>
-                        <span>{getCityLabel(customer)}</span>
-                        <span>
-                          {customer.bookings}{" "}
-                          {customer.bookings === 1
-                            ? t("booking")
-                            : t("bookings")}
-                        </span>
                       </div>
                     </div>
                   </div>

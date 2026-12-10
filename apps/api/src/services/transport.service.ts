@@ -567,6 +567,24 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
     : {};
   const where: Prisma.OperatorWhereInput = {
     ...visibilityWhere(query.visibility),
+    ...(branchIds.length
+      ? {
+          AND: [
+            {
+              OR: [
+                { buses: { some: { deletedAt: null, ...branchScope } } },
+                { drivers: { some: { deletedAt: null, ...branchScope } } },
+                ...branchIds.map((bid) => ({
+                  notes: {
+                    contains: `[BR:${bid}]`,
+                    mode: "insensitive" as const,
+                  },
+                })),
+              ],
+            },
+          ],
+        }
+      : {}),
     ...(query.city?.trim()
       ? { address: { contains: query.city.trim(), mode: "insensitive" } }
       : {}),

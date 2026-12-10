@@ -802,17 +802,27 @@ export function BranchesHubView() {
                         >
                           {name}
                         </Link>
+                      </div>
+                      <div className="branches-mobile-kv">
+                        <span>{t("Code")}</span>
+                        <strong>{branch.code ?? "—"}</strong>
+                      </div>
+                      <div className="branches-mobile-kv">
+                        <span>{t("City")}</span>
+                        <strong>{branch.city?.trim() || "—"}</strong>
+                      </div>
+                      <div className="branches-mobile-kv">
+                        <span>{t("Team")}</span>
+                        <strong>
+                          {count} {count === 1 ? t("member") : t("members")}
+                        </strong>
+                      </div>
+                      <div className="branches-mobile-kv">
+                        <span>{t("Status")}</span>
                         <span
                           className={`branches-status-pill ${isActive ? "is-active" : "is-closed"}`}
                         >
                           {isActive ? t("Active") : t("Closed")}
-                        </span>
-                      </div>
-                      <div className="branches-mobile-card-meta">
-                        <span>{branch.code ?? "—"}</span>
-                        <span>{branch.city?.trim() || "—"}</span>
-                        <span>
-                          {count} {count === 1 ? t("member") : t("members")}
                         </span>
                       </div>
                     </div>

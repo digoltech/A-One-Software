@@ -1,9 +1,10 @@
-import { EntityRecordPage } from "../../../../../src/features/management/EntityRecordPage";
+import { RouteDetailView } from "../../../../../src/features/transport/RouteDetailView";
+
 export default async function Page({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <EntityRecordPage resource="routes" id={id} mode="detail" />;
+  return <RouteDetailView id={id} />;
 }

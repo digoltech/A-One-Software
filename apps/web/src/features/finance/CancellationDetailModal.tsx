@@ -206,7 +206,7 @@ export function CancellationDetailModal({
             </dl>
           </section>
           <section>
-            <h3>Booking and trip</h3>
+            <h3>Booking and tour</h3>
             <dl className="cancellation-detail-grid">
               <DetailField
                 label="Booking number"
@@ -240,7 +240,7 @@ export function CancellationDetailModal({
               />
               <DetailField label="Branch" value={branch} />
               <DetailField
-                label="Trip number"
+                label="Tour code"
                 value={
                   trip ? (
                     <Link

@@ -53,7 +53,7 @@ export function DashboardOverview({
       icon: Bus,
     },
     {
-      title: "Manage trips",
+      title: "Manage tours",
       description: "Review departures and schedules",
       href: "/dashboard/trips",
       icon: CalendarDays,
@@ -134,7 +134,7 @@ export function DashboardOverview({
       <PageHeader
         eyebrow="PLATFORM"
         title="Super Admin dashboard"
-        description="Platform wide view of agencies, teams, fleet, routes, and trips."
+        description="Platform wide view of agencies, teams, fleet, routes, and tours."
       />
       <DashboardActions actions={actions} />
       <DashboardStats metrics={metrics} error={summaryError} platform />
