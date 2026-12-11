@@ -586,14 +586,6 @@ export function TourCatalog({
             );
           })}
         </ol>
-        <div className="new-booking-step-bars" aria-hidden="true">
-          {BOOKING_FLOW_STEPS.map((label, idx) => (
-            <span
-              key={label}
-              className={`new-booking-step-bar ${idx === 0 ? "is-active" : ""}`}
-            />
-          ))}
-        </div>
       </nav>
 
       <FormError message={error} />

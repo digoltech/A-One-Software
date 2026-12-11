@@ -23,6 +23,7 @@ import {
   stripIndiaPrefix,
 } from "./customer-formatters";
 import "../../styles/customers-hub.css";
+import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
 
 export const leadSources = [
@@ -293,7 +294,10 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
 
         <div className="customer-editor-grid">
           <label className="customer-editor-field">
-            <span className="customer-field-caption">{t("Name")}</span>
+            <span className="customer-field-caption">
+              {t("Name")}
+              <RequiredMark required />
+            </span>
             <div
               className={`customer-input-shell ${nameValid ? "is-valid" : ""} ${identityLocked ? "is-disabled" : ""}`}
             >
@@ -325,7 +329,10 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           </label>
 
           <label className="customer-editor-field">
-            <span className="customer-field-caption">{t("Phone")}</span>
+            <span className="customer-field-caption">
+              {t("Phone")}
+              <RequiredMark required />
+            </span>
             <div
               className={`customer-input-shell ${identityLocked ? "is-disabled" : ""}`}
             >
@@ -368,7 +375,9 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
           </label>
 
           <label className="customer-editor-field">
-            <span className="customer-field-caption">{t("City")}</span>
+            <span className="customer-field-caption">
+              {t("City")} ({t("optional")})
+            </span>
             <div className="customer-input-shell">
               <MapPin
                 size={16}

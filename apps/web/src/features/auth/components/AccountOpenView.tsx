@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { register } from "../services/api-client";
 import { AccountSplitShell } from "./AccountSplitShell";
+import { RequiredMark } from "../../../ui/RequiredMark";
 
 const accountSchema = z.object({
   fullName: z
@@ -114,7 +115,7 @@ export function AccountOpenView() {
       <form className="account-open-form" onSubmit={handleSubmit} noValidate>
         <div className="account-open-field">
           <label htmlFor="fullName" className="account-open-label">
-            Your name
+            Your name <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">
@@ -139,7 +140,7 @@ export function AccountOpenView() {
 
         <div className="account-open-field">
           <label htmlFor="email" className="account-open-label">
-            Email
+            Email <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">
@@ -198,7 +199,7 @@ export function AccountOpenView() {
 
         <div className="account-open-field">
           <label htmlFor="password" className="account-open-label">
-            Password
+            Password <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">

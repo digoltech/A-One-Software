@@ -1539,16 +1539,6 @@ export function TourBookingFlow({
             );
           })}
         </ol>
-        <div className="new-booking-step-bars" aria-hidden="true">
-          {flowSteps.map((label, idx) => (
-            <span
-              key={label}
-              className={`new-booking-step-bar ${
-                idx <= currentFlowIndex ? "is-active" : ""
-              }`}
-            />
-          ))}
-        </div>
       </nav>
 
       <FormError message={error} />
@@ -2001,7 +1991,12 @@ export function TourBookingFlow({
 
                 <div className="traveller-two-col">
                   <div className="traveller-field-group">
-                    <label htmlFor="traveller-pickup-point">Pickup point</label>
+                    <label htmlFor="traveller-pickup-point">
+                      Pickup point{" "}
+                      <span className="traveller-optional-text">
+                        (optional)
+                      </span>
+                    </label>
                     <CustomSelect
                       id="traveller-pickup-point"
                       value={resolvedPickupPoint}
@@ -2083,7 +2078,16 @@ export function TourBookingFlow({
 
                       <div className="traveller-two-col">
                         <div className="traveller-field-group">
-                          <label htmlFor={nameFieldId}>Name</label>
+                          <label htmlFor={nameFieldId}>
+                            Name{" "}
+                            {index === 0 ? (
+                              <RequiredMark required />
+                            ) : (
+                              <span className="traveller-optional-text">
+                                (optional)
+                              </span>
+                            )}
+                          </label>
                           <input
                             id={nameFieldId}
                             type="text"
@@ -2100,8 +2104,10 @@ export function TourBookingFlow({
                           <label htmlFor={ageFieldId}>
                             Age{" "}
                             <span className="traveller-optional-text">
-                              ({slot.rangeHint})
+                              ({slot.rangeHint}
+                              {index > 0 ? ", optional" : ""})
                             </span>
+                            {index === 0 && <RequiredMark required />}
                           </label>
                           <input
                             id={ageFieldId}

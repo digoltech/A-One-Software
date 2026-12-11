@@ -137,7 +137,11 @@ export async function register(request: Request, response: Response) {
   try {
     const user = await registerUser(parsed.data);
     const token = await createEmailVerificationToken(user.id);
-    const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(token)}`;
+    const origin =
+      environment.NODE_ENV !== "production" ? request.get("origin") : undefined;
+    const webBaseUrl =
+      origin && /^https?:\/\//i.test(origin) ? origin : environment.WEB_URL;
+    const verificationUrl = `${webBaseUrl}/auth/verify-email?token=${encodeURIComponent(token)}`;
     try {
       await sendRegistrationConfirmation({
         email: user.email,
@@ -401,7 +405,11 @@ export function me(request: Request, response: Response) {
 export async function resendVerification(request: Request, response: Response) {
   const pending = await resendEmailVerification(request.auth!.userId);
   if (pending) {
-    const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(pending.token)}`;
+    const origin =
+      environment.NODE_ENV !== "production" ? request.get("origin") : undefined;
+    const webBaseUrl =
+      origin && /^https?:\/\//i.test(origin) ? origin : environment.WEB_URL;
+    const verificationUrl = `${webBaseUrl}/auth/verify-email?token=${encodeURIComponent(pending.token)}`;
     await sendRegistrationConfirmation({
       email: pending.user.email,
       firstName: pending.user.firstName,

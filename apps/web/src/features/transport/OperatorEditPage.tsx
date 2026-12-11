@@ -14,6 +14,7 @@ import {
 } from "./operator-formatters";
 import "../../styles/operators-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function OperatorEditPage({ id }: { id: string }) {
   const router = useRouter();
@@ -138,7 +139,10 @@ export function OperatorEditPage({ id }: { id: string }) {
           <>
             <div className="operators-editor-grid">
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("Name")}</span>
+                <span className="operators-field-caption">
+                  {t("Name")}
+                  <RequiredMark required />
+                </span>
                 <div
                   className={`operators-input-shell ${nameValid ? "is-valid" : ""}`}
                 >
@@ -161,7 +165,10 @@ export function OperatorEditPage({ id }: { id: string }) {
               </label>
 
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("Phone")}</span>
+                <span className="operators-field-caption">
+                  {t("Phone")}
+                  <RequiredMark required />
+                </span>
                 <div className="operators-input-shell">
                   <span className="operators-phone-prefix">+91</span>
                   <input
@@ -183,7 +190,9 @@ export function OperatorEditPage({ id }: { id: string }) {
               </label>
 
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("City")}</span>
+                <span className="operators-field-caption">
+                  {t("City")} ({t("optional")})
+                </span>
                 <div className="operators-input-shell">
                   <MapPin size={16} aria-hidden="true" />
                   <input

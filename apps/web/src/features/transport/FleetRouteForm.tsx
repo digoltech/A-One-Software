@@ -17,6 +17,7 @@ import { generateRouteCode } from "./route-code";
 import { packRouteMeta, parseRouteMeta } from "./route-formatters";
 import "../../styles/routes-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function FleetRouteForm({ routeId }: { routeId?: string }) {
   const router = useRouter();
@@ -186,7 +187,10 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
 
         <div className="routes-editor-grid">
           <label className="routes-editor-field">
-            <span className="routes-field-caption">{t("From")}</span>
+            <span className="routes-field-caption">
+              {t("From")}
+              <RequiredMark required />
+            </span>
             <div className="routes-input-shell">
               <MapPin size={16} aria-hidden="true" />
               <input
@@ -200,7 +204,10 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
           </label>
 
           <label className="routes-editor-field">
-            <span className="routes-field-caption">{t("To")}</span>
+            <span className="routes-field-caption">
+              {t("To")}
+              <RequiredMark required />
+            </span>
             <div className="routes-input-shell">
               <MapPin size={16} aria-hidden="true" />
               <input
@@ -214,7 +221,9 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
           </label>
 
           <label className="routes-editor-field">
-            <span className="routes-field-caption">{t("Distance (km)")}</span>
+            <span className="routes-field-caption">
+              {t("Distance (km)")} ({t("optional")})
+            </span>
             <div className="routes-input-shell">
               <input
                 type="number"
@@ -229,7 +238,7 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
 
           <label className="routes-editor-field">
             <span className="routes-field-caption">
-              {t("Duration (hours)")}
+              {t("Duration (hours)")} ({t("optional")})
             </span>
             <div className="routes-input-shell">
               <input
@@ -245,7 +254,7 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
 
           <label className="routes-editor-field is-full">
             <span className="routes-field-caption">
-              {t("Stops in between")}
+              {t("Stops in between")} ({t("optional")})
             </span>
             <textarea
               className="routes-editor-textarea"
@@ -256,7 +265,9 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
           </label>
 
           <label className="routes-editor-field is-full">
-            <span className="routes-field-caption">{t("Boarding point")}</span>
+            <span className="routes-field-caption">
+              {t("Boarding point")} ({t("optional")})
+            </span>
             <textarea
               className="routes-editor-textarea"
               value={boardingPoint}
