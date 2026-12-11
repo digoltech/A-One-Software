@@ -245,11 +245,7 @@ export function TripAssignmentModal({
                 value={busId}
                 onChange={(event) => {
                   if (event.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/buses/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/buses/new");
                     return;
                   }
                   setBusId(event.target.value);
@@ -276,11 +272,7 @@ export function TripAssignmentModal({
                 value={driverId}
                 onChange={(event) => {
                   if (event.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/drivers/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/drivers/new");
                     return;
                   }
                   setDriverId(event.target.value);

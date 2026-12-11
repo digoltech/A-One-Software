@@ -63,22 +63,10 @@ app.use(
     },
   }),
 );
-const devLanOriginPattern =
-  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
 app.use(
   cors({
-    origin(origin, callback) {
-      if (
-        !origin ||
-        origin === environment.CORS_ORIGIN ||
-        (environment.NODE_ENV !== "production" &&
-          devLanOriginPattern.test(origin))
-      ) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error("Not allowed by CORS"));
-    },
+    origin:
+      environment.NODE_ENV !== "production" ? true : environment.CORS_ORIGIN,
     credentials: true,
   }),
 );

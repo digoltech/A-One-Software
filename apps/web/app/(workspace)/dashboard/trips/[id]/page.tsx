@@ -500,11 +500,7 @@ export default function TripDetailPage() {
                 value={selectedBusId}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/buses/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/buses/new");
                     return;
                   }
                   setSelectedBusId(e.target.value);
@@ -528,11 +524,7 @@ export default function TripDetailPage() {
                 value={selectedDriverId}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/drivers/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/drivers/new");
                     return;
                   }
                   setSelectedDriverId(e.target.value);

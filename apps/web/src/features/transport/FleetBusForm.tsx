@@ -276,11 +276,7 @@ export function FleetBusForm({
               value={operatorId}
               onChange={(event) => {
                 if (event.target.value === "__add_new__") {
-                  window.open(
-                    "/dashboard/operators/new",
-                    "_blank",
-                    "noopener,noreferrer",
-                  );
+                  window.location.assign("/dashboard/operators/new");
                   return;
                 }
                 setOperatorId(event.target.value);
