@@ -57,7 +57,9 @@ export function RouteCreateWizard({
     routeCodes,
   );
   const effectiveAgencyId =
-    user?.role === "SUPER_ADMIN" ? agencyId : (user?.agencyId ?? agencyId);
+    user?.role === "SUPER_ADMIN"
+      ? agencyId
+      : user?.agencyId || agencyId || "default";
   const canCreate =
     user?.role === "SUPER_ADMIN" || user?.permissions.includes("route:create");
 

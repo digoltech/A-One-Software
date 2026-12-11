@@ -379,13 +379,14 @@ export function TripWizard({
       getTrips({
         limit: "100",
       }).catch(() => ({ data: [] as Trip[] })),
-      user?.agencyId
-        ? fetchAllPages((p) => getBranchesPage(user.agencyId!, p)).then(
-            (rows) =>
-              rows.map((b) => ({
-                ...b,
-                agencyId: (b as Branch).agencyId || user.agencyId || undefined,
-              })),
+      user?.agencyId || user?.role !== "SUPER_ADMIN"
+        ? fetchAllPages((p) =>
+            getBranchesPage(user?.agencyId || "default", p),
+          ).then((rows) =>
+            rows.map((b) => ({
+              ...b,
+              agencyId: (b as Branch).agencyId || user?.agencyId || "default",
+            })),
           )
         : getAgencies().then(async (items) => {
             const agencyRows = items as { id: string; name: string }[];
@@ -662,7 +663,7 @@ export function TripWizard({
     return () => {
       active = false;
     };
-  }, [tripId, user?.agencyId, user?.branchId]);
+  }, [tripId, user?.agencyId, user?.branchId, user?.role]);
 
   const visibleRoutes = routes.filter(
     (r) =>

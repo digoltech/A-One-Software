@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -13,7 +13,7 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { register } from "../services/api-client";
+import { getCurrentUser, register } from "../services/api-client";
 import { AccountSplitShell } from "./AccountSplitShell";
 import { RequiredMark } from "../../../ui/RequiredMark";
 
@@ -53,6 +53,25 @@ export function AccountOpenView() {
     password: "",
     acceptedTerms: true,
   });
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        router.replace(
+          user.role === "SUPER_ADMIN"
+            ? "/dashboard/superadmin"
+            : "/dashboard/home",
+        );
+      })
+      .catch(() => {
+        // Not signed in; keep register form visible.
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   function splitName(fullName: string) {
     const parts = fullName.trim().split(/\s+/).filter(Boolean);

@@ -1,7 +1,6 @@
 import type { Bus, Driver } from "../auth/services/api-client";
 
-export type BusTypePreset =
-  "VOLVO" | "SLEEPER" | "MINI" | "SEATER" | "SEATER_SLEEPER";
+export type BusTypePreset = "SEATER" | "SLEEPER" | "SEATER_SLEEPER";
 
 export const BUS_TYPE_PRESETS: {
   value: BusTypePreset;
@@ -10,28 +9,16 @@ export const BUS_TYPE_PRESETS: {
   modelLabel: string;
 }[] = [
   {
-    value: "VOLVO",
-    label: "Volvo",
-    busType: "SEATER_SLEEPER",
-    modelLabel: "Volvo",
+    value: "SEATER",
+    label: "Seater",
+    busType: "SEATER",
+    modelLabel: "Seater",
   },
   {
     value: "SLEEPER",
     label: "Sleeper",
     busType: "SLEEPER",
     modelLabel: "Sleeper",
-  },
-  {
-    value: "MINI",
-    label: "Mini",
-    busType: "SEATER",
-    modelLabel: "Mini",
-  },
-  {
-    value: "SEATER",
-    label: "Seater",
-    busType: "SEATER",
-    modelLabel: "Seater",
   },
   {
     value: "SEATER_SLEEPER",
@@ -44,9 +31,6 @@ export const BUS_TYPE_PRESETS: {
 export function busPresetFromRecord(
   bus: Pick<Bus, "busType" | "model">,
 ): BusTypePreset {
-  const modelLower = (bus.model ?? "").trim().toLowerCase();
-  if (modelLower.includes("volvo")) return "VOLVO";
-  if (modelLower.includes("mini")) return "MINI";
   if (bus.busType === "SLEEPER") return "SLEEPER";
   if (bus.busType === "SEATER_SLEEPER") return "SEATER_SLEEPER";
   return "SEATER";
@@ -60,10 +44,8 @@ export function payloadFromBusPreset(preset: BusTypePreset) {
 }
 
 export function busTypeLabel(bus: Pick<Bus, "busType" | "model">): string {
-  const model = bus.model?.trim();
-  if (model) return model;
   if (bus.busType === "SLEEPER") return "Sleeper";
-  if (bus.busType === "SEATER_SLEEPER") return "Volvo";
+  if (bus.busType === "SEATER_SLEEPER") return "Seater / Sleeper";
   return "Seater";
 }
 

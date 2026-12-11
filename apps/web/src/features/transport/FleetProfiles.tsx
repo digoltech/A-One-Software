@@ -10,10 +10,12 @@ import {
   ArrowUpRight,
   Ban,
   BarChart3,
+  BedDouble,
   BusFront,
   CalendarClock,
-  Camera,
+  Check,
   Info,
+  Layers,
   Pencil,
   Plus,
   Power,
@@ -30,6 +32,8 @@ import {
   getTrips,
   deactivateBusById,
   deactivateDriverById,
+  updateBus,
+  uploadBusPhoto,
   type Bus,
   type Operator,
   type Driver,
@@ -343,7 +347,8 @@ export function OperatorProfile({ name }: { name: string }) {
             )}
             {!isSelf &&
               (user?.role === "SUPER_ADMIN" ||
-                user?.role === "AGENCY_ADMIN") && (
+                user?.role === "AGENCY_ADMIN" ||
+                user?.permissions.includes("bus:update")) && (
                 <EditRecordLink
                   href={`/dashboard/operators/${encodeURIComponent(name)}/edit`}
                   label="Edit"
@@ -352,7 +357,8 @@ export function OperatorProfile({ name }: { name: string }) {
             {!isSelf &&
               !loading &&
               (user?.role === "SUPER_ADMIN" ||
-                user?.role === "AGENCY_ADMIN") && (
+                user?.role === "AGENCY_ADMIN" ||
+                user?.permissions.includes("bus:update")) && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -367,7 +373,8 @@ export function OperatorProfile({ name }: { name: string }) {
             {!isSelf &&
               !loading &&
               (user?.role === "SUPER_ADMIN" ||
-                user?.role === "AGENCY_ADMIN") && (
+                user?.role === "AGENCY_ADMIN" ||
+                user?.permissions.includes("bus:delete")) && (
                 <DeleteRecordButton
                   resource="operators"
                   id={name}
@@ -1069,14 +1076,39 @@ export function OperatorProfile({ name }: { name: string }) {
     </>
   );
 }
-const VALID_BUS_TABS = [
-  "info",
-  "seat-layout",
-  "images",
-  "journeys",
-  "stats",
-] as const;
+const VALID_BUS_TABS = ["info", "seat-layout", "journeys", "stats"] as const;
 type BusTabKey = (typeof VALID_BUS_TABS)[number];
+type SeatArrangement = "2+2" | "2+1" | "1+1" | "3+2";
+
+function buildDeckRows(
+  count: number,
+  leftCols: number,
+  rightCols: number,
+  prefix: string,
+  sleeper: boolean,
+) {
+  const perRow = leftCols + rightCols;
+  const rowCount = Math.ceil(count / perRow);
+  const rows: Array<{
+    left: Array<{ code: string; sleeper: boolean }>;
+    right: Array<{ code: string; sleeper: boolean }>;
+  }> = [];
+  let cursor = 1;
+  for (let r = 0; r < rowCount; r += 1) {
+    const left: Array<{ code: string; sleeper: boolean }> = [];
+    const right: Array<{ code: string; sleeper: boolean }> = [];
+    for (let c = 0; c < leftCols && cursor <= count; c += 1) {
+      left.push({ code: `${prefix}${cursor}`, sleeper });
+      cursor += 1;
+    }
+    for (let c = 0; c < rightCols && cursor <= count; c += 1) {
+      right.push({ code: `${prefix}${cursor}`, sleeper });
+      cursor += 1;
+    }
+    rows.push({ left, right });
+  }
+  return rows;
+}
 
 export function BusProfile({ id }: { id: string }) {
   const t = useTranslations();
@@ -1121,7 +1153,16 @@ export function BusProfile({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
+
+  const [layoutBusType, setLayoutBusType] = useState<
+    "SEATER" | "SLEEPER" | "SEATER_SLEEPER"
+  >("SEATER");
+  const [layoutPattern, setLayoutPattern] = useState<SeatArrangement>("2+2");
+  const [layoutTotalSeats, setLayoutTotalSeats] = useState("40");
+  const [layoutSaving, setLayoutSaving] = useState(false);
+  const [layoutSaved, setLayoutSaved] = useState(false);
 
   const canEdit =
     user?.role === "SUPER_ADMIN" || user?.permissions.includes("bus:update");
@@ -1135,8 +1176,25 @@ export function BusProfile({ id }: { id: string }) {
       getTrips({ busId: id, limit: "100" }),
     ]).then(([vehicle, journeys]) => {
       if (!active) return;
-      if (vehicle.status === "fulfilled") setBus(vehicle.value);
-      else
+      if (vehicle.status === "fulfilled") {
+        const loaded = vehicle.value;
+        setBus(loaded);
+        const normalizedType =
+          loaded.busType === "SLEEPER"
+            ? "SLEEPER"
+            : loaded.busType === "SEATER_SLEEPER"
+              ? "SEATER_SLEEPER"
+              : "SEATER";
+        setLayoutBusType(normalizedType);
+        setLayoutPattern(
+          normalizedType === "SLEEPER"
+            ? "1+1"
+            : normalizedType === "SEATER_SLEEPER"
+              ? "2+1"
+              : "2+2",
+        );
+        setLayoutTotalSeats(String(loaded.totalSeats || 40));
+      } else
         setError(
           vehicle.reason instanceof Error
             ? vehicle.reason.message
@@ -1158,6 +1216,93 @@ export function BusProfile({ id }: { id: string }) {
       active = false;
     };
   }, [id]);
+
+  async function handleUploadPhotos(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length || !bus) return;
+    const current = bus.photos ?? [];
+    if (current.length + files.length > 12) {
+      setError("You can add up to 12 bus photos.");
+      return;
+    }
+    setUploadingPhotos(true);
+    setError("");
+    try {
+      const uploaded: string[] = [];
+      for (const file of files) {
+        uploaded.push(await uploadBusPhoto(file));
+      }
+      const nextPhotos = [...current, ...uploaded].map(busPhotoUrl);
+      const updated = await updateBus(bus.id, { photos: nextPhotos });
+      setBus((prev) =>
+        prev ? { ...prev, photos: updated.photos ?? nextPhotos } : prev,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to upload photos",
+      );
+    } finally {
+      setUploadingPhotos(false);
+    }
+  }
+
+  async function handleRemovePhoto(indexToRemove: number) {
+    if (!bus) return;
+    const nextPhotos = (bus.photos ?? [])
+      .filter((_, idx) => idx !== indexToRemove)
+      .map(busPhotoUrl);
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await updateBus(bus.id, { photos: nextPhotos });
+      setBus((prev) =>
+        prev ? { ...prev, photos: updated.photos ?? nextPhotos } : prev,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to remove photo",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveSeatLayout() {
+    if (!bus) return;
+    const parsedSeats = Number.parseInt(layoutTotalSeats, 10);
+    if (!Number.isFinite(parsedSeats) || parsedSeats < 1 || parsedSeats > 200) {
+      setError("Enter total seats between 1 and 200.");
+      return;
+    }
+    setLayoutSaving(true);
+    setLayoutSaved(false);
+    setError("");
+    try {
+      const updated = await updateBus(bus.id, {
+        busType: layoutBusType,
+        totalSeats: parsedSeats,
+      });
+      setBus((prev) =>
+        prev
+          ? {
+              ...prev,
+              busType: updated.busType ?? layoutBusType,
+              totalSeats: updated.totalSeats ?? parsedSeats,
+            }
+          : prev,
+      );
+      setLayoutSaved(true);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save seat layout",
+      );
+    } finally {
+      setLayoutSaving(false);
+    }
+  }
 
   async function handleDeactivateBus() {
     setSaving(true);
@@ -1305,17 +1450,6 @@ export function BusProfile({ id }: { id: string }) {
 
               <button
                 type="button"
-                className={tab === "images" ? "active" : ""}
-                onClick={() => handleTabChange("images")}
-                aria-current={tab === "images" ? "page" : undefined}
-              >
-                <Camera size={15} />
-                {t("Images")}
-                <span>{bus.photos?.length || 0}</span>
-              </button>
-
-              <button
-                type="button"
                 className={tab === "journeys" ? "active" : ""}
                 onClick={() => handleTabChange("journeys")}
                 aria-current={tab === "journeys" ? "page" : undefined}
@@ -1420,171 +1554,389 @@ export function BusProfile({ id }: { id: string }) {
                     </p>
                   )}
                 </article>
+
+                <article className="bus-detail-card bus-detail-card-full">
+                  <div className="bus-detail-card-head">
+                    <h2>
+                      {t("Bus photos")} ({bus.photos?.length || 0})
+                    </h2>
+                    {canEdit && (bus.photos?.length ?? 0) < 12 && (
+                      <label className="bus-photo-upload-btn">
+                        <Plus size={14} aria-hidden="true" />
+                        <span>
+                          {uploadingPhotos
+                            ? t("Uploading...")
+                            : t("Add photos")}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          disabled={uploadingPhotos}
+                          onChange={handleUploadPhotos}
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {bus.photos?.length ? (
+                    <div className="fleet-gallery-grid">
+                      {bus.photos.map((src, index) => (
+                        <div
+                          key={`${src}-${index}`}
+                          className="fleet-gallery-card"
+                          onClick={() => setSelectedPhoto(busPhotoUrl(src))}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`View photo ${index + 1}`}
+                        >
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="bus-photo-remove-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleRemovePhoto(index);
+                              }}
+                              aria-label={`Remove photo ${index + 1}`}
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                          <Image
+                            src={busPhotoUrl(src)}
+                            alt={`${bus.busNumber} · Photo ${index + 1}`}
+                            width={480}
+                            height={300}
+                            unoptimized
+                          />
+                          <span className="fleet-gallery-badge">
+                            Photo {index + 1} of {bus.photos!.length}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="bus-detail-empty">
+                      {t("No vehicle photos uploaded yet.")}
+                    </p>
+                  )}
+
+                  {selectedPhoto && (
+                    <div
+                      className="operator-quickview-backdrop"
+                      onClick={() => setSelectedPhoto(null)}
+                      role="dialog"
+                      aria-modal="true"
+                    >
+                      <div
+                        style={{
+                          position: "relative",
+                          maxWidth: "90vw",
+                          maxHeight: "90vh",
+                          background: "#0f172a",
+                          borderRadius: "16px",
+                          overflow: "hidden",
+                          padding: "8px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          style={{
+                            position: "absolute",
+                            top: "16px",
+                            right: "16px",
+                            background: "rgba(0,0,0,0.6)",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "50%",
+                            width: "36px",
+                            height: "36px",
+                            cursor: "pointer",
+                            display: "grid",
+                            placeItems: "center",
+                            zIndex: 10,
+                          }}
+                          onClick={() => setSelectedPhoto(null)}
+                          aria-label="Close photo"
+                        >
+                          <X size={20} />
+                        </button>
+                        <img
+                          src={selectedPhoto}
+                          alt="Enlarged bus photo"
+                          style={{
+                            maxWidth: "85vw",
+                            maxHeight: "85vh",
+                            objectFit: "contain",
+                            borderRadius: "10px",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </article>
               </div>
             )}
 
             {/* TAB 2: SEAT LAYOUT */}
-            {tab === "seat-layout" && (
-              <div className="fleet-seat-layout-tab">
-                <RecordSection
-                  title="Seat configuration & passenger layout"
-                  description="Visual seat arrangement, berths, and capacity map for this bus."
-                >
-                  <div className="fleet-seatmap-metrics">
-                    <div className="fleet-seatmap-metric">
-                      <span className="label">Total Seats</span>
-                      <span className="value">{bus.totalSeats} seats</span>
-                    </div>
-                    <div className="fleet-seatmap-metric">
-                      <span className="label">Bus Type</span>
-                      <span className="value">
-                        {bus.busType.replaceAll("_", " ")}
-                      </span>
-                    </div>
-                    <div className="fleet-seatmap-metric">
-                      <span className="label">Deck Configuration</span>
-                      <span className="value">
-                        {bus.busType.includes("SLEEPER")
-                          ? "Lower & Upper Deck"
-                          : "Single Deck"}
-                      </span>
-                    </div>
-                    {canEdit && (
-                      <div
-                        style={{
-                          marginLeft: "auto",
-                          display: "flex",
-                          alignItems: "center",
-                        }}
-                      >
-                        <Link
-                          className="button button-secondary"
-                          href={`/dashboard/buses/${id}/edit?step=${bus.totalSeats === 0 ? "seats" : "layout"}`}
-                        >
-                          {bus.totalSeats === 0
-                            ? "Add seats"
-                            : t("Edit seat layout")}
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </RecordSection>
-              </div>
-            )}
+            {tab === "seat-layout" &&
+              (() => {
+                const totalCount = Math.min(
+                  200,
+                  Math.max(
+                    1,
+                    Number.parseInt(layoutTotalSeats, 10) ||
+                      bus.totalSeats ||
+                      1,
+                  ),
+                );
+                const [leftStr, rightStr] = layoutPattern.split("+");
+                const leftCols = Number(leftStr) || 2;
+                const rightCols = Number(rightStr) || 2;
+                const isMixed = layoutBusType === "SEATER_SLEEPER";
+                const isSleeper = layoutBusType === "SLEEPER";
+                const lowerCount =
+                  isMixed || isSleeper ? Math.ceil(totalCount / 2) : totalCount;
+                const upperCount =
+                  isMixed || isSleeper ? totalCount - lowerCount : 0;
+                const lowerRows = buildDeckRows(
+                  lowerCount,
+                  leftCols,
+                  rightCols,
+                  isSleeper ? "L" : "S",
+                  isSleeper,
+                );
+                const upperRows = upperCount
+                  ? buildDeckRows(upperCount, leftCols, rightCols, "U", true)
+                  : [];
 
-            {/* TAB 3: IMAGES */}
-            {tab === "images" && (
-              <div className="fleet-images-tab">
-                <RecordSection
-                  title="Bus photo gallery"
-                  description="Exterior, cabin and passenger comfort photos for this vehicle."
-                >
-                  {bus.photos?.length ? (
-                    <>
-                      <div className="fleet-gallery-grid">
-                        {bus.photos.map((src, index) => (
-                          <div
-                            key={`${src}-${index}`}
-                            className="fleet-gallery-card"
-                            onClick={() => setSelectedPhoto(busPhotoUrl(src))}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`View photo ${index + 1}`}
+                return (
+                  <div className="fleet-seat-layout-tab">
+                    <article className="bus-detail-card">
+                      <div className="bus-detail-card-head">
+                        <h2>{t("Seat configuration & layout")}</h2>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="bus-layout-save-btn"
+                            disabled={layoutSaving}
+                            onClick={handleSaveSeatLayout}
                           >
-                            <Image
-                              src={busPhotoUrl(src)}
-                              alt={`${bus.busNumber} · Photo ${index + 1}`}
-                              width={480}
-                              height={300}
-                              unoptimized
-                            />
-                            <span className="fleet-gallery-badge">
-                              Photo {index + 1} of {bus.photos!.length}
-                            </span>
-                          </div>
-                        ))}
+                            {layoutSaved ? (
+                              <>
+                                <Check size={14} /> {t("Saved")}
+                              </>
+                            ) : layoutSaving ? (
+                              t("Saving...")
+                            ) : (
+                              t("Save layout")
+                            )}
+                          </button>
+                        )}
                       </div>
 
-                      {selectedPhoto && (
-                        <div
-                          className="operator-quickview-backdrop"
-                          onClick={() => setSelectedPhoto(null)}
-                          role="dialog"
-                          aria-modal="true"
-                        >
-                          <div
-                            style={{
-                              position: "relative",
-                              maxWidth: "90vw",
-                              maxHeight: "90vh",
-                              background: "#0f172a",
-                              borderRadius: "16px",
-                              overflow: "hidden",
-                              padding: "8px",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                      <div className="bus-layout-controls">
+                        <div className="bus-layout-control-group">
+                          <span className="bus-layout-control-label">
+                            {t("Bus type")}
+                          </span>
+                          <div className="bus-layout-pills">
                             <button
                               type="button"
-                              style={{
-                                position: "absolute",
-                                top: "16px",
-                                right: "16px",
-                                background: "rgba(0,0,0,0.6)",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "50%",
-                                width: "36px",
-                                height: "36px",
-                                cursor: "pointer",
-                                display: "grid",
-                                placeItems: "center",
-                                zIndex: 10,
+                              className={`bus-layout-pill ${layoutBusType === "SEATER" ? "is-active" : ""}`}
+                              disabled={!canEdit}
+                              onClick={() => {
+                                setLayoutBusType("SEATER");
+                                setLayoutSaved(false);
                               }}
-                              onClick={() => setSelectedPhoto(null)}
-                              aria-label="Close photo"
                             >
-                              <X size={20} />
+                              <Armchair size={14} /> {t("Seater")}
                             </button>
-                            <img
-                              src={selectedPhoto}
-                              alt="Enlarged bus photo"
-                              style={{
-                                maxWidth: "85vw",
-                                maxHeight: "85vh",
-                                objectFit: "contain",
-                                borderRadius: "10px",
+                            <button
+                              type="button"
+                              className={`bus-layout-pill ${layoutBusType === "SLEEPER" ? "is-active" : ""}`}
+                              disabled={!canEdit}
+                              onClick={() => {
+                                setLayoutBusType("SLEEPER");
+                                setLayoutSaved(false);
                               }}
-                            />
+                            >
+                              <BedDouble size={14} /> {t("Sleeper")}
+                            </button>
+                            <button
+                              type="button"
+                              className={`bus-layout-pill ${layoutBusType === "SEATER_SLEEPER" ? "is-active" : ""}`}
+                              disabled={!canEdit}
+                              onClick={() => {
+                                setLayoutBusType("SEATER_SLEEPER");
+                                setLayoutSaved(false);
+                              }}
+                            >
+                              <Layers size={14} /> {t("Seater + Sleeper")}
+                            </button>
                           </div>
                         </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="fleet-empty-tab">
-                      <Camera size={36} color="var(--muted)" />
-                      <h4>No vehicle photos uploaded</h4>
-                      <p>
-                        Upload high-resolution exterior and cabin photos to
-                        display on passenger tickets, brochures, and fleet
-                        manifests.
-                      </p>
-                      {canEdit && (
-                        <Link
-                          className="button button-primary"
-                          href={`/dashboard/buses/${id}/edit?step=photos`}
-                        >
-                          Upload Photos
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                </RecordSection>
-              </div>
-            )}
+
+                        <div className="bus-layout-control-group">
+                          <span className="bus-layout-control-label">
+                            {t("Row arrangement")}
+                          </span>
+                          <div className="bus-layout-pills">
+                            {(["2+2", "2+1", "1+1", "3+2"] as const).map(
+                              (pattern) => (
+                                <button
+                                  key={pattern}
+                                  type="button"
+                                  className={`bus-layout-pill ${layoutPattern === pattern ? "is-active" : ""}`}
+                                  disabled={!canEdit}
+                                  onClick={() => setLayoutPattern(pattern)}
+                                >
+                                  {pattern}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        </div>
+
+                        <label className="bus-layout-control-group">
+                          <span className="bus-layout-control-label">
+                            {t("Total seats / berths")}
+                          </span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="200"
+                            disabled={!canEdit}
+                            className="bus-layout-seats-input"
+                            value={layoutTotalSeats}
+                            onChange={(e) => {
+                              setLayoutTotalSeats(e.target.value);
+                              setLayoutSaved(false);
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="bus-seatmap-decks">
+                        <div className="bus-seatmap-deck">
+                          <div className="bus-seatmap-deck-head">
+                            <strong>
+                              {isSleeper || isMixed
+                                ? t("Lower deck")
+                                : t("Main deck")}
+                            </strong>
+                            <span>
+                              {lowerCount}{" "}
+                              {isSleeper ? t("berths") : t("seats")} ·{" "}
+                              {t("Front / Driver")}
+                            </span>
+                          </div>
+                          <div className="bus-seatmap-rows">
+                            {lowerRows.map((row, rowIndex) => (
+                              <div
+                                key={`lower-${rowIndex}`}
+                                className="bus-seatmap-row"
+                              >
+                                <div className="bus-seatmap-side">
+                                  {row.left.map((seat) => (
+                                    <span
+                                      key={seat.code}
+                                      className={`bus-seatmap-tile ${seat.sleeper ? "is-sleeper" : ""}`}
+                                    >
+                                      {seat.sleeper ? (
+                                        <BedDouble size={13} />
+                                      ) : (
+                                        <Armchair size={13} />
+                                      )}
+                                      <span>{seat.code}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                                <span className="bus-seatmap-aisle" />
+                                <div className="bus-seatmap-side">
+                                  {row.right.map((seat) => (
+                                    <span
+                                      key={seat.code}
+                                      className={`bus-seatmap-tile ${seat.sleeper ? "is-sleeper" : ""}`}
+                                    >
+                                      {seat.sleeper ? (
+                                        <BedDouble size={13} />
+                                      ) : (
+                                        <Armchair size={13} />
+                                      )}
+                                      <span>{seat.code}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {upperRows.length > 0 && (
+                          <div className="bus-seatmap-deck">
+                            <div className="bus-seatmap-deck-head">
+                              <strong>{t("Upper deck")}</strong>
+                              <span>
+                                {upperCount} {t("berths")}
+                              </span>
+                            </div>
+                            <div className="bus-seatmap-rows">
+                              {upperRows.map((row, rowIndex) => (
+                                <div
+                                  key={`upper-${rowIndex}`}
+                                  className="bus-seatmap-row"
+                                >
+                                  <div className="bus-seatmap-side">
+                                    {row.left.map((seat) => (
+                                      <span
+                                        key={seat.code}
+                                        className="bus-seatmap-tile is-sleeper"
+                                      >
+                                        <BedDouble size={13} />
+                                        <span>{seat.code}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                  <span className="bus-seatmap-aisle" />
+                                  <div className="bus-seatmap-side">
+                                    {row.right.map((seat) => (
+                                      <span
+                                        key={seat.code}
+                                        className="bus-seatmap-tile is-sleeper"
+                                      >
+                                        <BedDouble size={13} />
+                                        <span>{seat.code}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="bus-seatmap-legend">
+                        <span className="bus-seatmap-legend-item">
+                          <Armchair size={14} /> {t("Seater")}
+                        </span>
+                        <span className="bus-seatmap-legend-item">
+                          <BedDouble size={14} /> {t("Sleeper berth")}
+                        </span>
+                        <span className="bus-seatmap-legend-item">
+                          {t("Total")}: {totalCount}
+                        </span>
+                      </div>
+                    </article>
+                  </div>
+                );
+              })()}
 
             {/* TAB 4: JOURNEYS (Interactive Table with Filter and Search!) */}
             {tab === "journeys" && (

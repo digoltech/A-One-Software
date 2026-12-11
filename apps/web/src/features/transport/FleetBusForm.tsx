@@ -41,7 +41,7 @@ export function FleetBusForm({
   const { branches } = useAgencyBranchesAndEmployees();
 
   const [busNumber, setBusNumber] = useState("");
-  const [preset, setPreset] = useState<BusTypePreset>("VOLVO");
+  const [preset, setPreset] = useState<BusTypePreset>("SEATER");
   const [totalSeats, setTotalSeats] = useState("40");
   const [climate, setClimate] = useState<"AC" | "NON_AC">("AC");
   const [insuranceExpiry, setInsuranceExpiry] = useState("");
