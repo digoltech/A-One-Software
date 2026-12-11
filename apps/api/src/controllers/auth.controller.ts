@@ -137,7 +137,7 @@ export async function register(request: Request, response: Response) {
   try {
     const user = await registerUser(parsed.data);
     const token = await createEmailVerificationToken(user.id);
-    const verificationUrl = `${requestWebOrigin(request)}/auth/verify-email?token=${encodeURIComponent(token)}`;
+    const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(token)}`;
     try {
       await sendRegistrationConfirmation({
         email: user.email,
@@ -398,24 +398,10 @@ export function me(request: Request, response: Response) {
   return response.json({ success: true, data: toSafeUser(request.auth) });
 }
 
-function requestWebOrigin(request: Request) {
-  const origin = request.get("origin");
-  if (
-    environment.NODE_ENV !== "production" &&
-    origin &&
-    /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(
-      origin,
-    )
-  ) {
-    return origin;
-  }
-  return environment.WEB_URL;
-}
-
 export async function resendVerification(request: Request, response: Response) {
   const pending = await resendEmailVerification(request.auth!.userId);
   if (pending) {
-    const verificationUrl = `${requestWebOrigin(request)}/auth/verify-email?token=${encodeURIComponent(pending.token)}`;
+    const verificationUrl = `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(pending.token)}`;
     await sendRegistrationConfirmation({
       email: pending.user.email,
       firstName: pending.user.firstName,

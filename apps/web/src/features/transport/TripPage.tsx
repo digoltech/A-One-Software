@@ -872,11 +872,7 @@ export function TripPage({
                 value={form.busId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/buses/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/buses/new");
                     return;
                   }
                   update("busId", e.target.value);
@@ -909,11 +905,7 @@ export function TripPage({
                 value={form.driverId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.open(
-                      "/dashboard/drivers/new",
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
+                    window.location.assign("/dashboard/drivers/new");
                     return;
                   }
                   update("driverId", e.target.value);

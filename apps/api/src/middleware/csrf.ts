@@ -10,9 +10,6 @@ import { sendError } from "../utils/api-response.js";
 
 const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const devLanOriginPattern =
-  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
-
 export const requireSameOrigin: RequestHandler = (request, response, next) => {
   if (safeMethods.has(request.method)) return next();
   // Bearer-only API clients do not rely on ambient browser cookies.
@@ -28,10 +25,7 @@ export const requireSameOrigin: RequestHandler = (request, response, next) => {
     return next();
   const origin = request.get("origin");
   const allowedOrigin = new URL(environment.CORS_ORIGIN).origin;
-  const isDevLan =
-    environment.NODE_ENV !== "production" &&
-    Boolean(origin && devLanOriginPattern.test(origin));
-  if (origin !== allowedOrigin && !isDevLan)
+  if (environment.NODE_ENV === "production" && origin !== allowedOrigin)
     return sendError(
       response,
       403,

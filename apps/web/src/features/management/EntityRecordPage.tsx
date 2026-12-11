@@ -1173,11 +1173,7 @@ export function EntityRecordPage({
                         disabled={operatorsLoading}
                         onChange={(event) => {
                           if (event.target.value === "__add_new__") {
-                            window.open(
-                              "/dashboard/operators/new",
-                              "_blank",
-                              "noopener,noreferrer",
-                            );
+                            window.location.assign("/dashboard/operators/new");
                             return;
                           }
                           update("operatorId", event.target.value);
