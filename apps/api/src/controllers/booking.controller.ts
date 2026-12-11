@@ -235,3 +235,5 @@ export const updateDiscountCap = (r: Request, s: Response) =>
         .parse(r.body),
     ),
   );
+export const removeBooking = (r: Request, s: Response) =>
+  run(s, () => service.deleteBooking(r.auth!, id.parse(r.params.id)));

@@ -14,7 +14,14 @@ import type {
   SubscriptionContract,
 } from "@traos/shared";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+const apiUrl =
+  typeof window !== "undefined" &&
+  configuredApiUrl.includes("localhost") &&
+  window.location.hostname !== "localhost" &&
+  window.location.hostname !== "127.0.0.1"
+    ? configuredApiUrl.replace("localhost", window.location.hostname)
+    : configuredApiUrl;
 function browserAuthHeaders(): Record<string, string> {
   return typeof window !== "undefined" &&
     window.location.pathname.startsWith("/super-admin/")
@@ -1757,6 +1764,14 @@ export function recordBookingPayment(
     method: "POST",
     body: JSON.stringify(data),
   });
+}
+export function deleteBooking(id: string) {
+  return request<{ id: string; pnr: string; deleted: boolean }>(
+    `/api/bookings/${id}`,
+    {
+      method: "DELETE",
+    },
+  );
 }
 export function cancelBookingFinance(
   id: string,

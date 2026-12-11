@@ -47,7 +47,10 @@ import {
   getBookings,
   type BookingRecord,
 } from "../auth/services/api-client";
-import { cancelBookingFinance } from "../auth/services/api-client";
+import {
+  cancelBookingFinance,
+  deleteBooking,
+} from "../auth/services/api-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { BookingShareModal } from "./BookingShareModal";
 
@@ -162,6 +165,7 @@ export function BookingHistory({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bulkCancelling, setBulkCancelling] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [shareBooking, setShareBooking] = useState<BookingRecord | null>(null);
   const [today, setToday] = useState(initialTodayInIndia);
@@ -301,6 +305,38 @@ export function BookingHistory({
       await load();
     } finally {
       setBulkCancelling(false);
+    }
+  }
+
+  async function deleteSelected(
+    selectedRows: BookingRecord[],
+    clearSelection: () => void,
+  ) {
+    if (!selectedRows.length || bulkDeleting) return;
+    const accepted = await confirm({
+      title: `Delete ${selectedRows.length} selected booking${selectedRows.length === 1 ? "" : "s"}?`,
+      description: `This permanently deletes ${selectedRows.map((row) => row.pnr).join(", ")} and its linked records. This action cannot be undone.`,
+      confirmLabel: "Delete permanently",
+      destructive: true,
+    });
+    if (!accepted) return;
+    setBulkDeleting(true);
+    setError("");
+    try {
+      for (const row of selectedRows) {
+        await deleteBooking(row.id);
+      }
+      clearSelection();
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Some selected bookings could not be deleted. Refresh the list and review them.",
+      );
+      await load();
+    } finally {
+      setBulkDeleting(false);
     }
   }
 
@@ -678,7 +714,7 @@ export function BookingHistory({
             },
             {
               id: "1",
-              header: "Trip · route · date",
+              header: "Tour · route · date",
               sortValue: (row: BookingRecord) =>
                 `${row.trip.travelDate} ${row.trip.tripCode}`,
               exportValue: (row: BookingRecord) =>
@@ -1011,7 +1047,7 @@ export function BookingHistory({
             />
           </label>
           <label>
-            <span>Trip code</span>
+            <span>Tour code</span>
             <input
               type="text"
               value={tripCode}
@@ -1087,15 +1123,15 @@ export function BookingHistory({
           <button
             type="button"
             className="tickets-bulk-btn is-danger"
-            disabled={selectedIds.length === 0 || bulkCancelling}
-            onClick={() => void cancelSelected(selectedRecords, clearSelection)}
+            disabled={selectedIds.length === 0 || bulkDeleting}
+            onClick={() => void deleteSelected(selectedRecords, clearSelection)}
           >
-            {bulkCancelling ? (
+            {bulkDeleting ? (
               <LoaderCircle size={14} className="spin" aria-hidden="true" />
             ) : (
               <Trash2 size={14} aria-hidden="true" />
             )}
-            <span>{bulkCancelling ? "Deleting…" : "Delete"}</span>
+            <span>{bulkDeleting ? "Deleting…" : "Delete"}</span>
           </button>
 
           <button

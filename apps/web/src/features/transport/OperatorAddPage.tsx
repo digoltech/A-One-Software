@@ -118,11 +118,16 @@ export function OperatorAddPage() {
               <span className="operators-phone-prefix">+91</span>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) =>
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
                 required
-                placeholder="98250 70011"
-                autoComplete="tel"
+                placeholder="9825070011"
+                autoComplete="tel-national"
               />
             </div>
           </label>

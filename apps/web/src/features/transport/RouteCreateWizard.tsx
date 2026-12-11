@@ -11,6 +11,7 @@ import {
   type Route,
 } from "../auth/services/api-client";
 import { LocationInput } from "../../ui/LocationInput";
+import { randomUuid } from "../../ui/random-id";
 import { RecordPage, RecordSection } from "../../ui/RecordPage";
 import { StepProgress } from "../../ui/StepProgress";
 import { Button } from "../../ui/Button";
@@ -307,7 +308,7 @@ export function RouteCreateWizard({
         <StopEditorDialog
           onClose={() => setAddingStop(false)}
           onSave={(stop) =>
-            setStops((rows) => [...rows, { ...stop, id: crypto.randomUUID() }])
+            setStops((rows) => [...rows, { ...stop, id: randomUuid() }])
           }
         />
       )}

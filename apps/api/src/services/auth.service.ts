@@ -345,6 +345,16 @@ export async function registerUser(input: {
   const passwordHash = await hashPassword(input.password);
   try {
     return await prisma.$transaction(async (transaction) => {
+      const existingUser = await transaction.user.findUnique({
+        where: { email },
+        select: { id: true, deletedAt: true },
+      });
+      if (existingUser && existingUser.deletedAt) {
+        await transaction.user.update({
+          where: { id: existingUser.id },
+          data: { email: `${email}.deleted.${existingUser.id}` },
+        });
+      }
       let branch = await transaction.branch.findFirst({
         where: { code: { in: ["HQ-01", "MAIN"] }, deletedAt: null },
       });

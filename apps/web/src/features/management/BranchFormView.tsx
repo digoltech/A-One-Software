@@ -216,10 +216,15 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
               <span className="branches-phone-prefix">+91</span>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern={phone ? "[0-9]{10}" : undefined}
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="98250 12345"
-                autoComplete="tel"
+                onChange={(event) =>
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
+                placeholder="9825012345"
+                autoComplete="tel-national"
               />
             </div>
           </label>

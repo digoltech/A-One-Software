@@ -652,15 +652,17 @@ export function RolesPage() {
                       <td>
                         <strong>{role.name}</strong>
                       </td>
-                      <td>{t(roleScopeLabel(role.scope))}</td>
-                      <td>
+                      <td data-label={t("Scope")}>
+                        {t(roleScopeLabel(role.scope))}
+                      </td>
+                      <td data-label={t("Members")}>
                         {role.userCount.toLocaleString(
                           locale === "en" ? "en-IN" : `${locale}-IN`,
                         )}{" "}
                         {role.userCount === 1 ? t("member") : t("members")}
                       </td>
-                      <td>{capabilities}</td>
-                      <td>
+                      <td data-label={t("Permissions")}>{capabilities}</td>
+                      <td data-label={t("Branch")}>
                         <RecordOwnershipCell
                           branchNames={role.branchNames}
                           agencyWide

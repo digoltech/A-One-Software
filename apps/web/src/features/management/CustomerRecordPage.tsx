@@ -400,11 +400,14 @@ export function CustomerRecordPage({ id }: { id: string }) {
                               {booking.pnr}
                             </Link>
                           </td>
-                          <td>
+                          <td data-label={t("Tour package")}>
                             {booking.trip.route.source} →{" "}
                             {booking.trip.route.destination}
                           </td>
-                          <td className="customers-amount-cell">
+                          <td
+                            data-label={t("Amount")}
+                            className="customers-amount-cell"
+                          >
                             {formatExactRupees(booking.totalAmount)}
                           </td>
                         </tr>

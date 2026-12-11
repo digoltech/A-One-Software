@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.1.66", "localhost", "127.0.0.1"],
   transpilePackages: ["three"],
   poweredByHeader: false,
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

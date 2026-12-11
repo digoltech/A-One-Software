@@ -48,7 +48,7 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
           setError(
             cause instanceof Error
               ? cause.message
-              : "Unable to load trip statistics",
+              : "Unable to load tour statistics",
           );
         }
       } finally {
@@ -212,7 +212,7 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
         }}
       >
         <LoaderCircle size={22} className="spin" />
-        <span>Loading trip statistics…</span>
+        <span>Loading tour statistics…</span>
       </div>
     );
   }

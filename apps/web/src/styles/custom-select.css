@@ -44,9 +44,12 @@
   border-color: #cbbab7;
 }
 
-:where(html[data-theme="dark"] .custom-select-trigger) {
+html[data-theme="dark"] .custom-select-trigger {
   border-color: #3a3130;
   background: #1c1818;
+  color: #f3ece9;
+}
+html[data-theme="dark"] .custom-select-value {
   color: #f3ece9;
 }
 
@@ -295,7 +298,7 @@ html[data-theme="dark"] .custom-select-option.is-highlighted:not(:disabled) {
 
 html[data-theme="dark"] .custom-select-option.is-selected {
   background: rgba(215, 25, 33, 0.2);
-  color: #ff8a8f;
+  color: #ffffff;
 }
 
 html[data-theme="dark"] .custom-select-option.is-selected:hover:not(:disabled),
@@ -305,5 +308,5 @@ html[data-theme="dark"]
 }
 
 html[data-theme="dark"] .custom-select-check {
-  color: #ff6b71;
+  color: #ffffff;
 }

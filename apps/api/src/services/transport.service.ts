@@ -567,6 +567,24 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
     : {};
   const where: Prisma.OperatorWhereInput = {
     ...visibilityWhere(query.visibility),
+    ...(branchIds.length
+      ? {
+          AND: [
+            {
+              OR: [
+                { buses: { some: { deletedAt: null, ...branchScope } } },
+                { drivers: { some: { deletedAt: null, ...branchScope } } },
+                ...branchIds.map((bid) => ({
+                  notes: {
+                    contains: `[BR:${bid}]`,
+                    mode: "insensitive" as const,
+                  },
+                })),
+              ],
+            },
+          ],
+        }
+      : {}),
     ...(query.city?.trim()
       ? { address: { contains: query.city.trim(), mode: "insensitive" } }
       : {}),
@@ -1467,21 +1485,8 @@ async function validateTripResources(
     (!Number.isInteger(input.capacity) || (input.capacity ?? 0) < 1)
   )
     fail(400, "INVALID_REQUEST", "Tour capacity must be positive");
-  if (
-    input.busId &&
-    (!bus ||
-      bus.deletedAt ||
-      !(
-        bus.branchId === input.branchId ||
-        bus.branchIds.includes(input.branchId)
-      ) ||
-      bus.status !== "ACTIVE")
-  )
-    fail(
-      400,
-      "INVALID_REQUEST",
-      "Bus must be active and assigned to the selected branch",
-    );
+  if (input.busId && (!bus || bus.deletedAt || bus.status !== "ACTIVE"))
+    fail(400, "INVALID_REQUEST", "Bus must be active");
   if (input.busId && bus && bus.totalSeats < 1)
     fail(
       400,
@@ -1490,19 +1495,9 @@ async function validateTripResources(
     );
   if (
     input.driverId &&
-    (!driver ||
-      driver.deletedAt ||
-      !(
-        driver.branchId === input.branchId ||
-        driver.branchIds.includes(input.branchId)
-      ) ||
-      driver.status !== "ACTIVE")
+    (!driver || driver.deletedAt || driver.status !== "ACTIVE")
   )
-    fail(
-      400,
-      "INVALID_REQUEST",
-      "Driver must be active and assigned to the selected branch",
-    );
+    fail(400, "INVALID_REQUEST", "Driver must be active");
   const departure = input.departureTime ? new Date(input.departureTime) : null;
   const arrival = input.arrivalTime ? new Date(input.arrivalTime) : null;
   if (departure && !Number.isFinite(departure.getTime()))

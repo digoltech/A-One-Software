@@ -1120,6 +1120,16 @@ export async function createAgent(
   const passwordHash = await hashPassword(password);
 
   try {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, deletedAt: true },
+    });
+    if (existingUser && existingUser.deletedAt) {
+      await prisma.user.update({
+        where: { id: existingUser.id },
+        data: { email: `${email}.deleted.${existingUser.id}` },
+      });
+    }
     const user = await prisma.user.create({
       data: {
         branchId: data.branchId ?? null,

@@ -129,7 +129,7 @@ export function CustomerBookingsTab({ id }: { id: string }) {
           setSearch(value);
           setPage(1);
         }}
-        searchPlaceholder="Search PNR, route, trip or passenger"
+        searchPlaceholder="Search PNR, route, tour or passenger"
         manualFiltering
         filters={[
           {
@@ -148,15 +148,15 @@ export function CustomerBookingsTab({ id }: { id: string }) {
           },
           {
             id: "type",
-            label: "Trip type",
-            allLabel: "All trip types",
+            label: "Tour type",
+            allLabel: "All tour types",
             value: type,
             onChange: (value) => {
               setType(value);
               setPage(1);
             },
             options: [
-              { value: "TRANSPORT", label: "Normal trip" },
+              { value: "TRANSPORT", label: "Normal tour" },
               { value: "TOUR", label: "Tour package" },
             ],
           },
@@ -200,7 +200,7 @@ export function CustomerBookingsTab({ id }: { id: string }) {
           },
           {
             id: "trip",
-            header: "Trip · route · date",
+            header: "Tour · route · date",
             render: (row) => (
               <div className="customer-booking-cell">
                 <div className="customer-route-line">
@@ -538,7 +538,7 @@ export function CustomerStatsTab({ id }: { id: string }) {
             <div className="customer-breakdown-card">
               <div className="customer-breakdown-title">
                 <Compass size={16} className="text-blue-600" />
-                <span>{t("Trip types")}</span>
+                <span>{t("Tour types")}</span>
               </div>
               <div className="customer-segmented-track">
                 <div
@@ -556,7 +556,7 @@ export function CustomerStatsTab({ id }: { id: string }) {
                 <div className="customer-legend-item">
                   <div className="customer-legend-left">
                     <Bus size={13} />
-                    <span>{t("Normal trips")}</span>
+                    <span>{t("Normal tours")}</span>
                   </div>
                   <div className="customer-legend-right">
                     <strong>{stats.type.transport}</strong>

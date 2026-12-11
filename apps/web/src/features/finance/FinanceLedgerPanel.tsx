@@ -914,38 +914,45 @@ export function FinanceLedgerPanel({
                       />
                       <div className="finance-mobile-card-body">
                         <div className="finance-mobile-top">
-                          <span>
-                            {formatShortDate(entry.createdAt, locale)} ·{" "}
+                          <strong className="finance-pnr-link">
+                            {entry.referenceLabel}
+                          </strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Date</span>
+                          <strong>
+                            {formatShortDate(entry.createdAt, locale)}
+                          </strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Type</span>
+                          <strong>
                             <Translate text={entry.typeLabel} />
-                          </span>
+                          </strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Party</span>
+                          <strong>{entry.displayName}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Branch</span>
+                          <strong>{entry.branchName ?? "Main Agency"}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Amount</span>
                           <strong>
                             {entry.credit > 0
                               ? `+${formatInr(entry.credit)}`
                               : `-${formatInr(entry.debit)}`}
                           </strong>
                         </div>
-                        <div className="finance-mobile-mid">
-                          <span>{entry.referenceLabel}</span>
-                          <span>{entry.displayName}</span>
-                        </div>
-                        <div className="finance-mobile-foot">
-                          <span>{entry.branchName ?? "Main Agency"}</span>
+                        <div className="finance-mobile-actions">
                           <Link
                             prefetch={false}
                             href={`/dashboard/finance/vouchers/${encodeURIComponent(entry.id)}`}
-                            className="icon-action-btn is-view"
-                            title={
-                              entry.type === "SETTLEMENT" ? "Open" : "Voucher"
-                            }
-                            aria-label={
-                              entry.type === "SETTLEMENT" ? "Open" : "Voucher"
-                            }
+                            className="finance-mobile-pill is-voucher"
                           >
-                            {entry.type === "SETTLEMENT" ? (
-                              <Eye size={15} aria-hidden="true" />
-                            ) : (
-                              <FileText size={15} aria-hidden="true" />
-                            )}
+                            {entry.type === "SETTLEMENT" ? "Open" : "Voucher"}
                           </Link>
                         </div>
                       </div>

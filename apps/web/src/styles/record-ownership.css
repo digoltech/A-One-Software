@@ -37,6 +37,9 @@
   font-weight: 600;
   white-space: nowrap;
 }
+html[data-theme="dark"] .record-ownership-branches {
+  color: var(--ink);
+}
 .record-ownership-cell small {
   color: var(--muted);
   font-size: 11px;

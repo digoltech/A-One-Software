@@ -311,7 +311,7 @@ export function TripPage({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (new URLSearchParams(window.location.search).has("draftSaved"))
-        setMessage("Trip draft saved. Resume it from the Drafts list.");
+        setMessage("Tour draft saved. Resume it from the Drafts list.");
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -337,7 +337,7 @@ export function TripPage({
           setError(
             cause instanceof Error
               ? cause.message
-              : localizeText("Unable to load trip options"),
+              : localizeText("Unable to load tour options"),
           ),
         );
     }, 0);
@@ -415,7 +415,7 @@ export function TripPage({
       setError(
         cause instanceof Error
           ? cause.message
-          : localizeText("Unable to save trip"),
+          : localizeText("Unable to save tour"),
       );
     } finally {
       setSaving(false);
@@ -441,10 +441,10 @@ export function TripPage({
     if (
       saving ||
       !(await confirm({
-        title: "Generate recurring trips?",
+        title: "Generate recurring tours?",
         description:
-          "Create all available trips in the reviewed schedule. Existing trips will be skipped.",
-        confirmLabel: "Generate trips",
+          "Create all available tours in the reviewed schedule. Existing tours will be skipped.",
+        confirmLabel: "Generate tours",
         destructive: false,
       }))
     )
@@ -454,7 +454,7 @@ export function TripPage({
     try {
       const result = await createRecurringTrips(recurrencePayload());
       setMessage(
-        `${result.created.length} ${t("trips created")}; ${result.skipped.length} ${t("skipped")}. ${result.skipped
+        `${result.created.length} ${t("tours created")}; ${result.skipped.length} ${t("skipped")}. ${result.skipped
           .slice(0, 3)
           .map((item) => `${item.date}: ${item.reason}`)
           .join(" · ")}`,
@@ -469,7 +469,7 @@ export function TripPage({
       setError(
         cause instanceof Error
           ? cause.message
-          : localizeText("Unable to generate recurring trips"),
+          : localizeText("Unable to generate recurring tours"),
       );
     } finally {
       setSaving(false);
@@ -509,7 +509,7 @@ export function TripPage({
       .catch((cause) => {
         if (active)
           setError(
-            cause instanceof Error ? cause.message : "Unable to load trip",
+            cause instanceof Error ? cause.message : "Unable to load tour",
           );
       });
     return () => {
@@ -754,10 +754,10 @@ export function TripPage({
               />
             }
             title={
-              <LocalizedValue value={editingId ? "Edit trip" : "Create trip"} />
+              <LocalizedValue value={editingId ? "Edit tour" : "Create tour"} />
             }
             description={
-              <Translate text="Set up a normal trip or a tour package." />
+              <Translate text="Set up a normal tour or a tour package." />
             }
           />
           <div className="record-form-grid">
@@ -783,7 +783,7 @@ export function TripPage({
               </label>
             )}
             <label>
-              <Translate text={"Trip code"} />
+              <Translate text={"Tour code"} />
               <input
                 value={form.tripCode ?? ""}
                 onChange={(e) => update("tripCode", e.target.value)}
@@ -1024,7 +1024,7 @@ export function TripPage({
                     <div className="trip-style-370-7">
                       <strong>
                         {recurrencePreview.filter((item) => item.create).length}{" "}
-                        <Translate text={"trips can be created ·"} />{" "}
+                        <Translate text={"tours can be created ·"} />{" "}
                         {
                           recurrencePreview.filter((item) => !item.create)
                             .length
@@ -1051,7 +1051,7 @@ export function TripPage({
                         onClick={() => void generateRecurring()}
                         disabled={saving}
                       >
-                        <Translate text={"Create valid trips"} />
+                        <Translate text={"Create valid tours"} />
                       </Button>
                     </div>
                   )}
@@ -1072,8 +1072,8 @@ export function TripPage({
                     : editingId
                       ? "Save changes"
                       : repeatWeekly
-                        ? "Preview weekly trips"
-                        : "Save trip"
+                        ? "Preview weekly tours"
+                        : "Save tour"
                 }
               />
             </Button>
@@ -1755,57 +1755,68 @@ export function TripPage({
                                   {trip.tripCode}
                                 </Link>
                               )}
-                              <span className={cn("trip-pill", pill.tone)}>
-                                {pill.label}
-                              </span>
                             </div>
-                            <div className="trips-mobile-mid">
+                            <div className="trips-mobile-kv">
+                              <span>Package</span>
                               <strong>{tripPackageName(trip)}</strong>
-                              <span>{tripPlacesLabel(trip)}</span>
                             </div>
-                            <div className="trips-mobile-foot">
-                              <span>
-                                {tripRouteLabel(trip)} ·{" "}
+                            <div className="trips-mobile-kv">
+                              <span>Route</span>
+                              <strong>{tripRouteLabel(trip)}</strong>
+                            </div>
+                            <div className="trips-mobile-kv">
+                              <span>Date</span>
+                              <strong>
                                 {formatTripShortDate(
                                   trip.travelDate,
                                   formattingLocale,
                                 )}
-                              </span>
-                              {!trip.deletedAt && (
-                                <div className="trips-row-actions-stack">
-                                  {(can("update") || can("cancel")) && (
-                                    <div className="trips-row-actions">
-                                      {can("update") && (
-                                        <Link
-                                          prefetch={false}
-                                          href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
-                                          className="trips-action-pill"
-                                        >
-                                          Edit
-                                        </Link>
-                                      )}
-                                      {can("cancel") && (
-                                        <DeleteRecordButton
-                                          resource="trips"
-                                          id={trip.id}
-                                          triggerClassName="trips-action-pill is-danger"
-                                          triggerAriaLabel={`Delete ${trip.tripCode}`}
-                                          onDeleted={load}
-                                        />
-                                      )}
-                                    </div>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="trips-action-pill is-whatsapp"
-                                    onClick={() => setShareTrip(trip)}
-                                  >
-                                    <WhatsAppIcon size={14} />
-                                    <span>Share</span>
-                                  </button>
-                                </div>
-                              )}
+                              </strong>
                             </div>
+                            <div className="trips-mobile-kv">
+                              <span>Seats</span>
+                              <strong>{tripPlacesLabel(trip)}</strong>
+                            </div>
+                            <div className="trips-mobile-kv">
+                              <span>Status</span>
+                              <span className={cn("trip-pill", pill.tone)}>
+                                {pill.label}
+                              </span>
+                            </div>
+                            {!trip.deletedAt && (
+                              <div className="trips-mobile-actions">
+                                {(can("update") || can("cancel")) && (
+                                  <div className="trips-row-actions">
+                                    {can("update") && (
+                                      <Link
+                                        prefetch={false}
+                                        href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
+                                        className="trips-action-pill"
+                                      >
+                                        Edit
+                                      </Link>
+                                    )}
+                                    {can("cancel") && (
+                                      <DeleteRecordButton
+                                        resource="trips"
+                                        id={trip.id}
+                                        triggerClassName="trips-action-pill is-danger"
+                                        triggerAriaLabel={`Delete ${trip.tripCode}`}
+                                        onDeleted={load}
+                                      />
+                                    )}
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  className="trips-action-pill is-whatsapp"
+                                  onClick={() => setShareTrip(trip)}
+                                >
+                                  <WhatsAppIcon size={14} />
+                                  <span>Share</span>
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

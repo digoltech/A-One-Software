@@ -793,7 +793,57 @@
     display: none;
   }
   .branches-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 4px 0;
+  }
+  .branches-mobile-card-row,
+  .branches-mobile-card-row:last-child {
+    position: relative;
     display: block;
+    padding: 16px;
+    border: 1px solid #e7e1da;
+    border-radius: 18px;
+    background: #ffffff;
+  }
+  .branches-mobile-card-row .branches-checkbox {
+    position: absolute;
+    top: 15px;
+    right: 16px;
+  }
+  .branches-mobile-card-body {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  .branches-mobile-card-top {
+    padding-right: 36px;
+    min-width: 0;
+  }
+  .branches-mobile-card-top .branches-primary-link {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .branches-mobile-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    min-width: 0;
+  }
+  .branches-mobile-kv > span:first-child {
+    color: var(--muted, #6b7280);
+    font-size: 13px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .branches-mobile-kv > strong {
+    color: var(--ink, #141923);
+    font-weight: 600;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .branches-editor-grid {
     grid-template-columns: 1fr;
@@ -842,4 +892,290 @@ html[data-theme="dark"] .app-shell .branches-input-shell input,
 html[data-theme="dark"] .app-shell .branches-editor-textarea,
 html[data-theme="dark"] .app-shell .branches-editor-select {
   color: #f4ecea;
+}
+
+/* Branch detail page (/dashboard/branches/[id]) */
+.branch-detail-page {
+  display: grid;
+  gap: 18px;
+}
+
+.branch-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.branch-detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.branch-detail-title-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.branch-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.branch-detail-title-row h1 {
+  margin: 0;
+  color: #141923;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.branch-detail-title-copy p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13.5px;
+}
+
+.branch-detail-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #d60a22;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.branch-detail-edit-btn:hover {
+  background: #b9091e;
+}
+
+.branch-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.branch-detail-stat-card {
+  display: grid;
+  gap: 4px;
+  padding: 15px 18px;
+  border: 1px solid #e7e1da;
+  border-radius: 16px;
+  background: #ffffff;
+  color: inherit;
+  text-decoration: none;
+}
+
+.branch-detail-stat-card.is-link:hover {
+  border-color: #d7cbc5;
+}
+
+.branch-detail-stat-card span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.branch-detail-stat-card strong {
+  color: #141923;
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.branch-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.branch-detail-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px 20px;
+  border: 1px solid #e7e1da;
+  border-radius: 18px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.branch-detail-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.branch-detail-card-head h2 {
+  margin: 0;
+  color: #141923;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.branch-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #c8102e;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.branch-detail-card-sub,
+.branch-detail-empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.branch-detail-kv-list {
+  display: grid;
+  gap: 12px;
+}
+
+.branch-detail-kv {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f4eeec;
+  font-size: 13.5px;
+}
+
+.branch-detail-kv:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.branch-detail-kv span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.branch-detail-kv strong {
+  color: #141923;
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.branch-detail-items {
+  display: grid;
+  gap: 10px;
+}
+
+.branch-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #ece5e2;
+  border-radius: 14px;
+  background: #fcfaf9;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.branch-detail-item:hover {
+  border-color: #d9ceca;
+  background: #f8f3f1;
+}
+
+.branch-detail-item-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #fbe9eb;
+  color: #c8102e;
+  flex-shrink: 0;
+}
+
+.branch-detail-item-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.branch-detail-item-copy strong {
+  color: #141923;
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.branch-detail-item-copy small {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .branch-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .branch-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .branch-detail-card {
+    padding: 16px;
+  }
+}
+
+html[data-theme="dark"] .app-shell .branch-detail-title-row h1,
+html[data-theme="dark"] .app-shell .branch-detail-stat-card strong,
+html[data-theme="dark"] .app-shell .branch-detail-card-head h2,
+html[data-theme="dark"] .app-shell .branch-detail-kv strong,
+html[data-theme="dark"] .app-shell .branch-detail-item-copy strong {
+  color: #f4ecea;
+}
+
+html[data-theme="dark"] .app-shell .branch-detail-title-copy p,
+html[data-theme="dark"] .app-shell .branch-detail-stat-card span,
+html[data-theme="dark"] .app-shell .branch-detail-card-sub,
+html[data-theme="dark"] .app-shell .branch-detail-empty,
+html[data-theme="dark"] .app-shell .branch-detail-kv span,
+html[data-theme="dark"] .app-shell .branch-detail-item-copy small {
+  color: #b5a7a4;
+}
+
+html[data-theme="dark"] .app-shell .branch-detail-stat-card,
+html[data-theme="dark"] .app-shell .branch-detail-card,
+html[data-theme="dark"] .app-shell .branch-detail-item {
+  background: #1c1818;
+  border-color: #322a2a;
+}
+
+html[data-theme="dark"] .app-shell .branch-detail-item:hover {
+  background: #241f1e;
+}
+
+html[data-theme="dark"] .app-shell .branch-detail-kv {
+  border-bottom-color: #2c2524;
 }

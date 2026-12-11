@@ -504,14 +504,23 @@ export async function listBookings(
     ...(query.status === "CONFIRMED" ||
     query.status === "DELAYED" ||
     query.status === "PAYMENT_DUE"
-      ? { status: "CONFIRMED" }
+      ? {
+          status: "CONFIRMED",
+          trip: { is: { status: { not: "CANCELLED" } } },
+          NOT: { cancellationRequest: { is: { status: "PENDING" } } },
+        }
       : query.status === "CANCELLATION_REQUEST"
         ? {
             status: "CONFIRMED",
             cancellationRequest: { is: { status: "PENDING" } },
           }
         : query.status === "CANCELLED"
-          ? { status: "CANCELLED" }
+          ? {
+              OR: [
+                { status: "CANCELLED" },
+                { trip: { is: { status: "CANCELLED" } } },
+              ],
+            }
           : {}),
     ...(query.search
       ? {
@@ -623,6 +632,8 @@ export async function listBookings(
   } satisfies Prisma.BookingInclude;
 
   const isDueFilter = query.status === "PAYMENT_DUE";
+  const isConfirmedPaidFilter = query.status === "CONFIRMED";
+  const needsInMemoryDueFilter = isDueFilter || isConfirmedPaidFilter;
   const todayRange = bookingPeriodRange("today");
 
   const [
@@ -633,12 +644,16 @@ export async function listBookings(
     draftCount,
     packageTrips,
   ] = await Promise.all([
-    isDueFilter ? Promise.resolve(0) : prisma.booking.count({ where }),
+    needsInMemoryDueFilter
+      ? Promise.resolve(0)
+      : prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
       include: includeConfig,
       orderBy,
-      ...(isDueFilter ? {} : { skip: (page - 1) * limit, take: limit }),
+      ...(needsInMemoryDueFilter
+        ? {}
+        : { skip: (page - 1) * limit, take: limit }),
     }),
     prisma.booking.count({
       where: { ...baseScope, status: "CONFIRMED", createdAt: todayRange },
@@ -694,9 +709,11 @@ export async function listBookings(
   const mappedAll = rawData.map(computeWithDue);
   const filteredByDue = isDueFilter
     ? mappedAll.filter((entry) => entry.dueAmount > 0.01)
-    : mappedAll;
-  const total = isDueFilter ? filteredByDue.length : rawTotal;
-  const pagedEntries = isDueFilter
+    : isConfirmedPaidFilter
+      ? mappedAll.filter((entry) => entry.dueAmount <= 0.01)
+      : mappedAll;
+  const total = needsInMemoryDueFilter ? filteredByDue.length : rawTotal;
+  const pagedEntries = needsInMemoryDueFilter
     ? filteredByDue.slice((page - 1) * limit, page * limit)
     : filteredByDue;
   const data = pagedEntries.map((entry) => entry.booking);
@@ -1010,4 +1027,44 @@ export async function getBookingDashboardSummary(context: AuthContext) {
     recentTodayBookings,
     upcomingPackages,
   };
+}
+
+export async function deleteBooking(context: AuthContext, bookingId: string) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: {
+      id: true,
+      pnr: true,
+      status: true,
+      branchId: true,
+    },
+  });
+  if (!booking) fail(404, "NOT_FOUND", "Booking not found");
+  assertAccess(context, undefined, booking.branchId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.commissionSettlementBooking.deleteMany({ where: { bookingId } });
+    await tx.financeLedger.deleteMany({ where: { bookingId } });
+    await tx.agentCommission.deleteMany({ where: { bookingId } });
+    await tx.bookingCancellation.deleteMany({ where: { bookingId } });
+    await tx.refundRecord.deleteMany({ where: { bookingId } });
+    await tx.paymentRecord.deleteMany({ where: { bookingId } });
+    await tx.notification.updateMany({
+      where: { bookingId },
+      data: { bookingId: null },
+    });
+    await tx.booking.delete({ where: { id: bookingId } });
+    await tx.auditLog.create({
+      data: {
+        branchId: booking.branchId,
+        actorId: context.userId,
+        action: "BOOKING_DELETED",
+        entityType: "Booking",
+        entityId: bookingId,
+        details: { pnr: booking.pnr, previousStatus: booking.status },
+      },
+    });
+  });
+
+  return { id: booking.id, pnr: booking.pnr, deleted: true };
 }

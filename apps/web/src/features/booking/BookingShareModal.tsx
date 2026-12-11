@@ -9,7 +9,6 @@ import {
   getWhatsAppShareUrl,
   sanitizePhoneForWhatsApp,
 } from "../../utils/whatsapp";
-import { QrCode } from "../../ui/QrCode";
 import { createTicketDocument } from "@traos/shared/ticket";
 import { downloadTicketPdf } from "./ticket-export";
 import { useFormattingLocale } from "../../i18n/format-client";
@@ -160,34 +159,24 @@ export function BookingShareModal({
             </small>
           </div>
 
-          {/* QR Code Section */}
           {publicUrl && (
-            <div className="share-qr-section">
-              <QrCode value={publicUrl} size={84} />
-              <div className="share-qr-info">
-                <strong>Instant Mobile QR Scan</strong>
-                <span>
-                  Customers can scan this QR code directly from their mobile
-                  camera to view and save their e-ticket.
-                </span>
-                <a
-                  href={publicUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    marginTop: 4,
-                    color: "#2563eb",
-                    fontSize: "0.8rem",
-                    textDecoration: "none",
-                    fontWeight: 600,
-                  }}
-                >
-                  Open public ticket <ExternalLink size={12} />
-                </a>
-              </div>
+            <div style={{ marginTop: 8 }}>
+              <a
+                href={publicUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  color: "#2563eb",
+                  fontSize: "0.85rem",
+                  textDecoration: "none",
+                  fontWeight: 600,
+                }}
+              >
+                Open public ticket <ExternalLink size={12} />
+              </a>
             </div>
           )}
 

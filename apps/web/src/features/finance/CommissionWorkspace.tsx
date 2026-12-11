@@ -23,6 +23,7 @@ import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { useModalFocus } from "../../ui/useModalFocus";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { randomUuid } from "../../ui/random-id";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -720,7 +721,7 @@ export function CommissionWorkspace({
     };
     setSettlementScope(scope);
     const initialRevision = ++previewRequestRef.current;
-    keyRef.current = crypto.randomUUID();
+    keyRef.current = randomUuid();
     setModalError("");
     setPreview(null);
     setPeriodReport(null);
@@ -1573,6 +1574,35 @@ export function CommissionWorkspace({
                         <div className="finance-mobile-card-body">
                           <div className="finance-mobile-top">
                             <strong>{row.agentName}</strong>
+                          </div>
+                          <div className="finance-mobile-kv">
+                            <span>Period</span>
+                            <strong>{row.monthLabel}</strong>
+                          </div>
+                          <div className="finance-mobile-kv">
+                            <span>Branch</span>
+                            <strong>{row.branchName}</strong>
+                          </div>
+                          <div className="finance-mobile-kv">
+                            <span>Bookings</span>
+                            <strong>{row.bookingCount}</strong>
+                          </div>
+                          <div className="finance-mobile-kv">
+                            <span>
+                              {row.statusKey === "PENDING"
+                                ? "Remaining"
+                                : "Earned"}
+                            </span>
+                            <strong>
+                              {formatInr(
+                                row.statusKey === "PENDING"
+                                  ? row.remaining
+                                  : row.earned,
+                              )}
+                            </strong>
+                          </div>
+                          <div className="finance-mobile-kv">
+                            <span>Status</span>
                             <span
                               className={`finance-status-pill ${row.statusKey === "PENDING" ? "is-pending" : "is-done"}`}
                             >
@@ -1585,37 +1615,16 @@ export function CommissionWorkspace({
                               />
                             </span>
                           </div>
-                          <div className="finance-mobile-mid">
-                            <span>
-                              {row.monthLabel} · {row.branchName}
-                            </span>
-                            <strong>
-                              {formatInr(
-                                row.statusKey === "PENDING"
-                                  ? row.remaining
-                                  : row.earned,
-                              )}
-                            </strong>
-                          </div>
                           {canSettle && (
-                            <div className="finance-mobile-foot">
-                              <span>{row.bookingCount} bookings</span>
+                            <div className="finance-mobile-actions">
                               <button
                                 type="button"
-                                className={`icon-action-btn ${row.statusKey === "PENDING" ? "is-restore" : "is-edit"}`}
-                                title={
-                                  row.statusKey === "PENDING"
-                                    ? "Settle"
-                                    : "Adjust"
-                                }
-                                aria-label={
-                                  row.statusKey === "PENDING"
-                                    ? "Settle"
-                                    : "Adjust"
-                                }
+                                className={`finance-mobile-pill ${row.statusKey === "PENDING" ? "is-collect" : "is-voucher"}`}
                                 onClick={() => void beginSettlement(row)}
                               >
-                                <Wallet size={15} aria-hidden="true" />
+                                {row.statusKey === "PENDING"
+                                  ? "Settle"
+                                  : "Adjust"}
                               </button>
                             </div>
                           )}

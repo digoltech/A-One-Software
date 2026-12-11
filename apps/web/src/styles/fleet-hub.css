@@ -916,7 +916,57 @@
     display: none;
   }
   .fleet-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 4px 0;
+  }
+  .fleet-mobile-card-row,
+  .fleet-mobile-card-row:last-child {
+    position: relative;
     display: block;
+    padding: 16px;
+    border: 1px solid #e7e1da;
+    border-radius: 18px;
+    background: #ffffff;
+  }
+  .fleet-mobile-card-row .fleet-checkbox {
+    position: absolute;
+    top: 15px;
+    right: 16px;
+  }
+  .fleet-mobile-card-body {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fleet-mobile-card-top {
+    padding-right: 36px;
+    min-width: 0;
+  }
+  .fleet-mobile-card-top .fleet-primary-link {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .fleet-mobile-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    min-width: 0;
+  }
+  .fleet-mobile-kv > span:first-child {
+    color: var(--muted, #6b7280);
+    font-size: 13px;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .fleet-mobile-kv > strong {
+    color: var(--ink, #141923);
+    font-weight: 600;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .fleet-editor-grid {
     grid-template-columns: 1fr;
@@ -1099,8 +1149,18 @@ html[data-theme="dark"] .app-shell .fleet-next-card h2 {
   color: #f4ecea;
 }
 
+html[data-theme="dark"] .app-shell .fleet-detail-label {
+  color: #b5a7a4;
+}
+
 html[data-theme="dark"] .app-shell .fleet-next-btn {
   background: #241f1e;
   border-color: #3b3231;
   color: #f4ecea;
+}
+
+html[data-theme="dark"] .app-shell .fleet-next-btn:hover:not(:disabled) {
+  background: #2e2827;
+  border-color: #4a3f3e;
+  color: #ffffff;
 }

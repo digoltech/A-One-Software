@@ -63,7 +63,7 @@ export async function loadUpcomingTrips(): Promise<{
       error:
         error instanceof Error
           ? error.message
-          : "Unable to load upcoming trips",
+          : "Unable to load upcoming tours",
     };
   }
 }
@@ -81,7 +81,7 @@ export async function loadInitialTripsPage(): Promise<{
   } catch (error) {
     return {
       page: null,
-      error: error instanceof Error ? error.message : "Unable to load trips",
+      error: error instanceof Error ? error.message : "Unable to load tours",
     };
   }
 }

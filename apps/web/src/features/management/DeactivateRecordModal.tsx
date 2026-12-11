@@ -246,7 +246,7 @@ export function DeactivateRecordModal({
               {hasTrips && (
                 <div className="deactivate-linked-section">
                   <h4>
-                    <span>Linked Trips ({trips.length})</span>
+                    <span>Linked Tours ({trips.length})</span>
                     <small className="deactivate-linked-hint">
                       Click a trip to open its details
                     </small>

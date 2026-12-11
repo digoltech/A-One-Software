@@ -1102,46 +1102,54 @@ export function CancellationRequests({
                           >
                             {row.pnr}
                           </button>
-                          <span
-                            className={`finance-status-pill ${row.statusTone}`}
-                          >
-                            <Translate text={row.statusLabel} />
-                          </span>
                         </div>
-                        <div className="finance-mobile-mid">
-                          <span>{row.customerName}</span>
+                        <div className="finance-mobile-kv">
+                          <span>Customer</span>
+                          <strong>{row.customerName}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Tour package</span>
+                          <strong>{row.packageName}</strong>
+                        </div>
+                        <div className="finance-mobile-kv">
+                          <span>Refund</span>
                           <strong>
                             {row.refundAmount == null
                               ? "—"
                               : formatInr(row.refundAmount)}
                           </strong>
                         </div>
-                        <div className="finance-mobile-foot">
-                          <span>{row.packageName}</span>
-                          <div className="finance-row-actions">
-                            {row.statusKey === "PENDING" &&
-                              canReview &&
-                              row.requestId && (
-                                <button
-                                  type="button"
-                                  className="finance-pill-action is-green"
-                                  onClick={() => openReviewModal(row)}
-                                >
-                                  <Translate text="Review" />
-                                </button>
-                              )}
-                            {row.statusKey === "APPROVED" &&
-                              row.refundableRemaining > 0.01 &&
-                              canRefund && (
-                                <button
-                                  type="button"
-                                  className="finance-pill-action is-green"
-                                  onClick={() => openRefundModal(row)}
-                                >
-                                  <Translate text="Issue refund" />
-                                </button>
-                              )}
-                          </div>
+                        <div className="finance-mobile-kv">
+                          <span>Status</span>
+                          <span
+                            className={`finance-status-pill ${row.statusTone}`}
+                          >
+                            <Translate text={row.statusLabel} />
+                          </span>
+                        </div>
+                        <div className="finance-mobile-actions">
+                          {row.statusKey === "PENDING" &&
+                            canReview &&
+                            row.requestId && (
+                              <button
+                                type="button"
+                                className="finance-mobile-pill is-collect"
+                                onClick={() => openReviewModal(row)}
+                              >
+                                <Translate text="Review" />
+                              </button>
+                            )}
+                          {row.statusKey === "APPROVED" &&
+                            row.refundableRemaining > 0.01 &&
+                            canRefund && (
+                              <button
+                                type="button"
+                                className="finance-mobile-pill is-collect"
+                                onClick={() => openRefundModal(row)}
+                              >
+                                <Translate text="Issue refund" />
+                              </button>
+                            )}
                         </div>
                       </div>
                     </div>

@@ -7,7 +7,7 @@
   width: min(520px, calc(100vw - 32px));
   text-align: left;
   white-space: normal;
-  border-radius: 16px;
+  border-radius: 20px;
 }
 .delete-record-dialog .delete-record-content {
   padding: 22px 24px;
@@ -212,11 +212,11 @@
   gap: 10px;
 }
 .delete-record-dialog .confirmation-modal-actions .button {
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 9px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
 }
 .delete-record-dialog .confirmation-modal-actions .button-secondary {
   border: 1px solid var(--line);

@@ -1,7 +1,7 @@
 /* Shared brand states. Feature-specific semantic status colors stay distinct. */
 ::selection {
   background: var(--brand-border);
-  color: #65161b;
+  color: #ffffff;
 }
 :focus-visible {
   outline-color: var(--brand);

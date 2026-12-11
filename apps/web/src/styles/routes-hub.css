@@ -895,3 +895,268 @@ html[data-theme="dark"] .app-shell .routes-editor-textarea,
 html[data-theme="dark"] .app-shell .routes-editor-select {
   color: #f4ecea;
 }
+
+/* Route detail page (/dashboard/routes/[id]) */
+.route-detail-page {
+  display: grid;
+  gap: 18px;
+}
+
+.route-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.route-detail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.route-detail-title-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route-detail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.route-detail-title-row h1 {
+  margin: 0;
+  color: #141923;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.route-detail-title-copy p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13.5px;
+}
+
+.route-detail-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #d60a22;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.route-detail-edit-btn:hover {
+  background: #b9091e;
+}
+
+.route-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.route-detail-stat-card {
+  display: grid;
+  gap: 4px;
+  padding: 15px 18px;
+  border: 1px solid #e7e1da;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.route-detail-stat-card span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.route-detail-stat-card strong {
+  color: #141923;
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.route-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.route-detail-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px 20px;
+  border: 1px solid #e7e1da;
+  border-radius: 18px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.route-detail-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.route-detail-card-head h2 {
+  margin: 0;
+  color: #141923;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.route-detail-link {
+  color: #c8102e;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.route-detail-kv-list {
+  display: grid;
+  gap: 12px;
+}
+
+.route-detail-kv {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f4eeec;
+  font-size: 13.5px;
+}
+
+.route-detail-kv:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.route-detail-kv span {
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.route-detail-kv strong {
+  color: #141923;
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.route-detail-stops {
+  display: grid;
+  gap: 10px;
+}
+
+.route-detail-stop-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #ece5e2;
+  border-radius: 14px;
+  background: #fcfaf9;
+}
+
+.route-detail-stop-seq {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #fbe9eb;
+  color: #c8102e;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.route-detail-stop-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.route-detail-stop-copy strong {
+  color: #141923;
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.route-detail-stop-copy small {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.route-detail-stop-icon {
+  color: #8c95a1;
+  flex-shrink: 0;
+}
+
+.route-detail-empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .route-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .route-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .route-detail-card {
+    padding: 16px;
+  }
+}
+
+html[data-theme="dark"] .app-shell .route-detail-title-row h1,
+html[data-theme="dark"] .app-shell .route-detail-stat-card strong,
+html[data-theme="dark"] .app-shell .route-detail-card-head h2,
+html[data-theme="dark"] .app-shell .route-detail-kv strong,
+html[data-theme="dark"] .app-shell .route-detail-stop-copy strong {
+  color: #f4ecea;
+}
+
+html[data-theme="dark"] .app-shell .route-detail-title-copy p,
+html[data-theme="dark"] .app-shell .route-detail-stat-card span,
+html[data-theme="dark"] .app-shell .route-detail-kv span,
+html[data-theme="dark"] .app-shell .route-detail-stop-copy small,
+html[data-theme="dark"] .app-shell .route-detail-empty {
+  color: #b5a7a4;
+}
+
+html[data-theme="dark"] .app-shell .route-detail-stat-card,
+html[data-theme="dark"] .app-shell .route-detail-card,
+html[data-theme="dark"] .app-shell .route-detail-stop-item {
+  background: #1c1818;
+  border-color: #322a2a;
+}
+
+html[data-theme="dark"] .app-shell .route-detail-kv {
+  border-bottom-color: #2c2524;
+}

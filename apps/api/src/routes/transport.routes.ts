@@ -1,6 +1,10 @@
 import { Router } from "express";
 import express from "express";
-import { authenticate, requirePermission } from "../middleware/auth.js";
+import {
+  authenticate,
+  requireAnyPermission,
+  requirePermission,
+} from "../middleware/auth.js";
 import {
   createBusController,
   createDriverController,
@@ -162,12 +166,12 @@ transportRouter.delete(
 
 transportRouter.get(
   "/routes",
-  requirePermission("route:read"),
+  requireAnyPermission("route:read", "trip:read", "trip:create"),
   listRoutesController,
 );
 transportRouter.get(
   "/routes/:id",
-  requirePermission("route:read"),
+  requireAnyPermission("route:read", "trip:read", "trip:create"),
   getRouteController,
 );
 transportRouter.post(
@@ -188,7 +192,7 @@ transportRouter.delete(
 
 transportRouter.get(
   "/routes/:routeId/stops",
-  requirePermission("stop:read"),
+  requireAnyPermission("stop:read", "trip:read", "trip:create"),
   listStopsController,
 );
 transportRouter.post(
@@ -203,7 +207,7 @@ transportRouter.put(
 );
 transportRouter.get(
   "/stops/:id",
-  requirePermission("stop:read"),
+  requireAnyPermission("stop:read", "trip:read", "trip:create"),
   getStopController,
 );
 transportRouter.patch(

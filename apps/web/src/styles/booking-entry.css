@@ -1673,7 +1673,12 @@ html[data-theme="dark"] .new-booking-title-group h1,
 html[data-theme="dark"] .new-booking-card-title,
 html[data-theme="dark"] .new-booking-card-price strong,
 html[data-theme="dark"] .new-booking-step.is-active,
+html[data-theme="dark"] .new-booking-step.is-done,
 html[data-theme="dark"] .new-booking-state-card h3 {
+  color: var(--ink);
+}
+html[data-theme="dark"] .new-booking-step-btn:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.16);
   color: var(--ink);
 }
 html[data-theme="dark"] .new-booking-subtitle,
@@ -1700,6 +1705,13 @@ html[data-theme="dark"] .new-booking-step-badge,
 html[data-theme="dark"] .new-booking-step-bar {
   background: var(--surface-subtle);
   color: var(--ink);
+}
+html[data-theme="dark"] .new-booking-download-menu button {
+  color: var(--ink);
+}
+html[data-theme="dark"] .new-booking-download-menu button:hover {
+  background: rgba(214, 10, 34, 0.16);
+  color: #ffffff;
 }
 
 /* Done step pill + Step 2 Select Places Layout */
@@ -1942,14 +1954,12 @@ html[data-theme="dark"] .new-booking-step-bar {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(214, 10, 34, 0.24);
-  transition:
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
+  box-shadow: none;
+  transition: background-color 0.16s ease;
 }
 .places-next-cta:hover:not(:disabled) {
   background: #b9091e;
-  box-shadow: 0 10px 22px rgba(214, 10, 34, 0.28);
+  box-shadow: none;
 }
 .places-next-cta:disabled {
   opacity: 0.55;
@@ -1971,11 +1981,15 @@ html[data-theme="dark"] .new-booking-step-bar {
 }
 
 html[data-theme="dark"] .places-category-card,
+html[data-theme="dark"] .places-age-card,
+html[data-theme="dark"] .places-plan-card,
 html[data-theme="dark"] .places-itinerary-details,
 html[data-theme="dark"] .places-summary-card {
   background: var(--surface);
   border-color: var(--line);
 }
+html[data-theme="dark"] .places-section-title,
+html[data-theme="dark"] .places-age-card-head strong,
 html[data-theme="dark"] .places-category-copy strong,
 html[data-theme="dark"] .places-counter-value,
 html[data-theme="dark"] .places-summary-card h2,
@@ -1985,6 +1999,7 @@ html[data-theme="dark"] .places-summary-total strong,
 html[data-theme="dark"] .places-itinerary-details > summary {
   color: var(--ink);
 }
+html[data-theme="dark"] .places-age-card-head span,
 html[data-theme="dark"] .places-category-copy span,
 html[data-theme="dark"] .places-availability-note,
 html[data-theme="dark"] .places-summary-line span,
@@ -1999,6 +2014,37 @@ html[data-theme="dark"] .places-itinerary-body {
 html[data-theme="dark"] .places-counter-btn.is-minus {
   background: var(--surface-subtle);
   color: var(--ink);
+}
+html[data-theme="dark"] .places-plan-option {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .places-plan-option:hover {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .places-plan-option.is-selected {
+  background: rgba(214, 10, 34, 0.14);
+  border-color: #d60a22;
+}
+html[data-theme="dark"] .places-plan-title,
+html[data-theme="dark"] .places-plan-total strong {
+  color: var(--ink);
+}
+html[data-theme="dark"] .places-plan-rate,
+html[data-theme="dark"] .places-plan-total {
+  color: var(--muted);
+}
+html[data-theme="dark"]
+  .places-plan-option.is-selected
+  .places-plan-total
+  strong {
+  color: #fca5a5;
+}
+html[data-theme="dark"] .places-plan-check {
+  background: var(--surface-subtle);
+  border-color: var(--line);
 }
 
 /* Step 3: Traveller Details */
@@ -2254,6 +2300,11 @@ html[data-theme="dark"] .places-back-cta {
   border-color: var(--line);
   color: var(--ink);
 }
+html[data-theme="dark"] .places-back-cta:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
+}
 html[data-theme="dark"] .traveller-card-head h2,
 html[data-theme="dark"] .traveller-field-group label,
 html[data-theme="dark"] .traveller-label-text,
@@ -2269,7 +2320,7 @@ html[data-theme="dark"] .traveller-summary-head p {
 html[data-theme="dark"] .traveller-gender-btn.is-selected {
   border-color: #d60a22;
   background: rgba(214, 10, 34, 0.16);
-  color: #fda4af;
+  color: #ffffff;
 }
 
 /* Step 4: Review Fare */
@@ -2655,7 +2706,7 @@ html[data-theme="dark"] .payment-method-tile.is-selected,
 html[data-theme="dark"] .payment-mode-btn.is-selected {
   border-color: #d60a22;
   background: rgba(214, 10, 34, 0.16);
-  color: #fda4af;
+  color: #ffffff;
 }
 
 /* Confirmed Ticket Ready Screen */

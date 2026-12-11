@@ -231,7 +231,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Search bookings, passengers, trips, buses, routes…"
+        placeholder="Search bookings, passengers, tours, buses, routes…"
       />
       {query ? (
         <button
@@ -303,7 +303,7 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
           ))}
           {normalized.length >= 2 && !loading && !results.length && (
             <p className={cn("header-search-empty")}>
-              <LocalizedValue value="No bookings, passengers, trips, buses or routes match your search." />
+              <LocalizedValue value="No bookings, passengers, tours, buses or routes match your search." />
             </p>
           )}
         </div>
@@ -509,7 +509,7 @@ export function Shell({ children }: { children: ReactNode }) {
     buses: "Buses",
     drivers: "Drivers",
     routes: "Routes & Stops",
-    trips: "Trips",
+    trips: "Tours",
     "seat-layout": "Seat layouts",
     settings: "Settings",
     profile: "Profile",

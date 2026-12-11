@@ -189,7 +189,7 @@ export function TripInfoModal({
             type="button"
             className="trip-info-modal-close"
             onClick={onClose}
-            aria-label="Close trip details"
+            aria-label="Close tour details"
           >
             <X size={20} />
           </button>
@@ -375,7 +375,7 @@ export function TripInfoModal({
             rel="noopener noreferrer"
           >
             <ExternalLink size={15} />
-            <Translate text="View full trip page" />
+            <Translate text="View full tour page" />
           </Link>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <Button variant="secondary" onClick={onClose} disabled={saving}>

@@ -17,7 +17,6 @@ const emptyValues = {
 };
 type Field = keyof typeof emptyValues;
 const namePattern = /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*$/u;
-const phonePattern = /^\+?[1-9]\d{9,14}$/;
 const initialStatus = "idle" as const;
 
 function validate(values: typeof emptyValues): Partial<Record<Field, string>> {
@@ -31,11 +30,8 @@ function validate(values: typeof emptyValues): Partial<Record<Field, string>> {
   if (!z.email().max(254).safeParse(values.email.trim()).success)
     errors.email = "Enter a valid email address.";
   const phone = values.phoneNumber.trim();
-  if (
-    !/^\+?[0-9 ()-]+$/.test(phone) ||
-    !phonePattern.test(phone.replace(/[ ()-]/g, ""))
-  )
-    errors.phoneNumber = "Enter a valid mobile number with 10 to 15 digits.";
+  if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
+    errors.phoneNumber = "Enter a valid 10-digit mobile number.";
   if (values.subject.trim().length < 3 || values.subject.trim().length > 150)
     errors.subject = "Enter a subject with 3 to 150 characters.";
   if (values.message.trim().length < 10 || values.message.trim().length > 5000)
@@ -162,10 +158,18 @@ export function ContactInquiry() {
           <input
             name="phoneNumber"
             type="tel"
-            inputMode="tel"
-            autoComplete="tel"
+            inputMode="numeric"
+            maxLength={10}
+            pattern="[0-9]{10}"
+            autoComplete="tel-national"
             value={values.phoneNumber}
-            onChange={change("phoneNumber")}
+            onChange={(event) => {
+              const digits = event.target.value.replace(/\D/g, "").slice(0, 10);
+              change("phoneNumber")({
+                ...event,
+                target: { ...event.target, value: digits },
+              } as React.ChangeEvent<HTMLInputElement>);
+            }}
             aria-invalid={!!errors.phoneNumber}
             aria-describedby={
               errors.phoneNumber ? "contact-phone-error" : undefined

@@ -332,13 +332,17 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
               <span className="customer-phone-prefix">+91</span>
               <input
                 type="tel"
+                inputMode="numeric"
                 value={phone}
                 disabled={identityLocked}
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) =>
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
                 required
-                maxLength={25}
-                autoComplete="tel"
-                placeholder="98980 22610"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                autoComplete="tel-national"
+                placeholder="9898022610"
               />
             </div>
           </label>

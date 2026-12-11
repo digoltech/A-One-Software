@@ -23,10 +23,10 @@ export const PERMISSION_MATRIX_ROWS: PermissionMatrixRow[] = [
     id: "tours",
     label: "Tour packages",
     actions: {
-      view: ["trip:read"],
-      add: ["trip:create"],
-      edit: ["trip:update"],
-      delete: ["trip:delete"],
+      view: ["trip:read", "route:read", "stop:read", "boarding_point:read"],
+      add: ["trip:create", "route:create", "stop:create"],
+      edit: ["trip:update", "route:update", "stop:update"],
+      delete: ["trip:delete", "route:delete", "stop:delete"],
     },
   },
   {
@@ -63,7 +63,7 @@ export const PERMISSION_MATRIX_ROWS: PermissionMatrixRow[] = [
     id: "team",
     label: "Team & Settings",
     actions: {
-      view: ["agent:read", "branch:read"],
+      view: ["agent:read", "branch:read", "agency:read"],
       add: ["agent:create", "branch:create"],
       edit: ["agent:update", "branch:update"],
       delete: ["agent:delete", "branch:delete"],

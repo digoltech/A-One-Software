@@ -498,7 +498,17 @@ export default function TripDetailPage() {
               <CustomSelect
                 className="twiz-control"
                 value={selectedBusId}
-                onChange={(e) => setSelectedBusId(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/buses/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  setSelectedBusId(e.target.value);
+                }}
               >
                 <option value="">Not assigned</option>
                 {buses.map((bus) => (
@@ -507,6 +517,7 @@ export default function TripDetailPage() {
                     {bus.totalSeats ? ` · ${bus.totalSeats} seats` : ""}
                   </option>
                 ))}
+                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
 
@@ -515,7 +526,17 @@ export default function TripDetailPage() {
               <CustomSelect
                 className="twiz-control"
                 value={selectedDriverId}
-                onChange={(e) => setSelectedDriverId(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === "__add_new__") {
+                    window.open(
+                      "/dashboard/drivers/new",
+                      "_blank",
+                      "noopener,noreferrer",
+                    );
+                    return;
+                  }
+                  setSelectedDriverId(e.target.value);
+                }}
               >
                 <option value="">Not assigned</option>
                 {drivers.map((driver) => (
@@ -523,6 +544,7 @@ export default function TripDetailPage() {
                     {driver.firstName} {driver.lastName}
                   </option>
                 ))}
+                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
           </div>
@@ -691,8 +713,8 @@ export default function TripDetailPage() {
                         {row.pnr}
                       </Link>
                     </td>
-                    <td>{primaryCustomer(row)}</td>
-                    <td className="is-right">
+                    <td data-label="Customer">{primaryCustomer(row)}</td>
+                    <td data-label="Amount" className="is-right">
                       ₹{Number(row.totalAmount ?? 0).toLocaleString("en-IN")}
                     </td>
                   </tr>
@@ -947,8 +969,10 @@ export default function TripDetailPage() {
                           {row.pnr}
                         </Link>
                       </td>
-                      <td>{primaryCustomer(row)}</td>
-                      <td className="is-right">{row.passengers.length}</td>
+                      <td data-label="Customer">{primaryCustomer(row)}</td>
+                      <td data-label="Travellers" className="is-right">
+                        {row.passengers.length}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -767,8 +767,8 @@ export function TeamHubView() {
                           </span>
                         </Link>
                       </td>
-                      <td>{member.roleName ?? "—"}</td>
-                      <td>
+                      <td data-label={t("Role")}>{member.roleName ?? "—"}</td>
+                      <td data-label={t("Branch")}>
                         <RecordOwnershipCell
                           branchNames={member.branchNames}
                           branchName={branchDisplayOf(member)}
@@ -776,7 +776,7 @@ export function TeamHubView() {
                           fallbackActor="Owner"
                         />
                       </td>
-                      <td>
+                      <td data-label={t("Status")}>
                         <span className={`team-status-pill ${pill.className}`}>
                           {pill.label}
                         </span>

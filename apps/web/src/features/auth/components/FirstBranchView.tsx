@@ -298,12 +298,17 @@ export function FirstBranchView({
               name="phone"
               type="tel"
               inputMode="numeric"
+              maxLength={10}
+              pattern={form.phone ? "[0-9]{10}" : undefined}
               autoComplete="tel-national"
-              placeholder="98250 12345"
+              placeholder="9825012345"
               className="account-open-input"
               value={form.phone}
               onChange={(event) =>
-                setForm((prev) => ({ ...prev, phone: event.target.value }))
+                setForm((prev) => ({
+                  ...prev,
+                  phone: event.target.value.replace(/\D/g, "").slice(0, 10),
+                }))
               }
               disabled={loading}
             />

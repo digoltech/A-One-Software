@@ -56,8 +56,9 @@ async function startServer() {
 
   startBillingWorker();
   startSoftDeletePurge();
-  app.listen(environment.PORT, "127.0.0.1", () => {
-    console.info(`API listening on http://localhost:${environment.PORT}`);
+  const host = environment.NODE_ENV === "production" ? "127.0.0.1" : "0.0.0.0";
+  app.listen(environment.PORT, host, () => {
+    console.info(`API listening on http://${host}:${environment.PORT}`);
   });
 }
 

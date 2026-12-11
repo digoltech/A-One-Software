@@ -1,12 +1,14 @@
 .confirmation-modal {
+  position: fixed;
+  inset: 0;
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  color: var(--ink);
-  background: hsl(var(--card));
+  border: 1px solid #e7e1da;
+  border-radius: 20px;
+  color: #141923;
+  background: #ffffff;
   box-shadow: 0 24px 80px rgb(0 0 0 / 22%);
   text-align: left;
   overflow: auto;
@@ -36,12 +38,12 @@
 .confirmation-modal-icon {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
-  margin-bottom: 20px;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 18px;
   border-radius: 14px;
-  background: var(--pale);
-  color: var(--teal);
+  background: #fbe9eb;
+  color: #c8102e;
 }
 .confirmation-modal h2 {
   font-size: 22px;
@@ -65,17 +67,18 @@
   margin-top: 28px;
 }
 .confirmation-modal .button {
-  min-height: 44px;
+  min-height: 42px;
+  border-radius: 999px;
   cursor: pointer;
 }
 .confirmation-modal button:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 3px;
+  outline: 2px solid #d60a22;
+  outline-offset: 2px;
 }
 .confirmation-modal-close:hover,
 .confirmation-modal .button-secondary:hover {
-  background: var(--pale);
-  color: var(--teal);
+  background: #faf6f5;
+  color: #c8102e;
 }
 @media (max-width: 480px) {
   .confirmation-modal-content {
@@ -92,13 +95,13 @@
 
 .confirmation-modal .button-primary,
 .confirmation-modal .button-destructive {
-  background: var(--teal);
-  border-color: var(--teal);
+  background: #d60a22;
+  border-color: #d60a22;
   color: white;
 }
 .confirmation-modal .button-primary:hover,
 .confirmation-modal .button-destructive:hover {
-  background: color-mix(in srgb, var(--teal) 85%, black);
-  border-color: var(--teal);
+  background: #b9091e;
+  border-color: #b9091e;
   color: white;
 }
