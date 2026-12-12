@@ -203,6 +203,7 @@ html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .dashboard-footer {
   display: grid;
   gap: 6px;
   align-content: start;
+  min-width: 0;
 }
 
 .twiz-field-label {

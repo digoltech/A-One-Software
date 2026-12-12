@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -13,8 +13,9 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { register } from "../services/api-client";
+import { getCurrentUser, register } from "../services/api-client";
 import { AccountSplitShell } from "./AccountSplitShell";
+import { RequiredMark } from "../../../ui/RequiredMark";
 
 const accountSchema = z.object({
   fullName: z
@@ -52,6 +53,25 @@ export function AccountOpenView() {
     password: "",
     acceptedTerms: true,
   });
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        router.replace(
+          user.role === "SUPER_ADMIN"
+            ? "/dashboard/superadmin"
+            : "/dashboard/home",
+        );
+      })
+      .catch(() => {
+        // Not signed in; keep register form visible.
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   function splitName(fullName: string) {
     const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -114,7 +134,7 @@ export function AccountOpenView() {
       <form className="account-open-form" onSubmit={handleSubmit} noValidate>
         <div className="account-open-field">
           <label htmlFor="fullName" className="account-open-label">
-            Your name
+            Your name <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">
@@ -139,7 +159,7 @@ export function AccountOpenView() {
 
         <div className="account-open-field">
           <label htmlFor="email" className="account-open-label">
-            Email
+            Email <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">
@@ -198,7 +218,7 @@ export function AccountOpenView() {
 
         <div className="account-open-field">
           <label htmlFor="password" className="account-open-label">
-            Password
+            Password <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">

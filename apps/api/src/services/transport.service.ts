@@ -556,7 +556,7 @@ export async function deactivateBus(context: AuthContext, id: string) {
 
 export async function listOperators(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds = scopedListBranchIds(context, query.branchId);
+  const branchIds = query.branchId ? [query.branchId] : [];
   const branchScope = branchIds.length
     ? {
         OR: [
@@ -767,8 +767,6 @@ export async function updateOperator(
     notes?: string;
   },
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(403, "FORBIDDEN", "Only agency owners can edit shared operators");
   const current = await getOperator(context, id);
   const contactPhone =
     input.contactPhone?.trim() || current.contactPhone?.trim() || "";
@@ -1167,12 +1165,6 @@ export async function createRoute(
     }[];
   },
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   try {
     const created = await prisma.route.create({
       data: {
@@ -1215,12 +1207,6 @@ export async function updateRoute(
     status: RecordStatus;
   }>,
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   await getRoute(context, id);
   try {
     const updated = await prisma.route.update({
@@ -1236,12 +1222,6 @@ export async function updateRoute(
   }
 }
 export async function deactivateRoute(context: AuthContext, id: string) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   const current = await getRoute(context, id);
   const updated = await prisma.route.update({
     where: { id },
@@ -1287,12 +1267,6 @@ export async function createStop(
     estimatedMinutesToDestination?: number | null;
   },
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   await getRoute(context, routeId);
   try {
     const sequence =
@@ -1335,12 +1309,6 @@ export async function updateStop(
     status: RecordStatus;
   }>,
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   const current = await ownedStop(context, id);
   try {
     const updated = await prisma.stop.update({ where: { id }, data: input });
@@ -1358,12 +1326,6 @@ export async function reorderStops(
   routeId: string,
   stopIds: string[],
 ) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   await getRoute(context, routeId);
   const current = await prisma.stop.findMany({
     where: { routeId },
@@ -1401,12 +1363,6 @@ export async function reorderStops(
   });
 }
 export async function deactivateStop(context: AuthContext, id: string) {
-  if (!isAgencyOwner(context.role))
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can manage shared routes and stops",
-    );
   const current = await ownedStop(context, id);
   const updated = await prisma.stop.update({
     where: { id },
@@ -2043,8 +1999,6 @@ export async function createTrip(
 ) {
   if (Boolean(input.routeId) === Boolean(input.newRoute))
     fail(400, "INVALID_REQUEST", "Select a route or create a new one");
-  if (input.newRoute && !isAgencyOwner(context.role))
-    fail(403, "FORBIDDEN", "Only agency owners can create shared routes");
   const categories =
     input.prices?.filter((price) => price.kind === "PRICE") ?? [];
   if (

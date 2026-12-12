@@ -23,14 +23,17 @@ import {
   type BusTypePreset,
 } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
+import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
 
 export function FleetBusForm({
   busId,
   initialOperatorId,
+  returnTo,
 }: {
   busId?: string;
   initialOperatorId?: string;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -38,7 +41,7 @@ export function FleetBusForm({
   const { branches } = useAgencyBranchesAndEmployees();
 
   const [busNumber, setBusNumber] = useState("");
-  const [preset, setPreset] = useState<BusTypePreset>("VOLVO");
+  const [preset, setPreset] = useState<BusTypePreset>("SEATER");
   const [totalSeats, setTotalSeats] = useState("40");
   const [climate, setClimate] = useState<"AC" | "NON_AC">("AC");
   const [insuranceExpiry, setInsuranceExpiry] = useState("");
@@ -98,7 +101,12 @@ export function FleetBusForm({
 
   const effectiveBranchId = branchId || user?.branchId || branches[0]?.id || "";
   const numberValid = busNumber.trim().length >= 4;
-  const backHref = busId ? `/dashboard/buses/${busId}` : "/dashboard/buses";
+  const safeReturnTo =
+    returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "";
+  const backHref =
+    safeReturnTo || (busId ? `/dashboard/buses/${busId}` : "/dashboard/buses");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,7 +152,17 @@ export function FleetBusForm({
         ? await updateBus(busId, payload)
         : await createBus(payload);
 
-      router.push(`/dashboard/buses/${encodeURIComponent(saved.id)}`);
+      if (safeReturnTo) {
+        try {
+          sessionStorage.setItem("aone_trip_wizard_created_bus", saved.id);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      router.push(
+        safeReturnTo || `/dashboard/buses/${encodeURIComponent(saved.id)}`,
+      );
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save bus");
@@ -179,7 +197,10 @@ export function FleetBusForm({
 
         <div className="fleet-editor-grid">
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Bus number")}</span>
+            <span className="fleet-field-caption">
+              {t("Bus number")}
+              <RequiredMark required />
+            </span>
             <div
               className={`fleet-input-shell ${numberValid ? "is-valid" : ""}`}
             >
@@ -203,7 +224,10 @@ export function FleetBusForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Type")}</span>
+            <span className="fleet-field-caption">
+              {t("Type")}
+              <RequiredMark required />
+            </span>
             <CustomSelect
               className="fleet-editor-select"
               value={preset}
@@ -220,7 +244,10 @@ export function FleetBusForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Total seats")}</span>
+            <span className="fleet-field-caption">
+              {t("Total seats")}
+              <RequiredMark required />
+            </span>
             <div className="fleet-input-shell">
               <input
                 type="number"
@@ -248,7 +275,9 @@ export function FleetBusForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Insurance expiry")}</span>
+            <span className="fleet-field-caption">
+              {t("Insurance expiry")} ({t("optional")})
+            </span>
             <div className="fleet-input-shell">
               <input
                 type="date"
@@ -259,7 +288,9 @@ export function FleetBusForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Permit expiry")}</span>
+            <span className="fleet-field-caption">
+              {t("Permit expiry")} ({t("optional")})
+            </span>
             <div className="fleet-input-shell">
               <input
                 type="date"
@@ -270,7 +301,9 @@ export function FleetBusForm({
           </label>
 
           <label className="fleet-editor-field is-full">
-            <span className="fleet-field-caption">{t("Operator")}</span>
+            <span className="fleet-field-caption">
+              {t("Operator")} ({t("optional")})
+            </span>
             <CustomSelect
               className="fleet-editor-select"
               value={operatorId}

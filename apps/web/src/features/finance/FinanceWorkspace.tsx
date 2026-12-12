@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -114,11 +115,14 @@ function normalizeTab(value?: string | null): FinanceTab {
 }
 
 export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = useFormattingLocale();
   const { user } = useAuth();
   const confirm = useConfirmation();
 
-  const [tab, setTab] = useState<FinanceTab>(() => normalizeTab(initialTab));
+  const tabParam = searchParams.get("tab");
+  const tab: FinanceTab = normalizeTab(tabParam ?? initialTab);
   const [paymentsPeriodPreset, setPaymentsPeriodPreset] = useState<
     "" | "today" | "week" | "month"
   >("");
@@ -193,29 +197,15 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const timezone =
     Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
 
-  useEffect(() => {
-    const current = new URL(window.location.href);
-    const param = current.searchParams.get("tab");
-    const next = normalizeTab(param);
-    if (!param || param !== next) {
-      current.searchParams.set("tab", tab);
-      window.history.replaceState(null, "", current.pathname + current.search);
-    }
-    const onPop = () => {
-      const popTab = new URLSearchParams(window.location.search).get("tab");
-      setTab(normalizeTab(popTab));
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [tab]);
-
   function handleTabChange(nextTab: FinanceTab) {
-    setTab(nextTab);
     setError("");
     setMessage("");
-    const nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.set("tab", nextTab);
-    window.history.pushState(null, "", nextUrl.pathname + nextUrl.search);
+    router.push(
+      nextTab === "overview"
+        ? "/dashboard/finance"
+        : `/dashboard/finance?tab=${nextTab}`,
+      { scroll: false },
+    );
   }
 
   useEffect(() => {

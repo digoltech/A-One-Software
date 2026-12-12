@@ -154,7 +154,7 @@ export function BusesHubView() {
         limit: String(PAGE_SIZE),
         search: search.trim() || undefined,
         status: statusFilter || undefined,
-        busModel: typeFilter || undefined,
+        busType: typeFilter || undefined,
         operatorId: operatorFilter || undefined,
         branchId: branchFilter || undefined,
         sortBy: sort.id,
@@ -305,7 +305,7 @@ export function BusesHubView() {
           limit: "50",
           search: search.trim() || undefined,
           status: statusFilter || undefined,
-          busModel: typeFilter || undefined,
+          busType: typeFilter || undefined,
           operatorId: operatorFilter || undefined,
           branchId: branchFilter || undefined,
           sortBy: sort.id,
@@ -525,10 +525,9 @@ export function BusesHubView() {
           }}
         >
           <option value="">{t("Type: All")}</option>
-          <option value="Volvo">Volvo</option>
-          <option value="Sleeper">Sleeper</option>
-          <option value="Mini">Mini</option>
-          <option value="Seater">Seater</option>
+          <option value="SEATER">{t("Seater")}</option>
+          <option value="SLEEPER">{t("Sleeper")}</option>
+          <option value="SEATER_SLEEPER">{t("Seater / Sleeper")}</option>
         </CustomSelect>
 
         <button

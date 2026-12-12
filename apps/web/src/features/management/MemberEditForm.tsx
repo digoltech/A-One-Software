@@ -18,6 +18,7 @@ import {
   stripTeamIndiaPrefix,
 } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function MemberEditForm({ id }: { id: string }) {
   const router = useRouter();
@@ -145,7 +146,10 @@ export function MemberEditForm({ id }: { id: string }) {
           <>
             <div className="team-editor-grid">
               <label className="team-editor-field">
-                <span className="team-field-caption">{t("Full name")}</span>
+                <span className="team-field-caption">
+                  {t("Full name")}
+                  <RequiredMark required />
+                </span>
                 <div className="team-input-shell">
                   <input
                     type="text"
@@ -157,7 +161,9 @@ export function MemberEditForm({ id }: { id: string }) {
               </label>
 
               <label className="team-editor-field">
-                <span className="team-field-caption">{t("Mobile")}</span>
+                <span className="team-field-caption">
+                  {t("Mobile (optional)")}
+                </span>
                 <div className="team-input-shell">
                   <span className="team-phone-prefix">+91</span>
                   <input
@@ -177,7 +183,10 @@ export function MemberEditForm({ id }: { id: string }) {
               </label>
 
               <label className="team-editor-field is-full">
-                <span className="team-field-caption">{t("Email")}</span>
+                <span className="team-field-caption">
+                  {t("Email")}
+                  <RequiredMark required />
+                </span>
                 <div className="team-input-shell">
                   <Mail size={16} aria-hidden="true" />
                   <input

@@ -13,6 +13,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import "../../styles/branches-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 function suggestBranchCode(name: string): string {
   return name
@@ -153,7 +154,10 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
 
         <div className="branches-editor-grid">
           <label className="branches-editor-field">
-            <span className="branches-field-caption">{t("Branch name")}</span>
+            <span className="branches-field-caption">
+              {t("Branch name")}
+              <RequiredMark required />
+            </span>
             <div
               className={`branches-input-shell ${nameValid ? "is-valid" : ""}`}
             >
@@ -181,7 +185,10 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           </label>
 
           <label className="branches-editor-field">
-            <span className="branches-field-caption">{t("Code")}</span>
+            <span className="branches-field-caption">
+              {t("Code")}
+              <RequiredMark required />
+            </span>
             <div className="branches-input-shell">
               <input
                 type="text"
@@ -198,7 +205,9 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           </label>
 
           <label className="branches-editor-field">
-            <span className="branches-field-caption">{t("City")}</span>
+            <span className="branches-field-caption">
+              {t("City")} ({t("optional")})
+            </span>
             <div className="branches-input-shell">
               <MapPin size={16} aria-hidden="true" />
               <input
@@ -211,7 +220,9 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           </label>
 
           <label className="branches-editor-field">
-            <span className="branches-field-caption">{t("Phone")}</span>
+            <span className="branches-field-caption">
+              {t("Phone")} ({t("optional")})
+            </span>
             <div className="branches-input-shell">
               <span className="branches-phone-prefix">+91</span>
               <input
@@ -230,7 +241,9 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           </label>
 
           <label className="branches-editor-field is-full">
-            <span className="branches-field-caption">{t("Address")}</span>
+            <span className="branches-field-caption">
+              {t("Address")} ({t("optional")})
+            </span>
             <textarea
               className="branches-editor-textarea"
               value={address}

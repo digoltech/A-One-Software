@@ -20,13 +20,16 @@ import {
 } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function FleetDriverForm({
   driverId,
   initialOperatorId,
+  returnTo,
 }: {
   driverId?: string;
   initialOperatorId?: string;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -75,9 +78,15 @@ export function FleetDriverForm({
 
   const effectiveBranchId = branchId || user?.branchId || branches[0]?.id || "";
   const nameValid = name.trim().length >= 2;
-  const backHref = driverId
-    ? `/dashboard/drivers/${encodeURIComponent(driverId)}`
-    : "/dashboard/drivers";
+  const safeReturnTo =
+    returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "";
+  const backHref =
+    safeReturnTo ||
+    (driverId
+      ? `/dashboard/drivers/${encodeURIComponent(driverId)}`
+      : "/dashboard/drivers");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,7 +127,17 @@ export function FleetDriverForm({
         ? await updateDriver(driverId, payload)
         : await createDriver(payload);
 
-      router.push(`/dashboard/drivers/${encodeURIComponent(saved.id)}`);
+      if (safeReturnTo) {
+        try {
+          sessionStorage.setItem("aone_trip_wizard_created_driver", saved.id);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      router.push(
+        safeReturnTo || `/dashboard/drivers/${encodeURIComponent(saved.id)}`,
+      );
       router.refresh();
     } catch (cause) {
       setError(
@@ -155,7 +174,10 @@ export function FleetDriverForm({
 
         <div className="fleet-editor-grid">
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Name")}</span>
+            <span className="fleet-field-caption">
+              {t("Name")}
+              <RequiredMark required />
+            </span>
             <div className={`fleet-input-shell ${nameValid ? "is-valid" : ""}`}>
               <input
                 type="text"
@@ -176,7 +198,10 @@ export function FleetDriverForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("Phone")}</span>
+            <span className="fleet-field-caption">
+              {t("Phone")}
+              <RequiredMark required />
+            </span>
             <div className="fleet-input-shell">
               <span className="fleet-phone-prefix">+91</span>
               <input
@@ -196,7 +221,10 @@ export function FleetDriverForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("License number")}</span>
+            <span className="fleet-field-caption">
+              {t("License number")}
+              <RequiredMark required />
+            </span>
             <div className="fleet-input-shell">
               <input
                 type="text"
@@ -211,7 +239,9 @@ export function FleetDriverForm({
           </label>
 
           <label className="fleet-editor-field">
-            <span className="fleet-field-caption">{t("License expiry")}</span>
+            <span className="fleet-field-caption">
+              {t("License expiry")} ({t("optional")})
+            </span>
             <div className="fleet-input-shell">
               <input
                 type="date"

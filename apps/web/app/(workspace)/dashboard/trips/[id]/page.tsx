@@ -119,6 +119,21 @@ function adultAndChildRates(trip: TripDetail) {
   return { adult, child };
 }
 
+function discountSummary(trip: TripDetail): string {
+  const discounts = (trip.prices ?? []).filter((p) => p.kind === "DISCOUNT");
+  if (!discounts.length) return "No discount";
+  return discounts
+    .map((d) => {
+      const val =
+        d.amountType === "PERCENTAGE"
+          ? `${Number(d.amount)}%`
+          : `₹${Number(d.amount).toLocaleString("en-IN")}`;
+      const name = d.label?.trim() || d.audience?.trim();
+      return name ? `${name}: ${val}` : val;
+    })
+    .join(" · ");
+}
+
 function primaryCustomer(row: BookingRecord) {
   const first = row.passengers?.[0];
   if (!first) return "Customer";
@@ -859,6 +874,10 @@ export default function TripDetailPage() {
               <div className="tview-info-item">
                 <span>Child rate</span>
                 <strong>₹{child.toLocaleString("en-IN")}</strong>
+              </div>
+              <div className="tview-info-item">
+                <span>Discount</span>
+                <strong>{discountSummary(trip)}</strong>
               </div>
               <div className="tview-info-item">
                 <span>Bus</span>

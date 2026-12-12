@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  Bus as BusIcon,
   Calendar,
   Check,
   Info,
@@ -15,8 +16,10 @@ import {
 } from "lucide-react";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
+import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { LocationInput } from "../../ui/LocationInput";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 import { randomUuid } from "../../ui/random-id";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -25,12 +28,17 @@ import {
   deleteTripDraft,
   getAgencies,
   getBranchesPage,
+  getBuses,
+  getDrivers,
   getRoutes,
   getTrip,
   getTripDraft,
+  getTrips,
   saveTripDraft,
   updateTrip,
   type Branch,
+  type Bus,
+  type Driver,
   type Route,
   type Trip,
 } from "../auth/services/api-client";
@@ -178,6 +186,25 @@ function stopTimeSubtitle(stop: StopDraft) {
   return "Time not set";
 }
 
+function deriveSeatConfigFromBus(bus: Bus): {
+  capacity: string;
+  busTypes: TourBusType[];
+  seatTypes: TourSeatType[];
+} {
+  const busTypes: TourBusType[] = [bus.climate === "NON_AC" ? "NON_AC" : "AC"];
+  const seatTypes: TourSeatType[] =
+    bus.busType === "SEATER_SLEEPER"
+      ? ["SEATER", "SLEEPER"]
+      : bus.busType === "SLEEPER"
+        ? ["SLEEPER"]
+        : ["SEATER"];
+  return {
+    capacity: bus.totalSeats ? String(bus.totalSeats) : "",
+    busTypes,
+    seatTypes,
+  };
+}
+
 function blankStop(dayNumber = "1", visitDate = ""): StopDraft {
   return {
     kind: "STOP",
@@ -263,6 +290,9 @@ export function TripWizard({
 
   const [routes, setRoutes] = useState<Route[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [buses, setBuses] = useState<Bus[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [existingTrips, setExistingTrips] = useState<Trip[]>([]);
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [bookingCount, setBookingCount] = useState(0);
   const [draftId, setDraftId] = useState<string | undefined>();
@@ -281,6 +311,30 @@ export function TripWizard({
     selectedBranch?.agencyId ||
     agencies[0]?.id ||
     "";
+
+  function saveWizardSnapshot() {
+    try {
+      sessionStorage.setItem(
+        "aone_trip_wizard_snapshot",
+        JSON.stringify({
+          key: tripId || "new",
+          step,
+          draft,
+          prices,
+          selectedBusTypes,
+          selectedSeatTypes,
+          stops,
+          repeatChoice,
+          repeatStyle,
+          weekdays,
+          repeatEndDate,
+          exactDates,
+        }),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   function goToStep(nextStep: number) {
     const clamped = Math.min(5, Math.max(1, nextStep));
@@ -314,13 +368,25 @@ export function TripWizard({
         status: tripId ? "" : "ACTIVE",
         type: "TOUR",
       }),
-      user?.agencyId
-        ? fetchAllPages((p) => getBranchesPage(user.agencyId!, p)).then(
-            (rows) =>
-              rows.map((b) => ({
-                ...b,
-                agencyId: (b as Branch).agencyId || user.agencyId || undefined,
-              })),
+      getBuses({
+        limit: "100",
+        status: tripId ? "" : "ACTIVE",
+      }),
+      getDrivers({
+        limit: "100",
+        status: tripId ? "" : "ACTIVE",
+      }),
+      getTrips({
+        limit: "100",
+      }).catch(() => ({ data: [] as Trip[] })),
+      user?.agencyId || user?.role !== "SUPER_ADMIN"
+        ? fetchAllPages((p) =>
+            getBranchesPage(user?.agencyId || "default", p),
+          ).then((rows) =>
+            rows.map((b) => ({
+              ...b,
+              agencyId: (b as Branch).agencyId || user?.agencyId || "default",
+            })),
           )
         : getAgencies().then(async (items) => {
             const agencyRows = items as { id: string; name: string }[];
@@ -340,158 +406,250 @@ export function TripWizard({
           }),
       tripId ? getTrip(tripId) : Promise.resolve(null),
     ])
-      .then(async ([routePage, branchRows, trip]) => {
-        if (!active) return;
-        setRoutes(routePage.data);
-        const branchList = branchRows as Branch[];
-        setBranches(branchList);
+      .then(
+        async ([
+          routePage,
+          busPage,
+          driverPage,
+          tripPage,
+          branchRows,
+          trip,
+        ]) => {
+          if (!active) return;
+          setRoutes(routePage.data);
+          setBuses(busPage.data);
+          setDrivers(driverPage.data);
+          setExistingTrips(tripPage.data);
+          const branchList = branchRows as Branch[];
+          setBranches(branchList);
 
-        if (!tripId) {
-          setDraft((current) => ({
-            ...current,
-            tripCode: `TRP-${randomUuid().slice(0, 8).toUpperCase()}`,
-            agencyId:
-              current.agencyId ||
-              user?.agencyId ||
-              branchList[0]?.agencyId ||
-              "",
-            branchId:
-              current.branchId || user?.branchId || branchList[0]?.id || "",
-            branchIds: current.branchIds.length
-              ? current.branchIds
-              : user?.branchId
-                ? [user.branchId]
-                : branchList[0]?.id
-                  ? [branchList[0].id]
-                  : [],
-          }));
+          if (!tripId) {
+            setDraft((current) => ({
+              ...current,
+              tripCode: `TRP-${randomUuid().slice(0, 8).toUpperCase()}`,
+              agencyId:
+                current.agencyId ||
+                user?.agencyId ||
+                branchList[0]?.agencyId ||
+                "",
+              branchId:
+                current.branchId || user?.branchId || branchList[0]?.id || "",
+              branchIds: current.branchIds.length
+                ? current.branchIds
+                : user?.branchId
+                  ? [user.branchId]
+                  : branchList[0]?.id
+                    ? [branchList[0].id]
+                    : [],
+            }));
 
-          const draftParam = new URLSearchParams(window.location.search).get(
-            "draft",
-          );
-          if (draftParam) {
-            const saved = await getTripDraft(draftParam);
-            const data = saved.data as {
-              draft?: Draft;
-              stops?: StopDraft[];
-              prices?: TourPriceDraft[];
-              adultPrice?: string;
-              childPrice?: string;
-              gstPercent?: string;
-              step?: number;
-              tourRepeatMode?: "NONE" | "WEEKLY" | "DATES";
-              weekly?: { weekdays?: number[]; endDate?: string };
-              tourDates?: string[];
-            };
-            if (data.draft) {
-              setDraft((current) => ({
-                ...current,
-                ...data.draft,
-                tripCode:
-                  saved.tripCode || data.draft?.tripCode || current.tripCode,
-              }));
+            const draftParam = new URLSearchParams(window.location.search).get(
+              "draft",
+            );
+            if (draftParam) {
+              const saved = await getTripDraft(draftParam);
+              const data = saved.data as {
+                draft?: Draft;
+                stops?: StopDraft[];
+                prices?: TourPriceDraft[];
+                adultPrice?: string;
+                childPrice?: string;
+                gstPercent?: string;
+                step?: number;
+                tourRepeatMode?: "NONE" | "WEEKLY" | "DATES";
+                weekly?: { weekdays?: number[]; endDate?: string };
+                tourDates?: string[];
+              };
+              if (data.draft) {
+                setDraft((current) => ({
+                  ...current,
+                  ...data.draft,
+                  tripCode:
+                    saved.tripCode || data.draft?.tripCode || current.tripCode,
+                }));
+              }
+              if (data.stops) setStops(data.stops);
+              if (data.prices) setPrices(data.prices);
+              if (data.tourRepeatMode && data.tourRepeatMode !== "NONE") {
+                setRepeatChoice("REPEAT");
+                setRepeatStyle(data.tourRepeatMode);
+              }
+              if (data.weekly?.weekdays) setWeekdays(data.weekly.weekdays);
+              if (data.weekly?.endDate) setRepeatEndDate(data.weekly.endDate);
+              if (data.tourDates) setExactDates(data.tourDates);
+              if (data.step) setStep(Math.min(5, Math.max(1, data.step)));
+              setDraftId(saved.id);
             }
-            if (data.stops) setStops(data.stops);
-            if (data.prices) setPrices(data.prices);
-            if (data.tourRepeatMode && data.tourRepeatMode !== "NONE") {
-              setRepeatChoice("REPEAT");
-              setRepeatStyle(data.tourRepeatMode);
-            }
-            if (data.weekly?.weekdays) setWeekdays(data.weekly.weekdays);
-            if (data.weekly?.endDate) setRepeatEndDate(data.weekly.endDate);
-            if (data.tourDates) setExactDates(data.tourDates);
-            if (data.step) setStep(Math.min(5, Math.max(1, data.step)));
-            setDraftId(saved.id);
+          } else if (trip) {
+            const tripTravelDate = trip.travelDate.slice(0, 10);
+            const tripReturnDate = trip.returnDate?.slice(0, 10) ?? "";
+            setDraft({
+              type: "TOUR",
+              agencyId:
+                (trip as Trip & { agencyId?: string }).agencyId ??
+                user?.agencyId ??
+                "",
+              branchId: trip.branch.id,
+              branchIds: trip.branchIds?.length
+                ? trip.branchIds
+                : [trip.branch.id],
+              routeId: trip.route.id,
+              routeMode: "existing",
+              routeName: trip.route.name,
+              source: trip.route.source,
+              destination: trip.route.destination,
+              tripCode: trip.tripCode,
+              travelDate: tripTravelDate,
+              returnDate: tripReturnDate,
+              durationDays: tripReturnDate
+                ? countTourDays(tripTravelDate, tripReturnDate)
+                : trip.durationDays == null
+                  ? ""
+                  : String(trip.durationDays),
+              departureTime: localDateTime(trip.departureTime ?? null),
+              arrivalTime: localDateTime(trip.arrivalTime),
+              busId: trip.bus?.id ?? "",
+              driverId: trip.driver?.id ?? "",
+              capacity: trip.capacity == null ? "" : String(trip.capacity),
+              fare: String(trip.fare),
+              status: trip.status,
+            });
+
+            setStops(
+              (trip.itinerary ?? []).map((s) => ({
+                kind: s.kind ?? "STOP",
+                city: s.city ?? "",
+                title: s.title ?? "",
+                place: s.place ?? "",
+                dayNumber: s.dayNumber ? String(s.dayNumber) : "1",
+                visitDate: s.visitDate?.slice(0, 10) ?? tripTravelDate,
+                arrivalTime: localDateTime(s.arrivalTime ?? null),
+                departureTime: localDateTime(s.departureTime ?? null),
+                overnight: s.overnight ?? "",
+                notes: s.notes ?? "",
+              })),
+            );
+
+            const loadedPrices: TourPriceDraft[] = trip.prices?.length
+              ? trip.prices.map((p) => ({
+                  kind: p.kind,
+                  label:
+                    p.kind === "PRICE" && p.busType && p.seatType
+                      ? tourCategoryLabel(p.busType, p.seatType, p.berthType)
+                      : p.label,
+                  amount: String(p.amount),
+                  amountType: p.amountType,
+                  basis: p.basis,
+                  audience: p.audience ?? "",
+                  details: p.details ?? "",
+                  busType: p.busType ?? undefined,
+                  seatType: p.seatType ?? undefined,
+                  berthType: p.berthType ?? null,
+                  isDefault: p.isDefault ?? false,
+                }))
+              : Number(trip.fare) > 0
+                ? [
+                    {
+                      kind: "PRICE",
+                      label: tourCategoryLabel("AC", "SEATER"),
+                      amount: String(trip.fare),
+                      amountType: "FIXED",
+                      basis: "PERSON",
+                      audience: "",
+                      details: "",
+                      busType: "AC",
+                      seatType: "SEATER",
+                      berthType: null,
+                      isDefault: true,
+                    },
+                  ]
+                : [];
+            setPrices(loadedPrices);
+            setBookingCount(trip._count?.bookings ?? 0);
           }
-        } else if (trip) {
-          const tripTravelDate = trip.travelDate.slice(0, 10);
-          const tripReturnDate = trip.returnDate?.slice(0, 10) ?? "";
-          setDraft({
-            type: "TOUR",
-            agencyId:
-              (trip as Trip & { agencyId?: string }).agencyId ??
-              user?.agencyId ??
-              "",
-            branchId: trip.branch.id,
-            branchIds: trip.branchIds?.length
-              ? trip.branchIds
-              : [trip.branch.id],
-            routeId: trip.route.id,
-            routeMode: "existing",
-            routeName: trip.route.name,
-            source: trip.route.source,
-            destination: trip.route.destination,
-            tripCode: trip.tripCode,
-            travelDate: tripTravelDate,
-            returnDate: tripReturnDate,
-            durationDays: tripReturnDate
-              ? countTourDays(tripTravelDate, tripReturnDate)
-              : trip.durationDays == null
-                ? ""
-                : String(trip.durationDays),
-            departureTime: localDateTime(trip.departureTime ?? null),
-            arrivalTime: localDateTime(trip.arrivalTime),
-            busId: trip.bus?.id ?? "",
-            driverId: trip.driver?.id ?? "",
-            capacity: trip.capacity == null ? "" : String(trip.capacity),
-            fare: String(trip.fare),
-            status: trip.status,
-          });
 
-          setStops(
-            (trip.itinerary ?? []).map((s) => ({
-              kind: s.kind ?? "STOP",
-              city: s.city ?? "",
-              title: s.title ?? "",
-              place: s.place ?? "",
-              dayNumber: s.dayNumber ? String(s.dayNumber) : "1",
-              visitDate: s.visitDate?.slice(0, 10) ?? tripTravelDate,
-              arrivalTime: localDateTime(s.arrivalTime ?? null),
-              departureTime: localDateTime(s.departureTime ?? null),
-              overnight: s.overnight ?? "",
-              notes: s.notes ?? "",
-            })),
-          );
+          try {
+            const rawSnapshot = sessionStorage.getItem(
+              "aone_trip_wizard_snapshot",
+            );
+            const createdBusId = sessionStorage.getItem(
+              "aone_trip_wizard_created_bus",
+            );
+            const createdDriverId = sessionStorage.getItem(
+              "aone_trip_wizard_created_driver",
+            );
+            if (rawSnapshot) {
+              const parsed = JSON.parse(rawSnapshot) as {
+                key?: string;
+                step?: number;
+                draft?: Draft;
+                prices?: TourPriceDraft[];
+                selectedBusTypes?: TourBusType[];
+                selectedSeatTypes?: TourSeatType[];
+                stops?: StopDraft[];
+                repeatChoice?: "ONCE" | "REPEAT";
+                repeatStyle?: "WEEKLY" | "DATES";
+                weekdays?: number[];
+                repeatEndDate?: string;
+                exactDates?: string[];
+              };
+              if (parsed.key === (tripId || "new")) {
+                if (parsed.draft) {
+                  const createdBus = createdBusId
+                    ? busPage.data.find((b) => b.id === createdBusId)
+                    : undefined;
+                  const busSeatConfig = createdBus
+                    ? deriveSeatConfigFromBus(createdBus)
+                    : null;
+                  setDraft((current) => ({
+                    ...current,
+                    ...parsed.draft,
+                    busId: createdBusId || parsed.draft?.busId || current.busId,
+                    driverId:
+                      createdDriverId ||
+                      parsed.draft?.driverId ||
+                      current.driverId,
+                    capacity:
+                      busSeatConfig?.capacity ||
+                      parsed.draft?.capacity ||
+                      current.capacity,
+                  }));
+                  if (busSeatConfig) {
+                    setSelectedBusTypes(busSeatConfig.busTypes);
+                    setSelectedSeatTypes(busSeatConfig.seatTypes);
+                  } else {
+                    if (parsed.selectedBusTypes)
+                      setSelectedBusTypes(parsed.selectedBusTypes);
+                    if (parsed.selectedSeatTypes)
+                      setSelectedSeatTypes(parsed.selectedSeatTypes);
+                  }
+                } else {
+                  if (parsed.selectedBusTypes)
+                    setSelectedBusTypes(parsed.selectedBusTypes);
+                  if (parsed.selectedSeatTypes)
+                    setSelectedSeatTypes(parsed.selectedSeatTypes);
+                }
+                if (parsed.prices) setPrices(parsed.prices);
+                if (parsed.stops) setStops(parsed.stops);
+                if (parsed.repeatChoice) setRepeatChoice(parsed.repeatChoice);
+                if (parsed.repeatStyle) setRepeatStyle(parsed.repeatStyle);
+                if (parsed.weekdays) setWeekdays(parsed.weekdays);
+                if (parsed.repeatEndDate !== undefined)
+                  setRepeatEndDate(parsed.repeatEndDate);
+                if (parsed.exactDates) setExactDates(parsed.exactDates);
+                if (parsed.step) setStep(Math.min(5, Math.max(1, parsed.step)));
+              }
+            }
+            sessionStorage.removeItem("aone_trip_wizard_snapshot");
+            sessionStorage.removeItem("aone_trip_wizard_created_bus");
+            sessionStorage.removeItem("aone_trip_wizard_created_driver");
+          } catch {
+            // Ignore storage errors
+          }
 
-          const loadedPrices: TourPriceDraft[] = trip.prices?.length
-            ? trip.prices.map((p) => ({
-                kind: p.kind,
-                label:
-                  p.kind === "PRICE" && p.busType && p.seatType
-                    ? tourCategoryLabel(p.busType, p.seatType, p.berthType)
-                    : p.label,
-                amount: String(p.amount),
-                amountType: p.amountType,
-                basis: p.basis,
-                audience: p.audience ?? "",
-                details: p.details ?? "",
-                busType: p.busType ?? undefined,
-                seatType: p.seatType ?? undefined,
-                berthType: p.berthType ?? null,
-                isDefault: p.isDefault ?? false,
-              }))
-            : Number(trip.fare) > 0
-              ? [
-                  {
-                    kind: "PRICE",
-                    label: tourCategoryLabel("AC", "SEATER"),
-                    amount: String(trip.fare),
-                    amountType: "FIXED",
-                    basis: "PERSON",
-                    audience: "",
-                    details: "",
-                    busType: "AC",
-                    seatType: "SEATER",
-                    berthType: null,
-                    isDefault: true,
-                  },
-                ]
-              : [];
-          setPrices(loadedPrices);
-          setBookingCount(trip._count?.bookings ?? 0);
-        }
-        setLoading(false);
-      })
+          setLoading(false);
+        },
+      )
       .catch((cause) => {
         if (active) {
           setError(
@@ -505,7 +663,7 @@ export function TripWizard({
     return () => {
       active = false;
     };
-  }, [tripId, user?.agencyId, user?.branchId]);
+  }, [tripId, user?.agencyId, user?.branchId, user?.role]);
 
   const visibleRoutes = routes.filter(
     (r) =>
@@ -519,6 +677,87 @@ export function TripWizard({
       (!agencyId || !b.agencyId || b.agencyId === agencyId) &&
       (!b.status || b.status === "ACTIVE"),
   );
+  const activeBranchFilterIds = draft.branchIds.length
+    ? draft.branchIds
+    : draft.branchId
+      ? [draft.branchId]
+      : [];
+  const availableBuses = [...buses].sort((a, b) => {
+    if (!activeBranchFilterIds.length) return 0;
+    const aMatch = [
+      ...(a.branchIds ?? []),
+      a.branchId ?? "",
+      a.branch?.id ?? "",
+    ].some((id) => activeBranchFilterIds.includes(id));
+    const bMatch = [
+      ...(b.branchIds ?? []),
+      b.branchId ?? "",
+      b.branch?.id ?? "",
+    ].some((id) => activeBranchFilterIds.includes(id));
+    if (aMatch === bMatch) return 0;
+    return aMatch ? -1 : 1;
+  });
+  const availableDrivers = [...drivers].sort((a, b) => {
+    if (!activeBranchFilterIds.length) return 0;
+    const aMatch = [...(a.branchIds ?? []), a.branch?.id ?? ""].some((id) =>
+      activeBranchFilterIds.includes(id),
+    );
+    const bMatch = [...(b.branchIds ?? []), b.branch?.id ?? ""].some((id) =>
+      activeBranchFilterIds.includes(id),
+    );
+    if (aMatch === bMatch) return 0;
+    return aMatch ? -1 : 1;
+  });
+  const selectedBus = buses.find((b) => b.id === draft.busId);
+  const selectedDriver = drivers.find((d) => d.id === draft.driverId);
+
+  const findInUseTripForBus = (busId: string): Trip | undefined => {
+    const today = todayInIndia();
+    const dStart = draft.travelDate;
+    const dEnd = draft.returnDate || draft.travelDate;
+    return existingTrips.find((t) => {
+      if (tripId && t.id === tripId) return false;
+      if (t.bus?.id !== busId) return false;
+      if (t.status === "CANCELLED" || t.status === "COMPLETED") return false;
+      const tStart = t.travelDate.slice(0, 10);
+      const tEnd = (t.returnDate || t.travelDate).slice(0, 10);
+      if (dStart) {
+        return tStart <= dEnd && tEnd >= dStart;
+      }
+      return tEnd >= today;
+    });
+  };
+
+  const selectBus = (busId: string) => {
+    setError("");
+    const pickedBus = buses.find((b) => b.id === busId);
+    if (!pickedBus) {
+      setDraft((prev) => ({ ...prev, busId }));
+      return;
+    }
+    const config = deriveSeatConfigFromBus(pickedBus);
+    setDraft((prev) => ({
+      ...prev,
+      busId,
+      capacity: config.capacity || prev.capacity,
+    }));
+    setSelectedBusTypes(config.busTypes);
+    setSelectedSeatTypes(config.seatTypes);
+  };
+
+  const setBranchesField = (ids: string[]) => {
+    setError("");
+    setIssues((prev) =>
+      prev.filter(
+        (item) => item.key !== "branchIds" && item.key !== "branchId",
+      ),
+    );
+    setDraft((prev) => ({
+      ...prev,
+      branchIds: ids,
+      branchId: ids[0] ?? "",
+    }));
+  };
 
   const routeCode = generateRouteCode(
     draft.source,
@@ -665,28 +904,20 @@ export function TripWizard({
         message: "Select an agency.",
       });
     }
-    if (!draft.routeName.trim()) {
+    if (!(draft.branchIds.length || draft.branchId)) {
       found.push({
-        key: "routeName",
+        key: "branchIds",
         step: 1,
-        label: "Package name",
-        message: "Enter a package name.",
+        label: "Branches",
+        message: "Select at least one branch.",
       });
     }
-    if (!(draft.branchId || draft.branchIds.length)) {
+    if (!draft.routeId) {
       found.push({
-        key: "branchId",
+        key: "routeId",
         step: 1,
-        label: "Branch",
-        message: "Select a branch.",
-      });
-    }
-    if (!draft.source.trim()) {
-      found.push({
-        key: "source",
-        step: 1,
-        label: "From",
-        message: "Enter the starting city.",
+        label: "Route",
+        message: "Select a route.",
       });
     }
     if (!draft.travelDate) {
@@ -1241,14 +1472,6 @@ export function TripWizard({
             );
           })}
         </div>
-        <div className="twiz-progress-bars" aria-hidden="true">
-          {WIZARD_STEPS.map((label, index) => (
-            <span
-              key={label}
-              className={`twiz-progress-segment ${step >= index + 1 ? "is-filled" : ""}`}
-            />
-          ))}
-        </div>
       </nav>
 
       {(error || issues.length > 0) && (
@@ -1292,14 +1515,16 @@ export function TripWizard({
           <>
             {user?.role === "SUPER_ADMIN" && agencies.length > 1 && (
               <label className="twiz-field">
-                <span className="twiz-field-label">Agency</span>
+                <span className="twiz-field-label">
+                  Agency <RequiredMark required />
+                </span>
                 <CustomSelect
                   name="agencyId"
                   className="twiz-control"
                   value={draft.agencyId}
                   onChange={(e) => {
                     setField("agencyId", e.target.value);
-                    setField("branchId", "");
+                    setBranchesField([]);
                   }}
                 >
                   <option value="">Select agency</option>
@@ -1312,57 +1537,164 @@ export function TripWizard({
               </label>
             )}
 
+            <div className="twiz-field">
+              <BranchMultiSelect
+                branches={availableBranches}
+                selectedIds={draft.branchIds}
+                onChange={setBranchesField}
+                currentBranchId={user?.branchId ?? undefined}
+                label="Branches"
+                required
+              />
+              {issueFor("branchIds") && (
+                <span className="twiz-field-error">
+                  {issueFor("branchIds")}
+                </span>
+              )}
+            </div>
+
+            <label className="twiz-field">
+              <span className="twiz-field-label">
+                Route <RequiredMark required />
+              </span>
+              <CustomSelect
+                name="routeId"
+                className={`twiz-control ${issueFor("routeId") ? "is-invalid" : ""}`}
+                value={draft.routeId}
+                onChange={(e) => {
+                  setIssues((prev) =>
+                    prev.filter((item) => item.key !== "routeId"),
+                  );
+                  chooseExistingRoute(e.target.value);
+                }}
+              >
+                <option value="">Select route</option>
+                {visibleRoutes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.source} → {r.destination || r.name} ({r.code})
+                  </option>
+                ))}
+              </CustomSelect>
+              {selectedRoute && (
+                <span
+                  className="twiz-field-label"
+                  style={{ fontWeight: 500, opacity: 0.8 }}
+                >
+                  {selectedRoute.name} · {selectedRoute.source} →{" "}
+                  {selectedRoute.destination}
+                  {selectedRoute.distanceKm
+                    ? ` · ${selectedRoute.distanceKm} km`
+                    : ""}
+                </span>
+              )}
+              {issueFor("routeId") && (
+                <span className="twiz-field-error">{issueFor("routeId")}</span>
+              )}
+            </label>
+
             <div className="twiz-grid-2">
               <label className="twiz-field">
-                <span className="twiz-field-label">Package name</span>
-                <div className="twiz-input-wrap">
-                  <input
-                    required
-                    name="routeName"
-                    className={`twiz-control has-right-icon ${
-                      issueFor("routeName")
-                        ? "is-invalid"
-                        : draft.routeName.trim()
-                          ? "is-valid"
-                          : ""
-                    }`}
-                    value={draft.routeName}
-                    onChange={(e) => setField("routeName", e.target.value)}
-                    placeholder="e.g. Goa Beach Escape"
-                  />
-                  {draft.routeName.trim() && !issueFor("routeName") && (
-                    <Check
-                      size={17}
-                      className="twiz-valid-icon"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-                {issueFor("routeName") && (
-                  <span className="twiz-field-error">
-                    {issueFor("routeName")}
+                <span className="twiz-field-label">Bus (optional)</span>
+                <CustomSelect
+                  name="busId"
+                  className="twiz-control"
+                  value={draft.busId}
+                  onChange={(e) => {
+                    if (e.target.value === "__add_new__") {
+                      saveWizardSnapshot();
+                      const returnTo = encodeURIComponent(
+                        `${window.location.pathname}${window.location.search}`,
+                      );
+                      router.push(`/dashboard/buses/new?returnTo=${returnTo}`);
+                      return;
+                    }
+                    selectBus(e.target.value);
+                  }}
+                >
+                  <option value="">Select bus (optional)</option>
+                  {availableBuses.map((bus) => {
+                    const seatLabel =
+                      bus.busType === "SEATER_SLEEPER"
+                        ? "Seater / Sleeper"
+                        : bus.busType === "SLEEPER"
+                          ? "Sleeper"
+                          : "Seater";
+                    const operatorLabel =
+                      bus.operator?.name || bus.operatorName || "Self";
+                    const inUseTrip = findInUseTripForBus(bus.id);
+                    const isDisabled = Boolean(
+                      inUseTrip && bus.id !== draft.busId,
+                    );
+                    return (
+                      <option key={bus.id} value={bus.id} disabled={isDisabled}>
+                        {bus.busNumber} · {seatLabel} ({bus.totalSeats} seats) ·{" "}
+                        {operatorLabel}
+                        {isDisabled && inUseTrip
+                          ? ` · In use (${inUseTrip.tripCode})`
+                          : ""}
+                      </option>
+                    );
+                  })}
+                  <option value="__add_new__">+ Add new bus</option>
+                </CustomSelect>
+                {selectedBus && (
+                  <span
+                    className="twiz-field-label"
+                    style={{ fontWeight: 500, opacity: 0.8 }}
+                  >
+                    {selectedBus.busType} ·{" "}
+                    {selectedBus.climate === "AC" ? "AC" : "Non-AC"} ·{" "}
+                    {selectedBus.totalSeats} seats
+                    {selectedBus.registrationNumber
+                      ? ` · ${selectedBus.registrationNumber}`
+                      : ""}
+                    {selectedBus.operator?.name
+                      ? ` · ${selectedBus.operator.name}`
+                      : ""}
                   </span>
                 )}
               </label>
 
               <label className="twiz-field">
-                <span className="twiz-field-label">Branch</span>
+                <span className="twiz-field-label">Driver (optional)</span>
                 <CustomSelect
-                  name="branchId"
-                  className={`twiz-control ${issueFor("branchId") ? "is-invalid" : ""}`}
-                  value={draft.branchId}
-                  onChange={(e) => setField("branchId", e.target.value)}
+                  name="driverId"
+                  className="twiz-control"
+                  value={draft.driverId}
+                  onChange={(e) => {
+                    if (e.target.value === "__add_new__") {
+                      saveWizardSnapshot();
+                      const returnTo = encodeURIComponent(
+                        `${window.location.pathname}${window.location.search}`,
+                      );
+                      router.push(
+                        `/dashboard/drivers/new?returnTo=${returnTo}`,
+                      );
+                      return;
+                    }
+                    setField("driverId", e.target.value);
+                  }}
                 >
-                  <option value="">Select branch</option>
-                  {availableBranches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.name}
+                  <option value="">Select driver (optional)</option>
+                  {availableDrivers.map((driver) => (
+                    <option key={driver.id} value={driver.id}>
+                      {driver.firstName} {driver.lastName} ·{" "}
+                      {driver.operator?.name || "Self"}
                     </option>
                   ))}
+                  <option value="__add_new__">+ Add new driver</option>
                 </CustomSelect>
-                {issueFor("branchId") && (
-                  <span className="twiz-field-error">
-                    {issueFor("branchId")}
+                {selectedDriver && (
+                  <span
+                    className="twiz-field-label"
+                    style={{ fontWeight: 500, opacity: 0.8 }}
+                  >
+                    {selectedDriver.firstName} {selectedDriver.lastName} ·{" "}
+                    {selectedDriver.operator?.name || "Self"} ·{" "}
+                    {selectedDriver.phone}
+                    {selectedDriver.licenseNumber
+                      ? ` · Lic: ${selectedDriver.licenseNumber}`
+                      : ""}
                   </span>
                 )}
               </label>
@@ -1370,67 +1702,9 @@ export function TripWizard({
 
             <div className="twiz-grid-3">
               <label className="twiz-field">
-                <span className="twiz-field-label">From</span>
-                <div className="twiz-input-wrap">
-                  <MapPin
-                    size={16}
-                    className="twiz-input-icon"
-                    aria-hidden="true"
-                  />
-                  <LocationInput
-                    required
-                    name="source"
-                    className={`twiz-control has-left-icon ${issueFor("source") ? "is-invalid" : ""}`}
-                    value={draft.source}
-                    onValueChange={(value) => setField("source", value)}
-                    placeholder="e.g. Anand"
-                  />
-                </div>
-                {issueFor("source") && (
-                  <span className="twiz-field-error">{issueFor("source")}</span>
-                )}
-              </label>
-
-              <label className="twiz-field">
-                <span className="twiz-field-label">To</span>
-                <div className="twiz-input-wrap">
-                  <MapPin
-                    size={16}
-                    className="twiz-input-icon"
-                    aria-hidden="true"
-                  />
-                  <LocationInput
-                    required={false}
-                    name="destination"
-                    className="twiz-control has-left-icon"
-                    value={draft.destination}
-                    onValueChange={(value) => setField("destination", value)}
-                    placeholder="e.g. Goa"
-                  />
-                </div>
-              </label>
-
-              <label className="twiz-field">
-                <span className="twiz-field-label">Or choose route</span>
-                <CustomSelect
-                  name="routeId"
-                  className="twiz-control"
-                  value={draft.routeMode === "existing" ? draft.routeId : ""}
-                  onChange={(e) => chooseExistingRoute(e.target.value)}
-                >
-                  <option value="">Custom / new route</option>
-                  {visibleRoutes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.source} → {r.destination || r.name}
-                    </option>
-                  ))}
-                </CustomSelect>
-              </label>
-            </div>
-
-            <div className="twiz-grid-2">
-              <label className="twiz-field">
-                <span className="twiz-field-label">Start date</span>
+                <span className="twiz-field-label">
+                  Start date <RequiredMark required />
+                </span>
                 <div className="twiz-input-wrap">
                   <Calendar
                     size={16}
@@ -1455,7 +1729,7 @@ export function TripWizard({
               </label>
 
               <label className="twiz-field">
-                <span className="twiz-field-label">Return date (optional)</span>
+                <span className="twiz-field-label">End date (optional)</span>
                 <div className="twiz-input-wrap">
                   <Calendar
                     size={16}
@@ -1476,6 +1750,28 @@ export function TripWizard({
                     {issueFor("returnDate")}
                   </span>
                 )}
+              </label>
+
+              <label className="twiz-field">
+                <span className="twiz-field-label">Duration (auto)</span>
+                <input
+                  readOnly
+                  tabIndex={-1}
+                  aria-label="Calculated tour duration"
+                  className="twiz-control"
+                  value={(() => {
+                    const days = Number(
+                      draft.durationDays ||
+                        (draft.travelDate
+                          ? countTourDays(draft.travelDate, draft.returnDate)
+                          : "0"),
+                    );
+                    if (!days) return "";
+                    const nights = Math.max(0, days - 1);
+                    return `${days} ${days === 1 ? "Day" : "Days"} / ${nights} ${nights === 1 ? "Night" : "Nights"}`;
+                  })()}
+                  placeholder="Auto-calculated"
+                />
               </label>
             </div>
           </>
@@ -1682,6 +1978,29 @@ export function TripWizard({
               <h2 className="twiz-section-title">
                 Seat pricing &amp; discounts
               </h2>
+            </div>
+
+            <div className="twiz-info-banner" role="note">
+              <BusIcon size={16} aria-hidden="true" />
+              <span>
+                {selectedBus ? (
+                  <>
+                    Selected bus: <strong>{selectedBus.busNumber}</strong> ·{" "}
+                    {selectedBus.busType === "SEATER_SLEEPER"
+                      ? "Seater / Sleeper"
+                      : selectedBus.busType === "SLEEPER"
+                        ? "Sleeper"
+                        : "Seater"}{" "}
+                    · {selectedBus.climate === "AC" ? "AC" : "Non-AC"} ·{" "}
+                    {selectedBus.totalSeats} seats ·{" "}
+                    {selectedBus.operator?.name ||
+                      selectedBus.operatorName ||
+                      "Self"}
+                  </>
+                ) : (
+                  "No bus selected yet — you can set pricing now and assign a bus later."
+                )}
+              </span>
             </div>
 
             <label className="twiz-field">

@@ -160,6 +160,7 @@ const tourBookingPayload = z.object({
   idempotencyKey: z.string().uuid(),
   discountType: z.enum(["FIXED", "PERCENTAGE"]).optional(),
   discountValue: z.number().min(0).optional(),
+  couponCode: z.string().trim().max(80).optional(),
   applyGst: z.boolean().optional().default(false),
   categoryPriceId: id.optional(),
   initialPayment: z

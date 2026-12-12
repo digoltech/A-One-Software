@@ -2,6 +2,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   max-width: 100%;
   vertical-align: middle;
 }
@@ -111,9 +112,7 @@ html[data-theme="dark"] .custom-select-value {
 }
 
 .custom-select-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
