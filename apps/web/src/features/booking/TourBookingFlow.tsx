@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Armchair,
   ArrowLeft,
   ArrowRight,
+  BedDouble,
   Check,
   Clock,
   Info,
@@ -54,6 +56,36 @@ import "../../styles/tour-category-selection.css";
 import "../../styles/tour-payment-breakdown.css";
 
 type Availability = Awaited<ReturnType<typeof getTourAvailability>>;
+
+type SeatSlot = { code: string; sleeper: boolean };
+type SeatRow = { left: SeatSlot[]; right: SeatSlot[] };
+
+function buildDeckRows(
+  count: number,
+  leftCols: number,
+  rightCols: number,
+  prefix: string,
+  sleeper: boolean,
+): SeatRow[] {
+  const perRow = leftCols + rightCols;
+  const rowCount = Math.ceil(count / perRow);
+  const rows: SeatRow[] = [];
+  let cursor = 1;
+  for (let r = 0; r < rowCount; r += 1) {
+    const left: SeatSlot[] = [];
+    const right: SeatSlot[] = [];
+    for (let c = 0; c < leftCols && cursor <= count; c += 1) {
+      left.push({ code: `${prefix}${cursor}`, sleeper });
+      cursor += 1;
+    }
+    for (let c = 0; c < rightCols && cursor <= count; c += 1) {
+      right.push({ code: `${prefix}${cursor}`, sleeper });
+      cursor += 1;
+    }
+    rows.push({ left, right });
+  }
+  return rows;
+}
 
 function tourDay(start: string, visit: string) {
   if (!visit) return 1;
@@ -204,9 +236,12 @@ export function TourBookingFlow({
   const [leavePromptOpen, setLeavePromptOpen] = useState(false);
   const leaveDialogRef = useRef<HTMLDialogElement>(null);
   const leaveDialogTitleId = useId();
+  const customerNameTouchedRef = useRef(false);
+  const traveller1TouchedRef = useRef(false);
   const [travellerNames, setTravellerNames] = useState<Record<number, string>>(
     () => initialDraft?.travellerNames ?? {},
   );
+  const [customerNameInput, setCustomerNameInput] = useState("");
   const [customerPhoneInput, setCustomerPhoneInput] = useState(
     () => initialDraft?.customerPhoneInput ?? "",
   );
@@ -219,6 +254,7 @@ export function TourBookingFlow({
     () => initialDraft?.specialNote ?? "",
   );
   const [docFiles, setDocFiles] = useState<Record<number, string>>({});
+  const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [hold, setHold] = useState<{
     holdToken: string;
     expiresAt: string;
@@ -402,6 +438,7 @@ export function TourBookingFlow({
               .filter(Boolean)
               .join(" ")
               .trim();
+            setCustomerNameInput((curr) => (curr.trim() ? curr : fullName));
             setTravellerNames((curr) =>
               curr[0]?.trim() ? curr : { ...curr, 0: fullName },
             );
@@ -546,6 +583,10 @@ export function TourBookingFlow({
   }
 
   function continueToPayment() {
+    if (quantity > 0 && !customerNameInput.trim()) {
+      setError("Enter the customer name.");
+      return;
+    }
     const primaryPhone = passengers[0]?.phone?.replace(/[ ()-]/g, "") ?? "";
     if (
       quantity > 0 &&
@@ -625,6 +666,40 @@ export function TourBookingFlow({
   ];
   const quantity = passengerSlots.length;
   const seatQuantity = ageCounts.adult + ageCounts.child;
+  const assignedBus = availability?.trip.bus ?? selected?.bus ?? null;
+  const seatLayoutTotal = Math.min(
+    200,
+    Math.max(0, assignedBus?.totalSeats ?? selected?.capacity ?? 0),
+  );
+  const seatLayoutBusType =
+    assignedBus?.busType ??
+    (selectedPlan?.seatType === "SLEEPER" ? "SLEEPER" : "SEATER");
+  const bookedSeatSet = new Set(availability?.bookedSeats ?? []);
+  const isSleeperLayout = seatLayoutBusType === "SLEEPER";
+  const isMixedLayout = seatLayoutBusType === "SEATER_SLEEPER";
+  const lowerSeatCount =
+    seatLayoutTotal > 0
+      ? isSleeperLayout || isMixedLayout
+        ? Math.ceil(seatLayoutTotal / 2)
+        : seatLayoutTotal
+      : 0;
+  const upperSeatCount =
+    seatLayoutTotal > 0 && (isSleeperLayout || isMixedLayout)
+      ? seatLayoutTotal - lowerSeatCount
+      : 0;
+  const lowerSeatRows = lowerSeatCount
+    ? buildDeckRows(
+        lowerSeatCount,
+        2,
+        2,
+        isSleeperLayout ? "L" : "S",
+        isSleeperLayout,
+      )
+    : [];
+  const upperSeatRows = upperSeatCount
+    ? buildDeckRows(upperSeatCount, 2, 2, "U", true)
+    : [];
+  const seatSelectionActive = seatLayoutTotal > 0 && seatQuantity > 0;
   const tripDiscounts = (
     availability?.trip.prices ??
     selected?.prices ??
@@ -647,7 +722,7 @@ export function TourBookingFlow({
     const activeDiscounts = matchedCoupon
       ? [matchedCoupon]
       : tripDiscounts.filter((price) => price.audience !== "CUSTOM");
-    const pkgDiscount =
+    const rawPkgDiscount =
       Math.round(
         activeDiscounts.reduce((sum, price) => {
           const eligibleFares =
@@ -684,6 +759,7 @@ export function TourBookingFlow({
           );
         }, 0) * 100,
       ) / 100;
+    const pkgDiscount = Math.min(gross, rawPkgDiscount);
     return {
       gross,
       pkgDiscount,
@@ -788,7 +864,9 @@ export function TourBookingFlow({
     }
     const nextCounts = { ...ageCounts, [key]: nextVal };
     const nextQty = nextCounts.adult + nextCounts.child + nextCounts.infant;
+    const nextSeatedQty = nextCounts.adult + nextCounts.child;
     setAgeCounts(nextCounts);
+    setSelectedSeats((prev) => prev.slice(0, nextSeatedQty));
     setPassengers((prev) =>
       Array.from(
         { length: nextQty },
@@ -809,6 +887,12 @@ export function TourBookingFlow({
       (availablePlaces != null && seatQuantity > availablePlaces)
     ) {
       setError("Add at least one Adult or Child traveller.");
+      return;
+    }
+    if (seatSelectionActive && selectedSeats.length !== seatQuantity) {
+      setError(
+        `Please select ${seatQuantity} ${seatQuantity === 1 ? "seat" : "seats"} before continuing.`,
+      );
       return;
     }
     setBusy(true);
@@ -1044,37 +1128,47 @@ export function TourBookingFlow({
         holdToken: hold.holdToken,
         idempotencyKey: idempotencyKey || randomUuid(),
         applyGst,
+        ...(customerNameInput.trim()
+          ? { customerName: customerNameInput.trim() }
+          : {}),
+        ...(cleanPrimaryPhone ? { customerPhone: cleanPrimaryPhone } : {}),
         ...(!appliedCoupon && applyDiscount && discountValue.trim() !== ""
           ? { discountType, discountValue: discountNumber }
           : {}),
         ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
         categoryPriceId: categories.length ? selectedPlan?.id : undefined,
-        passengers: passengers.map((p, index) => {
-          const lead = passengers[0];
-          const slot = passengerSlots[index] ?? AGE_GROUPS[0];
-          return {
-            firstName:
-              p.firstName?.trim() ||
-              (index === 0 ? "Primary Traveller" : `Traveller ${index + 1}`),
-            lastName:
-              p.lastName?.trim() ||
-              (index === 0 ? "Guest" : lead?.lastName?.trim() || "Guest"),
-            age:
-              Number.isInteger(p.age) && p.age >= 0 && p.age <= 120
-                ? p.age
-                : slot.defaultAge,
-            gender: p.gender || "Other",
-            phone:
-              (p.phone?.trim() ? p.phone : cleanPrimaryPhone)?.replace(
-                /[ ()-]/g,
-                "",
-              ) || "",
-            email: p.email?.trim() || undefined,
-            documentType: p.documentType || undefined,
-            documentReference: p.documentReference?.trim() || undefined,
-            categoryPriceId: categories.length ? selectedPlan?.id : undefined,
-          };
-        }),
+        passengers: (() => {
+          let seatedCursor = 0;
+          return passengers.map((p, index) => {
+            const lead = passengers[0];
+            const slot = passengerSlots[index] ?? AGE_GROUPS[0];
+            const seatName =
+              slot.key === "infant" ? undefined : selectedSeats[seatedCursor++];
+            return {
+              firstName:
+                p.firstName?.trim() ||
+                (index === 0 ? "Primary Traveller" : `Traveller ${index + 1}`),
+              lastName:
+                p.lastName?.trim() ||
+                (index === 0 ? "Guest" : lead?.lastName?.trim() || "Guest"),
+              age:
+                Number.isInteger(p.age) && p.age >= 0 && p.age <= 120
+                  ? p.age
+                  : slot.defaultAge,
+              gender: p.gender || "Other",
+              phone:
+                (p.phone?.trim() ? p.phone : cleanPrimaryPhone)?.replace(
+                  /[ ()-]/g,
+                  "",
+                ) || "",
+              email: p.email?.trim() || undefined,
+              documentType: p.documentType || undefined,
+              documentReference: p.documentReference?.trim() || undefined,
+              ...(seatName ? { seatName } : {}),
+              categoryPriceId: categories.length ? selectedPlan?.id : undefined,
+            };
+          });
+        })(),
         initialPayment:
           effectivePaymentMode === "LATER"
             ? undefined
@@ -1371,6 +1465,14 @@ export function TourBookingFlow({
       selected.tripCode
     : "No package selected";
 
+  function handleCustomerNameChange(raw: string) {
+    customerNameTouchedRef.current = raw.trim().length > 0;
+    setCustomerNameInput(raw);
+    if (!traveller1TouchedRef.current) {
+      applyTravellerName(0, raw);
+    }
+  }
+
   function handleCustomerPhoneChange(raw: string) {
     const digits = raw.replace(/\D/g, "").slice(0, 10);
     setCustomerPhoneInput(digits);
@@ -1379,7 +1481,7 @@ export function TourBookingFlow({
     updatePassenger(0, "phone", normalizedPhone);
   }
 
-  function handleTravellerNameChange(index: number, raw: string) {
+  function applyTravellerName(index: number, raw: string) {
     setTravellerNames((prev) => ({ ...prev, [index]: raw }));
     const parts = raw.trim().split(/\s+/).filter(Boolean);
     setPassengers((rows) =>
@@ -1393,6 +1495,16 @@ export function TourBookingFlow({
           : row,
       ),
     );
+  }
+
+  function handleTravellerNameChange(index: number, raw: string) {
+    if (index === 0) {
+      traveller1TouchedRef.current = raw.trim().length > 0;
+      if (!customerNameTouchedRef.current) {
+        setCustomerNameInput(raw);
+      }
+    }
+    applyTravellerName(index, raw);
   }
 
   const departureShort = selected
@@ -1799,6 +1911,201 @@ export function TourBookingFlow({
                 </div>
               </section>
 
+              {seatSelectionActive && (
+                <section
+                  className="places-plan-card booking-seat-card"
+                  aria-labelledby="places-seats-heading"
+                >
+                  <div className="places-plan-header">
+                    <div>
+                      <h2
+                        id="places-seats-heading"
+                        className="places-section-title"
+                      >
+                        Select seats
+                      </h2>
+                      <p className="places-availability-note">
+                        {assignedBus
+                          ? `${assignedBus.busNumber} · ${seatLayoutBusType.replaceAll("_", " ")}`
+                          : `${seatLayoutTotal} seats`}
+                        {" · "}Choose {seatQuantity}{" "}
+                        {seatQuantity === 1 ? "seat" : "seats"}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "booking-seat-count-pill",
+                        selectedSeats.length === seatQuantity && "is-complete",
+                      )}
+                    >
+                      {selectedSeats.length} / {seatQuantity} selected
+                    </span>
+                  </div>
+
+                  <div className="booking-seat-legend">
+                    <span className="booking-seat-legend-item">
+                      <span
+                        className="booking-seat-swatch"
+                        aria-hidden="true"
+                      />
+                      Available
+                    </span>
+                    <span className="booking-seat-legend-item">
+                      <span
+                        className="booking-seat-swatch is-selected"
+                        aria-hidden="true"
+                      />
+                      Selected
+                    </span>
+                    <span className="booking-seat-legend-item">
+                      <span
+                        className="booking-seat-swatch is-booked"
+                        aria-hidden="true"
+                      />
+                      Booked
+                    </span>
+                  </div>
+
+                  <div className="booking-seat-decks">
+                    {[
+                      {
+                        label: upperSeatRows.length
+                          ? "Lower deck"
+                          : "Seat layout",
+                        rows: lowerSeatRows,
+                        showDriver: true,
+                      },
+                      ...(upperSeatRows.length
+                        ? [
+                            {
+                              label: "Upper deck",
+                              rows: upperSeatRows,
+                              showDriver: false,
+                            },
+                          ]
+                        : []),
+                    ].map((deck) => (
+                      <div key={deck.label} className="booking-seat-deck">
+                        <div className="booking-seat-deck-head">
+                          <span>{deck.label}</span>
+                          {deck.showDriver && (
+                            <span className="booking-seat-driver">Driver</span>
+                          )}
+                        </div>
+                        <div className="booking-seat-rows">
+                          {deck.rows.map((row, rowIndex) => (
+                            <div key={rowIndex} className="booking-seat-row">
+                              <div className="booking-seat-side">
+                                {row.left.map((slot) => {
+                                  const isBooked = bookedSeatSet.has(slot.code);
+                                  const isSelected = selectedSeats.includes(
+                                    slot.code,
+                                  );
+                                  return (
+                                    <button
+                                      key={slot.code}
+                                      type="button"
+                                      disabled={isBooked || busy}
+                                      className={cn(
+                                        "booking-seat-btn",
+                                        slot.sleeper && "is-sleeper",
+                                        isSelected && "is-selected",
+                                        isBooked && "is-booked",
+                                      )}
+                                      aria-pressed={isSelected}
+                                      onClick={() =>
+                                        setSelectedSeats((prev) => {
+                                          if (prev.includes(slot.code)) {
+                                            return prev.filter(
+                                              (s) => s !== slot.code,
+                                            );
+                                          }
+                                          if (prev.length >= seatQuantity) {
+                                            return [
+                                              ...prev.slice(1),
+                                              slot.code,
+                                            ];
+                                          }
+                                          return [...prev, slot.code];
+                                        })
+                                      }
+                                    >
+                                      {slot.sleeper ? (
+                                        <BedDouble
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Armchair
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span>{slot.code}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <div className="booking-seat-side">
+                                {row.right.map((slot) => {
+                                  const isBooked = bookedSeatSet.has(slot.code);
+                                  const isSelected = selectedSeats.includes(
+                                    slot.code,
+                                  );
+                                  return (
+                                    <button
+                                      key={slot.code}
+                                      type="button"
+                                      disabled={isBooked || busy}
+                                      className={cn(
+                                        "booking-seat-btn",
+                                        slot.sleeper && "is-sleeper",
+                                        isSelected && "is-selected",
+                                        isBooked && "is-booked",
+                                      )}
+                                      aria-pressed={isSelected}
+                                      onClick={() =>
+                                        setSelectedSeats((prev) => {
+                                          if (prev.includes(slot.code)) {
+                                            return prev.filter(
+                                              (s) => s !== slot.code,
+                                            );
+                                          }
+                                          if (prev.length >= seatQuantity) {
+                                            return [
+                                              ...prev.slice(1),
+                                              slot.code,
+                                            ];
+                                          }
+                                          return [...prev, slot.code];
+                                        })
+                                      }
+                                    >
+                                      {slot.sleeper ? (
+                                        <BedDouble
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Armchair
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span>{slot.code}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {selected && (
                 <details className="places-itinerary-details">
                   <summary>
@@ -1897,6 +2204,16 @@ export function TourBookingFlow({
                       <span>Travellers</span>
                       <strong>{travellerSummaryText}</strong>
                     </div>
+                    {seatSelectionActive && (
+                      <div className="places-summary-line">
+                        <span>Seats</span>
+                        <strong>
+                          {selectedSeats.length > 0
+                            ? selectedSeats.join(", ")
+                            : `Select ${seatQuantity}`}
+                        </strong>
+                      </div>
+                    )}
                     <div className="places-summary-line">
                       <span>
                         {selectedPlan
@@ -1971,49 +2288,66 @@ export function TourBookingFlow({
                   Customer contact and pickup details
                 </h2>
 
-                <div className="traveller-field-group">
-                  <label htmlFor="traveller-customer-phone">
-                    Customer phone <RequiredMark required />
-                  </label>
-                  <div
-                    className={cn(
-                      "traveller-phone-box",
-                      isPhoneValid && "is-valid",
-                    )}
-                  >
-                    <span className="traveller-phone-prefix">+91</span>
+                <div className="traveller-two-col">
+                  <div className="traveller-field-group">
+                    <label htmlFor="traveller-customer-name">
+                      Customer name <RequiredMark required />
+                    </label>
                     <input
-                      id="traveller-customer-phone"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      pattern="[0-9]{10}"
-                      autoComplete="tel-national"
-                      placeholder="9898022610"
-                      value={customerPhoneInput}
-                      onChange={(e) =>
-                        handleCustomerPhoneChange(e.target.value)
-                      }
+                      id="traveller-customer-name"
+                      type="text"
+                      maxLength={120}
+                      autoComplete="name"
+                      placeholder="e.g. Rahul Patel"
+                      value={customerNameInput}
+                      onChange={(e) => handleCustomerNameChange(e.target.value)}
                     />
-                    {isPhoneValid && (
-                      <span
-                        className="traveller-phone-check"
-                        aria-hidden="true"
-                      >
-                        <Check size={15} strokeWidth={2.6} />
-                      </span>
-                    )}
                   </div>
 
-                  {returningCustomer && (
-                    <div className="traveller-returning-banner" role="status">
-                      <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                      <span>
-                        Returning customer — saved name filled in, you can edit
-                      </span>
+                  <div className="traveller-field-group">
+                    <label htmlFor="traveller-customer-phone">
+                      Customer phone <RequiredMark required />
+                    </label>
+                    <div
+                      className={cn(
+                        "traveller-phone-box",
+                        isPhoneValid && "is-valid",
+                      )}
+                    >
+                      <span className="traveller-phone-prefix">+91</span>
+                      <input
+                        id="traveller-customer-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                        autoComplete="tel-national"
+                        placeholder="9898022610"
+                        value={customerPhoneInput}
+                        onChange={(e) =>
+                          handleCustomerPhoneChange(e.target.value)
+                        }
+                      />
+                      {isPhoneValid && (
+                        <span
+                          className="traveller-phone-check"
+                          aria-hidden="true"
+                        >
+                          <Check size={15} strokeWidth={2.6} />
+                        </span>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
+
+                {returningCustomer && (
+                  <div className="traveller-returning-banner" role="status">
+                    <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                    <span>
+                      Returning customer — saved name filled in, you can edit
+                    </span>
+                  </div>
+                )}
 
                 <div className="traveller-two-col">
                   <div className="traveller-field-group">

@@ -196,7 +196,7 @@ export function DriverProfileView({ id }: { id: string }) {
                   </span>
                   {todaysTrip ? (
                     <Link
-                      href={`/dashboard/trips/${encodeURIComponent(todaysTrip.id)}`}
+                      href={`/dashboard/tours/${encodeURIComponent(todaysTrip.id)}`}
                       className="fleet-detail-value"
                     >
                       {tripDisplayName}
@@ -222,7 +222,7 @@ export function DriverProfileView({ id }: { id: string }) {
               )}
 
               <Link
-                href="/dashboard/trips"
+                href="/dashboard/tours"
                 className="fleet-next-btn is-soft-pink"
               >
                 <BusFront size={16} aria-hidden="true" />

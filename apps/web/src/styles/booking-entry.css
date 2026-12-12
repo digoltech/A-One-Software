@@ -1881,6 +1881,7 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
   top: 20px;
   display: grid;
   gap: 14px;
+  min-width: 0;
   padding: 20px 22px;
   border: 1px solid #ebe4e2;
   border-radius: 16px;
@@ -1896,12 +1897,14 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
 .places-summary-lines {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 .places-summary-line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   font-size: 13px;
 }
 .places-summary-line span {
@@ -1910,7 +1913,10 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
 .places-summary-line strong {
   color: #141923;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 .places-summary-empty {

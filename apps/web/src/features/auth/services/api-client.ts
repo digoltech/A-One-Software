@@ -1439,6 +1439,7 @@ export function searchBookingTrips(params: {
 export function getTourAvailability(tripId: string) {
   return request<{
     trip: Trip;
+    bookedSeats?: string[];
     availablePlaces: number | null;
     pricing: { taxRate: number; gstAfterDiscount: boolean };
     discountCap: {
@@ -1469,7 +1470,12 @@ export function confirmTourBooking(data: {
   idempotencyKey: string;
   applyGst: boolean;
   categoryPriceId?: string;
-  passengers: (BookingPassengerInput & { categoryPriceId?: string })[];
+  passengers: (BookingPassengerInput & {
+    categoryPriceId?: string;
+    seatName?: string;
+  })[];
+  customerName?: string;
+  customerPhone?: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
   couponCode?: string;
@@ -2189,6 +2195,8 @@ export type CustomerBooking = {
     id: string;
     firstName: string;
     lastName: string;
+    age?: number | null;
+    gender?: string | null;
     phone: string;
     seatName: string | null;
   }[];

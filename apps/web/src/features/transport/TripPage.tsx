@@ -405,7 +405,7 @@ export function TripPage({
         setSaving(false);
         return;
       } else savedId = (await createTrip(payload)).id;
-      router.push(`/dashboard/trips/${savedId}`);
+      router.push(`/dashboard/tours/${savedId}`);
       router.refresh();
       setForm({});
       setOpen(false);
@@ -463,7 +463,7 @@ export function TripPage({
       setOpen(false);
       setRepeatWeekly(false);
       setRecurrencePreview([]);
-      router.push("/dashboard/trips");
+      router.push("/dashboard/tours");
       router.refresh();
     } catch (cause) {
       setError(
@@ -872,7 +872,12 @@ export function TripPage({
                 value={form.busId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.location.assign("/dashboard/buses/new");
+                    const targetReturn = encodeURIComponent(
+                      `${window.location.pathname}${window.location.search}`,
+                    );
+                    window.location.assign(
+                      `/dashboard/buses/new?returnTo=${targetReturn}`,
+                    );
                     return;
                   }
                   update("busId", e.target.value);
@@ -905,7 +910,12 @@ export function TripPage({
                 value={form.driverId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    window.location.assign("/dashboard/drivers/new");
+                    const targetReturn = encodeURIComponent(
+                      `${window.location.pathname}${window.location.search}`,
+                    );
+                    window.location.assign(
+                      `/dashboard/drivers/new?returnTo=${targetReturn}`,
+                    );
                     return;
                   }
                   update("driverId", e.target.value);
@@ -1072,7 +1082,7 @@ export function TripPage({
             <Link
               prefetch={false}
               className="button button-secondary"
-              href={tripId ? `/dashboard/trips/${tripId}` : "/dashboard/trips"}
+              href={tripId ? `/dashboard/tours/${tripId}` : "/dashboard/tours"}
             >
               <Translate text="Cancel" />
             </Link>
@@ -1141,7 +1151,7 @@ export function TripPage({
             {can("create") && (
               <Link
                 prefetch={false}
-                href="/dashboard/trips/new"
+                href="/dashboard/tours/new"
                 className="trips-new-button"
               >
                 <Plus size={16} aria-hidden="true" />
@@ -1432,7 +1442,7 @@ export function TripPage({
                 ) : (
                   can("create") && (
                     <Link
-                      href="/dashboard/trips/new"
+                      href="/dashboard/tours/new"
                       className="trips-empty-action"
                     >
                       + Add tour package
@@ -1623,7 +1633,7 @@ export function TripPage({
                               ) : (
                                 <Link
                                   prefetch={false}
-                                  href={`/dashboard/trips/${encodeURIComponent(trip.id)}`}
+                                  href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
                                   className="trips-code-link"
                                 >
                                   {trip.tripCode}
@@ -1680,7 +1690,7 @@ export function TripPage({
                                         {can("update") && (
                                           <Link
                                             prefetch={false}
-                                            href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
+                                            href={`/dashboard/tours/${encodeURIComponent(trip.id)}/edit`}
                                             className="trips-action-pill"
                                             aria-label={`Edit ${trip.tripCode}`}
                                           >
@@ -1741,7 +1751,7 @@ export function TripPage({
                               ) : (
                                 <Link
                                   prefetch={false}
-                                  href={`/dashboard/trips/${encodeURIComponent(trip.id)}`}
+                                  href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
                                   className="trips-code-link"
                                 >
                                   {trip.tripCode}
@@ -1782,7 +1792,7 @@ export function TripPage({
                                     {can("update") && (
                                       <Link
                                         prefetch={false}
-                                        href={`/dashboard/trips/${encodeURIComponent(trip.id)}/edit`}
+                                        href={`/dashboard/tours/${encodeURIComponent(trip.id)}/edit`}
                                         className="trips-action-pill"
                                       >
                                         Edit

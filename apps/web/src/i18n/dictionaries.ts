@@ -2031,19 +2031,1560 @@ export const translations = {
     gu: "આ ડ્રાઇવર દૂર કરવો છે?",
   },
   "Back to list": { hi: "सूची पर लौटें", gu: "યાદી પર પાછા જાઓ" },
+  "Select seats": { hi: "सीटें चुनें", gu: "સીટ પસંદ કરો" },
+  "Seat layout": { hi: "सीट लेआउट", gu: "સીટ લેઆઉટ" },
+  "Seat Layout": { hi: "सीट लेआउट", gu: "સીટ લેઆઉટ" },
+  "Seat configuration & layout": {
+    hi: "सीट कॉन्फ़िगरेशन और लेआउट",
+    gu: "સીટ કોન્ફિગરેશન અને લેઆઉટ",
+  },
+  "Row arrangement": { hi: "पंक्ति व्यवस्था", gu: "લાઇન વ્યવસ્થા" },
+  "Seater + Sleeper": { hi: "सीटर + स्लीपर", gu: "સીટર + સ્લીપર" },
+  "Sleeper berth": { hi: "स्लीपर बर्थ", gu: "સ્લીપર બર્થ" },
+  berths: { hi: "बर्थ", gu: "બર્થ" },
+  "Main deck": { hi: "मुख्य डेक", gu: "મુખ્ય ડેક" },
+  "Lower deck": { hi: "निचला डेक", gu: "નીચલો ડેક" },
+  "Upper deck": { hi: "ऊपरी डेक", gu: "ઉપલો ડેક" },
+  "Front / Driver": { hi: "आगे / ड्राइवर", gu: "આગળ / ડ્રાઇવર" },
+  Available: { hi: "उपलब्ध", gu: "ઉપલબ્ધ" },
+  Selected: { hi: "चयनित", gu: "પસંદ કરેલ" },
+  "Approved buses": { hi: "स्वीकृत बसें", gu: "મંજૂર બસો" },
+  "Operator profile, approved buses, and drivers": {
+    hi: "ऑपरेटर प्रोफ़ाइल, स्वीकृत बसें और ड्राइवर",
+    gu: "ઓપરેટર પ્રોફાઇલ, મંજૂર બસો અને ડ્રાઇવરો",
+  },
+  "Buses and drivers managed directly by your agency.": {
+    hi: "आपकी एजेंसी द्वारा सीधे प्रबंधित बसें और ड्राइवर।",
+    gu: "તમારી એજન્સી દ્વારા સીધી સંચાલિત બસો અને ડ્રાઇવરો.",
+  },
+  "Own Fleet": { hi: "अपना बेड़ा", gu: "પોતાનો કાફલો" },
+  "Contact & business": { hi: "संपर्क और व्यवसाय", gu: "સંપર્ક અને વ્યવસાય" },
+  "Business & address": { hi: "व्यवसाय और पता", gu: "વ્યવસાય અને સરનામું" },
+  "Contact person": { hi: "संपर्क व्यक्ति", gu: "સંપર્ક વ્યક્તિ" },
+  "Primary phone": { hi: "मुख्य फ़ोन", gu: "મુખ્ય ફોન" },
+  "Alternate phone": { hi: "वैकल्पिक फ़ोन", gu: "વૈકલ્પિક ફોન" },
+  PAN: { hi: "पैन (PAN)", gu: "પાન (PAN)" },
+  "Internal notes": { hi: "आंतरिक नोट्स", gu: "આંતરિક નોંધો" },
+  "Branch · Added by": { hi: "शाखा · किसने जोड़ा", gu: "શાખા · કોણે ઉમેર્યું" },
+  "Type & seats": { hi: "प्रकार और सीटें", gu: "પ્રકાર અને સીટો" },
+  "Total buses": { hi: "कुल बसें", gu: "કુલ બસો" },
+  "Fleet capacity": { hi: "बेड़े की क्षमता", gu: "કાફલાની ક્ષમતા" },
+  "Fleet composition": { hi: "बेड़े का विवरण", gu: "કાફલાનું માળખું" },
+  "Bus status": { hi: "बस की स्थिति", gu: "બસની સ્થિતિ" },
+  "Tours operated": { hi: "संचालित टूर", gu: "સંચાલિત ટૂર" },
+  "Linked tours": { hi: "जुड़े हुए टूर", gu: "જોડાયેલા ટૂર" },
+  "No buses registered under your own fleet.": {
+    hi: "आपके अपने बेड़े में कोई बस पंजीकृत नहीं है।",
+    gu: "તમારા પોતાના કાફલામાં કોઈ બસ નોંધાયેલ નથી.",
+  },
+  "No fleet data yet.": {
+    hi: "अभी तक कोई बेड़ा डेटा नहीं है।",
+    gu: "હજુ સુધી કોઈ કાફલાનો ડેટા નથી.",
+  },
+  "No recent updates": {
+    hi: "कोई हालिया अपडेट नहीं",
+    gu: "કોઈ તાજેતરના અપડેટ્સ નથી",
+  },
+  "No update timestamps are available for your fleet yet.": {
+    hi: "आपके बेड़े के लिए अभी कोई अपडेट समय उपलब्ध नहीं है।",
+    gu: "તમારા કાફલા માટે હજુ કોઈ અપડેટ સમય ઉપલબ્ધ નથી.",
+  },
+  "Bus photos": { hi: "बस की तस्वीरें", gu: "બસના ફોટા" },
+  "Add photos": { hi: "तस्वीरें जोड़ें", gu: "ફોટા ઉમેરો" },
+  "Uploading...": { hi: "अपलोड हो रहा है...", gu: "અપલોડ થઈ રહ્યું છે..." },
+  "No vehicle photos uploaded yet.": {
+    hi: "अभी तक वाहन की कोई तस्वीर अपलोड नहीं की गई है।",
+    gu: "હજુ સુધી વાહનનો કોઈ ફોટો અપલોડ થયો નથી.",
+  },
+  "Facilities & amenities": {
+    hi: "सुविधाएं और व्यवस्थाएं",
+    gu: "સુવિધાઓ અને સગવડો",
+  },
+  "No facilities or amenities added yet.": {
+    hi: "अभी तक कोई सुविधा या व्यवस्था नहीं जोड़ी गई है।",
+    gu: "હજુ સુધી કોઈ સુવિધા કે સગવડ ઉમેરાઈ નથી.",
+  },
+  "Registration plate": { hi: "पंजीकरण नंबर", gu: "રજિસ્ટ્રેશન નંબર" },
+  Climate: { hi: "एसी / नॉन-एसी", gu: "એસી / નોન-એસી" },
+  "Manufacturing year": { hi: "निर्माण वर्ष", gu: "ઉત્પાદન વર્ષ" },
+  "Exterior color": { hi: "बाहरी रंग", gu: "બહારનો રંગ" },
+  "Vehicle journeys & tours": {
+    hi: "वाहन की यात्राएं और टूर",
+    gu: "વાહનની મુસાફરી અને ટૂર",
+  },
+  "No journeys found matching your search or filters.": {
+    hi: "आपकी खोज या फ़िल्टर से मेल खाने वाली कोई यात्रा नहीं मिली।",
+    gu: "તમારી શોધ અથવા ફિલ્ટર સાથે મેળ ખાતી કોઈ મુસાફરી મળી નથી.",
+  },
+  "Collect due": { hi: "बकाया वसूलें", gu: "બાકી રકમ વસૂલો" },
+  "Collect remaining payment": {
+    hi: "शेष भुगतान वसूलें",
+    gu: "બાકી ચુકવણી વસૂલો",
+  },
+  "No pending due bookings found.": {
+    hi: "कोई बकाया भुगतान वाली बुकिंग नहीं मिली।",
+    gu: "કોઈ બાકી રકમવાળું બુકિંગ મળ્યું નથી.",
+  },
+  "Total due": { hi: "कुल बकाया", gu: "કુલ બાકી" },
+  "Total travelers": { hi: "कुल यात्री", gu: "કુલ મુસાફરો" },
+  Travelers: { hi: "यात्री", gu: "મુસાફરો" },
+  traveler: { hi: "यात्री", gu: "મુસાફર" },
+  travelers: { hi: "यात्री", gu: "મુસાફરો" },
+  "Amount (₹)": { hi: "राशि (₹)", gu: "રકમ (₹)" },
+  "Payment method": { hi: "भुगतान का तरीका", gu: "ચુકવણીની રીત" },
+  UPI: { hi: "यूपीआई (UPI)", gu: "યુપીઆઈ (UPI)" },
+  "UPI / receipt reference": {
+    hi: "यूपीआई / रसीद संदर्भ",
+    gu: "યુપીઆઈ / રસીદ સંદર્ભ",
+  },
+  "Optional payment note": {
+    hi: "वैकल्पिक भुगतान नोट",
+    gu: "વૈકલ્પિક ચુકવણી નોંધ",
+  },
+  "Enter a valid payment amount.": {
+    hi: "मान्य भुगतान राशि दर्ज करें।",
+    gu: "માન્ય ચુકવણી રકમ દાખલ કરો.",
+  },
+  "Enter coupon code": { hi: "कूपन कोड दर्ज करें", gu: "કૂપન કોડ દાખલ કરો" },
+  "Auto-calculated": { hi: "स्वतः गणना की गई", gu: "આપમેળે ગણાયેલ" },
+  "Duration (auto)": { hi: "अवधि (स्वतः)", gu: "સમયગાળો (આપમેળે)" },
+  "End date (optional)": {
+    hi: "समाप्ति तिथि (वैकल्पिक)",
+    gu: "સમાપ્તિ તારીખ (વૈકલ્પિક)",
+  },
+  "Total places": { hi: "कुल स्थान", gu: "કુલ જગ્યાઓ" },
+  "Total places (optional)": {
+    hi: "कुल स्थान (वैकल्पिक)",
+    gu: "કુલ જગ્યાઓ (વૈકલ્પિક)",
+  },
+  "Select bus (optional)": {
+    hi: "बस चुनें (वैकल्पिक)",
+    gu: "બસ પસંદ કરો (વૈકલ્પિક)",
+  },
+  "Select driver (optional)": {
+    hi: "ड्राइवर चुनें (वैकल्पिक)",
+    gu: "ડ્રાઇવર પસંદ કરો (વૈકલ્પિક)",
+  },
+  "Seat categories": { hi: "सीट श्रेणियाँ", gu: "સીટ શ્રેણીઓ" },
+  "Default price": { hi: "डिफ़ॉल्ट मूल्य", gu: "ડિફોલ્ટ કિંમત" },
+  "Add first stop": { hi: "पहला पड़ाव जोड़ें", gu: "પ્રથમ સ્ટોપ ઉમેરો" },
+  "No day-wise stops added yet.": {
+    hi: "अभी तक कोई दिन-वार पड़ाव नहीं जोड़ा गया है।",
+    gu: "હજુ સુધી કોઈ દિવસ મુજબના સ્ટોપ ઉમેરાયા નથી.",
+  },
+  "On which days": { hi: "किन दिनों में", gu: "કયા દિવસોમાં" },
+  "Pickup point or hotel": {
+    hi: "पिकअप पॉइंट या होटल",
+    gu: "પિકઅપ પોઇન્ટ અથવા હોટેલ",
+  },
+  "Hotel / stay": { hi: "होटल / ठहराव", gu: "હોટેલ / રોકાણ" },
+  Meal: { hi: "भोजन", gu: "ભોજન" },
+  Pickup: { hi: "पिकअप", gu: "પિકઅપ" },
+  Time: { hi: "समय", gu: "સમય" },
+  Starts: { hi: "शुरू होता है", gu: "શરૂ થાય છે" },
+  Until: { hi: "तक", gu: "સુધી" },
+  Dates: { hi: "तिथियाँ", gu: "તારીખો" },
+  Package: { hi: "पैकेज", gu: "પેકેજ" },
+  "Package status": { hi: "पैकेज स्थिति", gu: "પેકેજ સ્થિતિ" },
+  "Package discount": { hi: "पैकेज छूट", gu: "પેકેજ ડિસ્કાઉન્ટ" },
+  "Fare breakdown": { hi: "किराया विवरण", gu: "ભાડાની વિગત" },
+  Free: { hi: "मुफ़्त", gu: "મફત" },
+  Summary: { hi: "सारांश", gu: "સારાંશ" },
+  Payable: { hi: "देय राशि", gu: "ચૂકવવાપાત્ર" },
+  "Total payable": { hi: "कुल देय राशि", gu: "કુલ ચૂકવવાપાત્ર" },
+  "Received now": { hi: "अभी प्राप्त", gu: "અત્યારે પ્રાપ્ત" },
+  "Balance due": { hi: "शेष बकाया", gu: "બાકી રકમ" },
+  "Holding places…": {
+    hi: "स्थान रोके जा रहे हैं…",
+    gu: "જગ્યાઓ રોકી રહ્યા છીએ…",
+  },
+  "Next: Travellers": { hi: "अगला: यात्री", gu: "આગળ: મુસાફરો" },
+  "Next: Review fare": { hi: "अगला: किराया जांचें", gu: "આગળ: ભાડું તપાસો" },
+  "Back: Places": { hi: "पीछे: स्थान", gu: "પાછળ: જગ્યાઓ" },
+  "No travellers added yet (0 selected).": {
+    hi: "अभी तक कोई यात्री नहीं जोड़ा गया है (0 चयनित)।",
+    gu: "હજુ સુધી કોઈ મુસાફર ઉમેરાયો નથી (0 પસંદ કરેલ).",
+  },
+  "Leaving booking midway?": {
+    hi: "बुकिंग बीच में छोड़ रहे हैं?",
+    gu: "બુકિંગ અધવચ્ચે છોડી રહ્યા છો?",
+  },
+  "Save as draft before leaving?": {
+    hi: "जाने से पहले ड्राफ्ट के रूप में सहेजें?",
+    gu: "જતા પહેલા ડ્રાફ્ટ તરીકે સાચવવું છે?",
+  },
+  "Save to drafts": { hi: "ड्राफ्ट में सहेजें", gu: "ડ્રાફ્ટમાં સાચવો" },
+  Discard: { hi: "छोड़ दें", gu: "રદ કરો" },
+  "Special note": { hi: "विशेष नोट", gu: "ખાસ નોંધ" },
+  "View tour route & itinerary": {
+    hi: "टूर रूट और यात्रा कार्यक्रम देखें",
+    gu: "ટૂર રૂટ અને પ્રવાસ કાર્યક્રમ જુઓ",
+  },
+  "Total Journeys": { hi: "कुल यात्राएं", gu: "કુલ મુસાફરીઓ" },
+  "All-time assigned trips": {
+    hi: "अब तक सौंपे गए सभी टूर",
+    gu: "અત્યાર સુધી સોંપાયેલી બધી ટ્રિપ્સ",
+  },
+  "Active (Scheduled)": { hi: "सक्रिय (निर्धारित)", gu: "સક્રિય (નિયત)" },
+  "Active / Scheduled": { hi: "सक्रिय / निर्धारित", gu: "સક્રિય / નિયત" },
+  "Upcoming service runs": {
+    hi: "आगामी सेवा यात्राएं",
+    gu: "આગામી સેવા પ્રવાસો",
+  },
+  "Completed Trips": { hi: "पूर्ण यात्राएं", gu: "પૂર્ણ થયેલ મુસાફરીઓ" },
+  "Successfully executed": { hi: "सफलतापूर्वक पूर्ण", gu: "સફળતાપૂર્વક પૂર્ણ" },
+  "Cancelled Trips": { hi: "रद्द यात्राएं", gu: "રદ થયેલ મુસાફરીઓ" },
+  "Service cancellations": { hi: "सेवा रद्दीकरण", gu: "સેવા રદીકરણ" },
+  "Passenger Capacity": { hi: "यात्री क्षमता", gu: "મુસાફર ક્ષમતા" },
+  "Seats per journey": { hi: "प्रति यात्रा सीटें", gu: "મુસાફરી દીઠ સીટો" },
+  "Potential Seats Scheduled": {
+    hi: "निर्धारित कुल सीट क्षमता",
+    gu: "નિયત કુલ સીટ ક્ષમતા",
+  },
+  "Total passenger-seats offered": {
+    hi: "उपलब्ध कुल यात्री सीटें",
+    gu: "ઉપલબ્ધ કુલ મુસાફર સીટો",
+  },
+  "In Transit": { hi: "रास्ते में", gu: "મુસાફરીમાં" },
+  Info: { hi: "जानकारी", gu: "માહિતી" },
+  Stats: { hi: "आंकड़े", gu: "આંકડા" },
+  Saved: { hi: "सहेजा गया", gu: "સાચવાયું" },
+  "Aadhaar / Passport": { hi: "आधार / पासपोर्ट", gu: "આધાર / પાસપોર્ટ" },
+  "Enter a valid phone number.": {
+    hi: "मान्य फ़ोन नंबर दर्ज करें।",
+    gu: "માન્ય ફોન નંબર દાખલ કરો.",
+  },
+  "Enter a valid alternate phone number.": {
+    hi: "मान्य वैकल्पिक फ़ोन नंबर दर्ज करें।",
+    gu: "માન્ય વૈકલ્પિક ફોન નંબર દાખલ કરો.",
+  },
+  "Enter a valid bus number.": {
+    hi: "मान्य बस नंबर दर्ज करें।",
+    gu: "માન્ય બસ નંબર દાખલ કરો.",
+  },
+  "Enter a valid manufacturing year (1950–2100).": {
+    hi: "मान्य निर्माण वर्ष (1950–2100) दर्ज करें।",
+    gu: "માન્ય ઉત્પાદન વર્ષ (1950–2100) દાખલ કરો.",
+  },
+  "Enter valid total seats.": {
+    hi: "मान्य कुल सीटें दर्ज करें।",
+    gu: "માન્ય કુલ સીટો દાખલ કરો.",
+  },
+  "Enter operator name.": {
+    hi: "ऑपरेटर का नाम दर्ज करें।",
+    gu: "ઓપરેટરનું નામ દાખલ કરો.",
+  },
+  "Select an active branch in your workspace first.": {
+    hi: "पहले अपने कार्यक्षेत्र में एक सक्रिय शाखा चुनें।",
+    gu: "પહેલા તમારા વર્કસ્પેસમાં એક સક્રિય શાખા પસંદ કરો.",
+  },
+  "e.g. Ashok Leyland": { hi: "जैसे अशोक लेलैंड", gu: "દા.ત. અશોક લેલેન્ડ" },
+  "e.g. Volvo B11R": { hi: "जैसे वोल्वो B11R", gu: "દા.ત. વોલ્વો B11R" },
+  "e.g. White & Red": { hi: "जैसे सफेद और लाल", gu: "દા.ત. સફેદ અને લાલ" },
+  "e.g. Rahul Patel": { hi: "जैसे राहुल पटेल", gu: "દા.ત. રાહુલ પટેલ" },
+  "e.g. Vegetarian meal": {
+    hi: "जैसे शाकाहारी भोजन",
+    gu: "દા.ત. શાકાहारी ભોજન",
+  },
+  "e.g. Depart from Anand": {
+    hi: "जैसे आनंद से प्रस्थान",
+    gu: "દા.ત. આણંદથી પ્રસ્થાન",
+  },
+  "e.g. 28": { hi: "जैसे 28", gu: "દા.ત. 28" },
+  "Wi-Fi, Charging Port, Water Bottle, Blanket": {
+    hi: "वाई-फाई, चार्जिंग पोर्ट, पानी की बोतल, कंबल",
+    gu: "વાઈ-ફાઈ, ચાર્જિંગ પોર્ટ, પાણીની બોટલ, ધાબળો",
+  },
+  "Shree Travels": { hi: "श्री ट्रैवल्स", gu: "શ્રી ટ્રાવેલ્સ" },
+  Surat: { hi: "सूरत", gu: "સુરત" },
+  "10-digit mobile number": {
+    hi: "10 अंकों का मोबाइल नंबर",
+    gu: "10 અંકનો મોબાઇલ નંબર",
+  },
+  "32-character recovery code": {
+    hi: "32 अक्षरों का रिकवरी कोड",
+    gu: "32 અક્ષરનો રિકવરી કોડ",
+  },
+  "6-digit verification code": {
+    hi: "6 अंकों का सत्यापन कोड",
+    gu: "6 અંકનો વેરિફિકેશન કોડ",
+  },
+  "A-One Tourism": { hi: "ए-वन टूरिज़्म", gu: "એ-વન ટૂરિઝમ" },
+  "A-One Tourism highlights": {
+    hi: "ए-वन टूरिज़्म की झलकियाँ",
+    gu: "એ-વન ટૂરિઝમની હાઇલાઇટ્સ",
+  },
+  "AONE Tourism": { hi: "ए-वन टूरिज़्म", gu: "એ-વન ટૂરિઝમ" },
+  "Account setup progress": {
+    hi: "खाता सेटअप प्रगति",
+    gu: "એકાઉન્ટ સેટઅપ પ્રગતિ",
+  },
+  Activate: { hi: "सक्रिय करें", gu: "સક્રિય કરો" },
+  "Active branch": { hi: "सक्रिय शाखा", gu: "સક્રિય શાખા" },
+  "Add any details for review": {
+    hi: "समीक्षा के लिए कोई भी विवरण जोड़ें",
+    gu: "સમીક્ષા માટે કોઈપણ વિગતો ઉમેરો",
+  },
+  "Add tour package": { hi: "टूर पैकेज जोड़ें", gu: "ટૂર પેકેજ ઉમેરો" },
+  "Add your first branch to organize offices and staff.": {
+    hi: "कार्यालयों और कर्मचारियों को व्यवस्थित करने के लिए अपनी पहली शाखा जोड़ें।",
+    gu: "ઓફિસો અને સ્ટાફને ગોઠવવા માટે તમારી પ્રથમ શાખા ઉમેરો.",
+  },
+  "Add your first bus to start managing your fleet.": {
+    hi: "अपने बेड़े का प्रबंधन शुरू करने के लिए अपनी पहली बस जोड़ें।",
+    gu: "તમારા કાફલાનું સંચાલન શરૂ કરવા માટે તમારી પ્રથમ બસ ઉમેરો.",
+  },
+  "Add your first customer to start managing contacts.": {
+    hi: "संपर्कों का प्रबंधन शुरू करने के लिए अपना पहला ग्राहक जोड़ें।",
+    gu: "સંપર્કોનું સંચાલન શરૂ કરવા માટે તમારો પ્રથમ ગ્રાહક ઉમેરો.",
+  },
+  "Add your first driver to assign them to trips and buses.": {
+    hi: "यात्राओं और बसों में नियुक्त करने के लिए अपना पहला ड्राइवर जोड़ें।",
+    gu: "ટ્રિપ્સ અને બસોમાં સોંપવા માટે તમારો પ્રથમ ડ્રાઇવર ઉમેરો.",
+  },
+  "Add your first route to define cities and stops.": {
+    hi: "शहरों और पड़ावों को तय करने के लिए अपना पहला रूट जोड़ें।",
+    gu: "શહેરો અને સ્ટોપ્સ નક્કી કરવા માટે તમારો પ્રથમ રૂટ ઉમેરો.",
+  },
+  "Added by": { hi: "किसने जोड़ा", gu: "કોણે ઉમેર્યું" },
+  "Agency finance policy": {
+    hi: "एजेंसी वित्त नीति",
+    gu: "એજન્સી નાણાકીય નીતિ",
+  },
+  "All bookings": { hi: "सभी बुकिंग", gu: "બધા બુકિંગ" },
+  "All dates": { hi: "सभी तिथियाँ", gu: "બધી તારીખો" },
+  "All employees": { hi: "सभी कर्मचारी", gu: "બધા કર્મચારીઓ" },
+  "All passenger bookings reserved for this journey.": {
+    hi: "इस यात्रा के लिए आरक्षित सभी यात्री बुकिंग।",
+    gu: "આ મુસાફરી માટે આરક્ષિત બધા મુસાફર બુકિંગ.",
+  },
+  "All settled": { hi: "सभी का निपटान हो गया", gu: "બધું પતાવટ થયું" },
+  Anand: { hi: "आनंद", gu: "આણંદ" },
+  "Anand Chokdi · 06:00": {
+    hi: "आनंद चौकड़ी · 06:00",
+    gu: "આણંદ ચોકડી · 06:00",
+  },
+  "Anand HQ": { hi: "आनंद मुख्यालय", gu: "આણંદ મુખ્ય મથક" },
+  "Anand, Gujarat": { hi: "आनंद, गुजरात", gu: "આણંદ, ગુજરાત" },
+  Approved: { hi: "स्वीकृत", gu: "મંજૂર" },
+  "Average booking": { hi: "औसत बुकिंग", gu: "સરેરાશ બુકિંગ" },
+  "Average per reservation": {
+    hi: "प्रति बुकिंग औसत",
+    gu: "બુકિંગ દીઠ સરેરાશ",
+  },
+  "Back to booking details": {
+    hi: "बुकिंग विवरण पर वापस जाएं",
+    gu: "બુકિંગ વિગતો પર પાછા જાઓ",
+  },
+  "Back to branches": {
+    hi: "शाखाओं पर वापस जाएं",
+    gu: "શાખાઓ પર પાછા જાઓ",
+  },
+  "Back to finance overview": {
+    hi: "वित्त सारांश पर वापस जाएं",
+    gu: "નાણાકીય સારાંશ પર પાછા જાઓ",
+  },
+  "Back to ledger": { hi: "बहीखाता पर वापस जाएं", gu: "ખાતાવહી પર પાછા જાઓ" },
+  "Back to package details": {
+    hi: "पैकेज विवरण पर वापस जाएं",
+    gu: "પેકેજ વિગતો પર પાછા જાઓ",
+  },
+  "Back to routes": { hi: "रूट पर वापस जाएं", gu: "રૂટ પર પાછા જાઓ" },
+  "Back to tour packages": {
+    hi: "टूर पैकेज पर वापस जाएं",
+    gu: "ટૂર પેકેજ પર પાછા જાઓ",
+  },
+  "Backup 10-digit number": {
+    hi: "वैकल्पिक 10 अंकों का नंबर",
+    gu: "વૈકલ્પિક 10 અંકનો નંબર",
+  },
+  "Balance status": { hi: "शेष राशि स्थिति", gu: "બાકી રકમ સ્થિતિ" },
+  "Berth type": { hi: "बर्थ प्रकार", gu: "બર્થ પ્રકાર" },
+  "Boarding Stop Passenger Distribution": {
+    hi: "बोर्डिंग स्टॉप के अनुसार यात्री वितरण",
+    gu: "બોર્ડિંગ સ્ટોપ મુજબ મુસાફર વિતરણ",
+  },
+  "Booking Progression Trend": {
+    hi: "बुकिंग प्रगति रुझान",
+    gu: "બુકિંગ પ્રગતિ વલણ",
+  },
+  "Booking overview": { hi: "बुकिंग सारांश", gu: "બુકિંગ સારાંશ" },
+  "Booking progress": { hi: "बुकिंग प्रगति", gu: "બુકિંગ પ્રગતિ" },
+  "Booking report": { hi: "बुकिंग रिपोर्ट", gu: "બુકિંગ રિપોર્ટ" },
+  "Booking summary": { hi: "बुकिंग सारांश", gu: "બુકિંગ સારાંશ" },
+  "Booking ticket": { hi: "बुकिंग टिकट", gu: "બુકિંગ ટિકિટ" },
+  "Booking trend over time": {
+    hi: "समय के साथ बुकिंग रुझान",
+    gu: "સમય સાથે બુકિંગ વલણ",
+  },
+  "Bookings over time": {
+    hi: "समय के अनुसार बुकिंग",
+    gu: "સમય મુજબ બુકિંગ",
+  },
+  "Branch filter": { hi: "शाखा फ़िल्टर", gu: "શાખા ફિલ્ટર" },
+  "Bulk selection actions": {
+    hi: "सामूहिक चयन क्रियाएं",
+    gu: "સામૂહિક પસંદગી ક્રિયાઓ",
+  },
+  "Bus profile sections": {
+    hi: "बस प्रोफ़ाइल अनुभाग",
+    gu: "બસ પ્રોફાઇલ વિભાગો",
+  },
+  "Bus, Tour, Role…": { hi: "बस, टूर, भूमिका…", gu: "બસ, ટૂર, ભૂમિકા…" },
+  "Business PAN": { hi: "व्यवसाय पैन (PAN)", gu: "વ્યવસાય પાન (PAN)" },
+  "Calculated tour duration": {
+    hi: "गणना की गई टूर अवधि",
+    gu: "ગણાયેલ ટૂર સમયગાળો",
+  },
+  "Calculating cancellation quote…": {
+    hi: "रद्दीकरण राशि की गणना हो रही है…",
+    gu: "રદ કરવાની રકમ ગણાઈ રહી છે…",
+  },
+  "Cancel booking and record refund": {
+    hi: "बुकिंग रद्द करें और रिफंड दर्ज करें",
+    gu: "બુકિંગ રદ કરો અને રિફંડ નોંધો",
+  },
+  "Cancellation fee": { hi: "रद्दीकरण शुल्क", gu: "રદ કરવાનો ચાર્જ" },
+  "Cancellation filters": { hi: "रद्दीकरण फ़िल्टर", gu: "રદીકરણ ફિલ્ટર" },
+  "Cancellations and refunds": {
+    hi: "रद्दीकरण और रिफंड",
+    gu: "રદીકરણ અને રિફંડ",
+  },
+  "Choose a section to review and update its rules.": {
+    hi: "नियम देखने और अपडेट करने के लिए एक अनुभाग चुनें।",
+    gu: "નિયમો જોવા અને અપડેટ કરવા માટે એક વિભાગ પસંદ કરો.",
+  },
+  "Clear search text": { hi: "खोज टेक्स्ट साफ़ करें", gu: "શોધ લખાણ સાફ કરો" },
+  "Clear traveller search": {
+    hi: "यात्री खोज साफ़ करें",
+    gu: "મુસાફર શોધ સાફ કરો",
+  },
+  "Click to view full preview in modal": {
+    hi: "पूर्ण पूर्वावलोकन देखने के लिए क्लिक करें",
+    gu: "પૂર્ણ પૂર્વાવલોકન જોવા માટે ક્લિક કરો",
+  },
+  "Close assignment editor": {
+    hi: "नियुक्ति संपादक बंद करें",
+    gu: "સોંપણી સંપાદક બંધ કરો",
+  },
+  "Close itinerary modal": {
+    hi: "यात्रा कार्यक्रम बंद करें",
+    gu: "પ્રવાસ કાર્યક્રમ બંધ કરો",
+  },
+  "Close modal": { hi: "मॉडल बंद करें", gu: "મોડેલ બંધ કરો" },
+  "Close photo": { hi: "तस्वीर बंद करें", gu: "ફોટો બંધ કરો" },
+  "Close tour details": { hi: "टूर विवरण बंद करें", gu: "ટૂર વિગતો બંધ કરો" },
+  "Commission calculation": { hi: "कमीशन गणना", gu: "કમિશન ગણતરી" },
+  "Commission handling": { hi: "कमीशन प्रबंधन", gu: "કમિશન સંચાલન" },
+  "Confirmed passenger seats vs total vehicle capacity.": {
+    hi: "पुष्ट यात्री सीटें बनाम कुल वाहन क्षमता।",
+    gu: "કન્ફર્મ મુસાફર સીટો વિરુદ્ધ કુલ વાહન ક્ષમતા.",
+  },
+  "Confirmed travellers boarding at each stop along the route.": {
+    hi: "रूट के प्रत्येक पड़ाव पर चढ़ने वाले पुष्ट यात्री।",
+    gu: "રૂટના દરેક સ્ટોપ પર બેસતા કન્ફર્મ મુસાફરો.",
+  },
+  "Continue to refund": { hi: "रिफंड पर आगे बढ़ें", gu: "રિફંડ પર આગળ વધો" },
+  "Copy text brochure and link to clipboard": {
+    hi: "टेक्स्ट ब्रोशर और लिंक क्लिपबोर्ड पर कॉपी करें",
+    gu: "ટેક્સ્ટ બ્રોશર અને લિંક ક્લિપબોર્ડ પર કોપી કરો",
+  },
+  "Country code + Mobile (e.g. 919876543210)": {
+    hi: "देश कोड + मोबाइल (जैसे 919876543210)",
+    gu: "દેશ કોડ + મોબાઇલ (દા.ત. 919876543210)",
+  },
+  "Create tour package": { hi: "टूर पैकेज बनाएं", gu: "ટૂર પેકેજ બનાવો" },
+  "Cumulative passenger bookings leading up to departure.": {
+    hi: "प्रस्थान तक की कुल यात्री बुकिंग।",
+    gu: "પ્રસ્થાન સુધીના કુલ મુસાફર બુકિંગ.",
+  },
+  Customer: { hi: "ग्राहक", gu: "ગ્રાહક" },
+  "Customer bookings": { hi: "ग्राहक बुकिंग", gu: "ગ્રાહક બુકિંગ" },
+  "Date filter": { hi: "तिथि फ़िल्टर", gu: "તારીખ ફિલ્ટર" },
+  "Date range": { hi: "तिथि सीमा", gu: "તારીખ શ્રેણી" },
+  "Detailed revenue, tax, discount and cancellation ledger.": {
+    hi: "विस्तृत राजस्व, कर, छूट और रद्दीकरण बहीखाता।",
+    gu: "વિગતવાર આવક, કર, ડિસ્કાઉન્ટ અને રદીકરણ ખાતાવહી.",
+  },
+  "Download and share options": {
+    hi: "डाउनलोड और साझा करने के विकल्प",
+    gu: "ડાઉનલોડ અને શેર કરવાના વિકલ્પો",
+  },
+  "Download official PDF ticket": {
+    hi: "आधिकारिक PDF टिकट डाउनलोड करें",
+    gu: "સત્તાવાર PDF ટિકિટ ડાઉનલોડ કરો",
+  },
+  "Download print-ready PDF brochure": {
+    hi: "प्रिंट के लिए तैयार PDF ब्रोशर डाउनलोड करें",
+    gu: "પ્રિન્ટ માટે તૈયાર PDF બ્રોશર ડાઉનલોડ કરો",
+  },
+  "Duration filter": { hi: "अवधि फ़िल्टर", gu: "સમયગાળો ફિલ્ટર" },
+  Earned: { hi: "अर्जित", gu: "કમાયેલ" },
+  "Eligible sales": { hi: "पात्र बिक्री", gu: "પાત્ર વેચાણ" },
+  "Employee ledger balance": {
+    hi: "कर्मचारी बहीखाता शेष",
+    gu: "કર્મચારી ખાતાવહી બેલેન્સ",
+  },
+  "Enlarge preview modal": {
+    hi: "पूर्वावलोकन बड़ा करें",
+    gu: "પૂર્વાવલોકન મોટું કરો",
+  },
+  "Enlarge schedule preview to modal": {
+    hi: "अनुसूची पूर्वावलोकन बड़ा करें",
+    gu: "સમયપત્રક પૂર્વાવલોકન મોટું કરો",
+  },
+  "Enter a valid branch code.": {
+    hi: "मान्य शाखा कोड दर्ज करें।",
+    gu: "માન્ય શાખા કોડ દાખલ કરો.",
+  },
+  "Enter a valid license number.": {
+    hi: "मान्य लाइसेंस नंबर दर्ज करें।",
+    gu: "માન્ય લાઇસન્સ નંબર દાખલ કરો.",
+  },
+  "Enter a valid role name.": {
+    hi: "मान्य भूमिका नाम दर्ज करें।",
+    gu: "માન્ય ભૂમિકાનું નામ દાખલ કરો.",
+  },
+  "Enter amount": { hi: "राशि दर्ज करें", gu: "રકમ દાખલ કરો" },
+  "Enter both starting city and destination.": {
+    hi: "प्रारंभिक शहर और गंतव्य दोनों दर्ज करें।",
+    gu: "શરૂઆતનું શહેર અને ગંતવ્ય બંને દાખલ કરો.",
+  },
+  "Enter branch name.": {
+    hi: "शाखा का नाम दर्ज करें।",
+    gu: "શાખાનું નામ દાખલ કરો.",
+  },
+  "Enter custom amount": {
+    hi: "कस्टम राशि दर्ज करें",
+    gu: "કસ્ટમ રકમ દાખલ કરો",
+  },
+  "Enter customer name.": {
+    hi: "ग्राहक का नाम दर्ज करें।",
+    gu: "ગ્રાહકનું નામ દાખલ કરો.",
+  },
+  "Enter driver name.": {
+    hi: "ड्राइवर का नाम दर्ज करें।",
+    gu: "ડ્રાઇવરનું નામ દાખલ કરો.",
+  },
+  "Enter full name and email.": {
+    hi: "पूरा नाम और ईमेल दर्ज करें।",
+    gu: "પૂરું નામ અને ઈમેઈલ દાખલ કરો.",
+  },
+  "Enter full name.": { hi: "पूरा नाम दर्ज करें।", gu: "પૂરું નામ દાખલ કરો." },
+  "Enter reference if available": {
+    hi: "उपलब्ध हो तो संदर्भ दर्ज करें",
+    gu: "ઉપલબ્ધ હોય તો સંદર્ભ દાખલ કરો",
+  },
+  "Estimated refund": { hi: "अनुमानित रिफंड", gu: "અંદાજિત રિફંડ" },
+  "Everything look right?": { hi: "क्या सब सही है?", gu: "શું બધું બરાબર છે?" },
+  "Filter by date": { hi: "तिथि से फ़िल्टर करें", gu: "તારીખ મુજબ ફિલ્ટર કરો" },
+  "Filter by tour package": {
+    hi: "टूर पैकेज से फ़िल्टर करें",
+    gu: "ટૂર પેકેજ મુજબ ફિલ્ટર કરો",
+  },
+  "Filter travellers": {
+    hi: "यात्रियों को फ़िल्टर करें",
+    gu: "મુસાફરોને ફિલ્ટર કરો",
+  },
+  "Financial Summary": { hi: "वित्तीय सारांश", gu: "નાણાકીય સારાંશ" },
+  "First Name": { hi: "पहला नाम", gu: "પ્રથમ નામ" },
+  "Fleet sections": { hi: "बेड़ा अनुभाग", gu: "કાફલા વિભાગો" },
+  "Fulfillment rate": { hi: "पूर्ति दर", gu: "પૂર્ણતા દર" },
+  Full: { hi: "पूर्ण", gu: "પૂર્ણ" },
+  "Go back": { hi: "वापस जाएं", gu: "પાછા જાઓ" },
+  "Gross bookings": { hi: "कुल बुकिंग", gu: "કુલ બુકિંગ" },
+  "Gross revenue": { hi: "कुल राजस्व", gu: "કુલ આવક" },
+  "Head office street address": {
+    hi: "मुख्यालय का पता",
+    gu: "મુખ્ય મથકનું સરનામું",
+  },
+  "How and how much was received?": {
+    hi: "भुगतान कैसे और कितना प्राप्त हुआ?",
+    gu: "ચુકવણી કેવી રીતે અને કેટલી મળી?",
+  },
+  "Issue refund": { hi: "रिफंड जारी करें", gu: "રિફંડ જારી કરો" },
+  "Keep booking": { hi: "बुकिंग रखें", gu: "બુકિંગ રાખો" },
+  "Last Name": { hi: "अंतिम नाम", gu: "અટક" },
+  "Last month": { hi: "पिछला महीना", gu: "ગયા મહિને" },
+  "Ledger filters": { hi: "बहीखाता फ़िल्टर", gu: "ખાતાવહી ફિલ્ટર" },
+  "Legacy payout": { hi: "पुराना भुगतान", gu: "જૂનું ચૂકવણું" },
+  "Lifetime total spend": { hi: "कुल आजीवन खर्च", gu: "કુલ આજીવન ખર્ચ" },
+  "Loading cancellation requests…": {
+    hi: "रद्दीकरण अनुरोध लोड हो रहे हैं…",
+    gu: "રદ કરવાની વિનંતીઓ લોડ થઈ રહી છે…",
+  },
+  "Loading commissions…": {
+    hi: "कमीशन लोड हो रहे हैं…",
+    gu: "કમિશન લોડ થઈ રહ્યા છે…",
+  },
+  "Loading ledger entries…": {
+    hi: "बहीखाता प्रविष्टियाँ लोड हो रही हैं…",
+    gu: "ખાતાવહીની નોંધો લોડ થઈ રહી છે…",
+  },
+  "Loading payments…": {
+    hi: "भुगतान लोड हो रहे हैं…",
+    gu: "ચુકવણીઓ લોડ થઈ રહી છે…",
+  },
+  "Loading statistics…": {
+    hi: "आंकड़े लोड हो रहे हैं…",
+    gu: "આંકડા લોડ થઈ રહ્યા છે…",
+  },
+  "Loading voucher…": {
+    hi: "वाउचर लोड हो रहा है…",
+    gu: "વાઉચર લોડ થઈ રહ્યું છે…",
+  },
+  Logout: { hi: "लॉग आउट", gu: "લૉગ આઉટ" },
+  "Mark all as read": {
+    hi: "सभी को पढ़ा हुआ चिह्नित करें",
+    gu: "બધાને વાંચેલા તરીકે ચિહ્નિત કરો",
+  },
+  Max: { hi: "अधिकतम", gu: "મહત્તમ" },
+  Members: { hi: "सदस्य", gu: "સભ્યો" },
+  "Monthly booking distribution": {
+    hi: "मासिक बुकिंग वितरण",
+    gu: "માસિક બુકિંગ વિતરણ",
+  },
+  "Monthly reservation frequency and volume": {
+    hi: "मासिक बुकिंग संख्या और राशि",
+    gu: "માસિક બુકિંગ સંખ્યા અને રકમ",
+  },
+  "Name and phone cannot change after bookings exist": {
+    hi: "बुकिंग होने के बाद नाम और फ़ोन नहीं बदले जा सकते",
+    gu: "બુકિંગ થયા પછી નામ અને ફોન બદલી શકાતા નથી",
+  },
+  "Net revenue": { hi: "शुद्ध राजस्व", gu: "ચોખ્ખી આવક" },
+  "Next actions": { hi: "अगली कार्रवाइयाँ", gu: "આગળની ક્રિયાઓ" },
+  "Next step": { hi: "अगला चरण", gu: "આગલું પગલું" },
+  "No bookings match these filters": {
+    hi: "इन फ़िल्टर से कोई बुकिंग मेल नहीं खाती",
+    gu: "આ ફિલ્ટર સાથે કોઈ બુકિંગ મેળ ખાતું નથી",
+  },
+  "No bookings recorded today yet.": {
+    hi: "आज अभी तक कोई बुकिंग दर्ज नहीं हुई है।",
+    gu: "આજે હજુ સુધી કોઈ બુકિંગ નોંધાયું નથી.",
+  },
+  "No cancellation requests found": {
+    hi: "कोई रद्दीकरण अनुरोध नहीं मिला",
+    gu: "કોઈ રદ કરવાની વિનંતી મળી નથી",
+  },
+  "No commissions found": {
+    hi: "कोई कमीशन नहीं मिला",
+    gu: "કોઈ કમિશન મળ્યું નથી",
+  },
+  "No ledger entries found": {
+    hi: "कोई बहीखाता प्रविष्टि नहीं मिली",
+    gu: "ખાતાવહીમાં કોઈ નોંધ મળી નથી",
+  },
+  "No monthly bookings recorded yet.": {
+    hi: "अभी तक कोई मासिक बुकिंग दर्ज नहीं हुई है।",
+    gu: "હજુ સુધી કોઈ માસિક બુકિંગ નોંધાયું નથી.",
+  },
+  "No upcoming tour packages scheduled yet.": {
+    hi: "अभी तक कोई आगामी टूर पैकेज निर्धारित नहीं है।",
+    gu: "હજુ સુધી કોઈ આગામી ટૂર પેકેજ નિયત નથી.",
+  },
+  "Normal tours": { hi: "सामान्य टूर", gu: "સામાન્ય ટૂર" },
+  "Occupancy & Capacity": { hi: "भराव और क्षमता", gu: "ભરાવો અને ક્ષમતા" },
+  "Occupancy rate": { hi: "भराव दर", gu: "ભરાવો દર" },
+  "Open enlarged modal preview": {
+    hi: "बड़ा पूर्वावलोकन खोलें",
+    gu: "મોટું પૂર્વાવલોકન ખોલો",
+  },
+  "Operator sections": { hi: "ऑपरेटर अनुभाग", gu: "ઓપરેટર વિભાગો" },
+  "Optional GSTIN": { hi: "वैकल्पिक GSTIN", gu: "વૈકલ્પિક GSTIN" },
+  "Optional note for the team": {
+    hi: "टीम के लिए वैकल्पिक नोट",
+    gu: "ટીમ માટે વૈકલ્પિક નોંધ",
+  },
+  "Owner or fleet manager": {
+    hi: "मालिक या बेड़ा प्रबंधक",
+    gu: "માલિક અથવા કાફલા મેનેજર",
+  },
+  "Package filters": { hi: "पैकेज फ़िल्टर", gu: "પેકેજ ફિલ્ટર" },
+  "Package frequency": { hi: "पैकेज आवृत्ति", gu: "પેકેજ આવૃત્તિ" },
+  "Package summary": { hi: "पैकेज सारांश", gu: "પેકેજ સારાંશ" },
+  Pagination: { hi: "पृष्ठांकन", gu: "પૃષ્ઠાંકન" },
+  "Payment and actions": {
+    hi: "भुगतान और कार्रवाइयाँ",
+    gu: "ચુકવણી અને ક્રિયાઓ",
+  },
+  "Payment filters": { hi: "भुगतान फ़िल्टर", gu: "ચુકવણી ફિલ્ટર" },
+  "Payment schedule": { hi: "भुगतान अनुसूची", gu: "ચુકવણી સમયપત્રક" },
+  "Payment summary": { hi: "भुगतान सारांश", gu: "ચુકવણી સારાંશ" },
+  "Payout details": { hi: "भुगतान विवरण", gu: "ચુકવણી વિગતો" },
+  "Period presets": { hi: "अवधि विकल्प", gu: "સમયગાળા વિકલ્પો" },
+  "Policy sections": { hi: "नीति अनुभाग", gu: "નીતિ વિભાગો" },
+  "Preview PDF brochure in a new tab": {
+    hi: "नए टैब में PDF ब्रोशर देखें",
+    gu: "નવા ટેબમાં PDF બ્રોશર જુઓ",
+  },
+  "Previous step": { hi: "पिछला चरण", gu: "પાછલું પગલું" },
+  Print: { hi: "प्रिंट करें", gu: "પ્રિન્ટ કરો" },
+  "Print 80mm thermal receipt": {
+    hi: "80mm थर्मल रसीद प्रिंट करें",
+    gu: "80mm થર્મલ રસીદ પ્રિન્ટ કરો",
+  },
+  "Received in period": { hi: "अवधि में प्राप्त", gu: "સમયગાળામાં પ્રાપ્ત" },
+  "Recent update categories": {
+    hi: "हालिया अपडेट श्रेणियाँ",
+    gu: "તાજેતરના અપડેટ શ્રેણીઓ",
+  },
+  "Reference (optional)": { hi: "संदर्भ (वैकल्पिक)", gu: "સંદર્ભ (વૈકલ્પિક)" },
+  "Reference / UTR (optional)": {
+    hi: "संदर्भ / UTR (वैकल्पिक)",
+    gu: "સંદર્ભ / UTR (વૈકલ્પિક)",
+  },
+  "Refund amount (₹)": { hi: "रिफंड राशि (₹)", gu: "રિફંડ રકમ (₹)" },
+  "Registered or billing address": {
+    hi: "पंजीकृत या बिलिंग पता",
+    gu: "નોંધાયેલ અથવા બિલિંગ સરનામું",
+  },
+  Rejected: { hi: "अस्वीकृत", gu: "નામંજૂર" },
+  Remaining: { hi: "शेष", gu: "બાકી" },
+  "Remove date": { hi: "तिथि हटाएं", gu: "તારીખ દૂર કરો" },
+  "Remove selected logo": {
+    hi: "चयनित लोगो हटाएं",
+    gu: "પસંદ કરેલ લોગો દૂર કરો",
+  },
+  "Remove window": { hi: "विंडो हटाएं", gu: "વિન્ડો દૂર કરો" },
+  "Reorder stop": { hi: "पड़ाव का क्रम बदलें", gu: "સ્ટોપનો ક્રમ બદલો" },
+  "Repeat weekdays": {
+    hi: "सप्ताह के दिन दोहराएं",
+    gu: "અઠવાડિયાના દિવસો પુનરાવર્તિત કરો",
+  },
+  "Review booking earnings, settle an employee, and trace every payout.": {
+    hi: "बुकिंग आय देखें, कर्मचारी का निपटान करें और हर भुगतान ट्रैक करें।",
+    gu: "બુકિંગ કમાણી જુઓ, કર્મચારીની પતાવટ કરો અને દરેક ચુકવણી ટ્રેક કરો.",
+  },
+  "Review bus information and seat map": {
+    hi: "बस की जानकारी और सीट मैप देखें",
+    gu: "બસની માહિતી અને સીટ મેપ જુઓ",
+  },
+  "Review cancellation": { hi: "रद्दीकरण समीक्षा", gu: "રદીકરણ સમીક્ષા" },
+  "Route stop details": { hi: "रूट पड़ाव विवरण", gu: "રૂટ સ્ટોપ વિગતો" },
+  "Routes served": { hi: "सेवा रूट", gu: "સેવા અપાતા રૂટ્સ" },
+  "Sales Agent": { hi: "सेल्स एजेंट", gu: "સેલ્સ એજન્ટ" },
+  "Save payment": { hi: "भुगतान सहेजें", gu: "ચુકવણી સાચવો" },
+  "Search PNR or customer name": {
+    hi: "PNR या ग्राहक का नाम खोजें",
+    gu: "PNR અથવા ગ્રાહકનું નામ શોધો",
+  },
+  "Search bookings": { hi: "बुकिंग खोजें", gu: "બુકિંગ શોધો" },
+  "Search bookings, passengers, tours, buses, routes…": {
+    hi: "बुकिंग, यात्री, टूर, बस, रूट खोजें…",
+    gu: "બુકિંગ, મુસાફરો, ટૂર, બસો, રૂટ્સ શોધો…",
+  },
+  "Search by name, category, or ID proof…": {
+    hi: "नाम, श्रेणी या पहचान पत्र से खोजें…",
+    gu: "નામ, શ્રેણી અથવા ઓળખપત્ર દ્વારા શોધો…",
+  },
+  "Search city, state, or pincode": {
+    hi: "शहर, राज्य या पिनकोड खोजें",
+    gu: "શહેર, રાજ્ય અથવા પિનકોડ શોધો",
+  },
+  "Search package, code, or route": {
+    hi: "पैकेज, कोड या रूट खोजें",
+    gu: "પેકેજ, કોડ અથવા રૂટ શોધો",
+  },
+  "Search tour package or destination": {
+    hi: "टूर पैकेज या गंतव्य खोजें",
+    gu: "ટૂર પેકેજ અથવા ગંતવ્ય શોધો",
+  },
+  "Search travellers": { hi: "यात्रियों को खोजें", gu: "મુસાફરોને શોધો" },
+  "Seat and coach configuration": {
+    hi: "सीट और कोच विन्यास",
+    gu: "સીટ અને કોચ ગોઠવણી",
+  },
+  "Seat type": { hi: "सीट प्रकार", gu: "સીટ પ્રકાર" },
+  "Seater / Sleeper": { hi: "सीटर / स्लीपर", gu: "સીટર / સ્લીપર" },
+  Select: { hi: "चुनें", gu: "પસંદ કરો" },
+  "Select all bookings on page": {
+    hi: "पृष्ठ पर सभी बुकिंग चुनें",
+    gu: "પેજ પરના બધા બુકિંગ પસંદ કરો",
+  },
+  "Select all bookings on this page": {
+    hi: "इस पृष्ठ पर सभी बुकिंग चुनें",
+    gu: "આ પેજ પરના બધા બુકિંગ પસંદ કરો",
+  },
+  "Select all entries on page": {
+    hi: "पृष्ठ पर सभी प्रविष्टियाँ चुनें",
+    gu: "પેજ પરની બધી નોંધો પસંદ કરો",
+  },
+  "Select all packages on page": {
+    hi: "पृष्ठ पर सभी पैकेज चुनें",
+    gu: "પેજ પરના બધા પેકેજ પસંદ કરો",
+  },
+  "Select all requests on page": {
+    hi: "पृष्ठ पर सभी अनुरोध चुनें",
+    gu: "પેજ પરની બધી વિનંતીઓ પસંદ કરો",
+  },
+  "Select all settlements on page": {
+    hi: "पृष्ठ पर सभी निपटान चुनें",
+    gu: "પેજ પરની બધી પતાવટ પસંદ કરો",
+  },
+  "Selection actions": { hi: "चयन क्रियाएं", gu: "પસંદગી ક્રિયાઓ" },
+  "Set up a normal tour or a tour package.": {
+    hi: "एक सामान्य टूर या टूर पैकेज सेट करें।",
+    gu: "સામાન્ય ટૂર અથવા ટૂર પેકેજ સેટ કરો.",
+  },
+  "Settle commission": { hi: "कमीशन निपटान करें", gu: "કમિશન પતાવટ કરો" },
+  Settlement: { hi: "निपटान", gu: "પતાવટ" },
+  "Settlement steps": { hi: "निपटान चरण", gu: "પતાવટ પગલાં" },
+  Share: { hi: "साझा करें", gu: "શેર કરો" },
+  "Share ticket on WhatsApp": {
+    hi: "व्हाट्सएप पर टिकट साझा करें",
+    gu: "વોટ્સએપ પર ટિકિટ શેર કરો",
+  },
+  "Share ticket on WhatsApp or copy details": {
+    hi: "व्हाट्सएप पर टिकट साझा करें या विवरण कॉपी करें",
+    gu: "વોટ્સએપ પર ટિકિટ શેર કરો અથવા વિગતો કોપી કરો",
+  },
+  "Share ticket via WhatsApp or copy details": {
+    hi: "व्हाट्सएप से टिकट साझा करें या विवरण कॉपी करें",
+    gu: "વોટ્સએપ દ્વારા ટિકિટ શેર કરો અથવા વિગતો કોપી કરો",
+  },
+  "Software Edition & License": {
+    hi: "सॉफ़्टवेयर संस्करण और लाइसेंस",
+    gu: "સોફ્ટવેર આવૃત્તિ અને લાઇસન્સ",
+  },
+  "Status filter": { hi: "स्थिति फ़िल्टर", gu: "સ્થિતિ ફિલ્ટર" },
+  "Switch branch": { hi: "शाखा बदलें", gu: "શાખા બદલો" },
+  "Tax, commission, cancellation rules and booking discount limit": {
+    hi: "कर, कमीशन, रद्दीकरण नियम और बुकिंग छूट सीमा",
+    gu: "કર, કમિશન, રદીકરણ નિયમો અને બુકિંગ ડિસ્કાઉન્ટ મર્યાદા",
+  },
+  "This week": { hi: "इस सप्ताह", gu: "આ અઠવાડિયે" },
+  "Ticket ready": { hi: "टिकट तैयार है", gu: "ટિકિટ તૈયાર છે" },
+  "Ticketing, cash desk and carriage rules": {
+    hi: "टिकटिंग, कैश डेस्क और वाहन नियम",
+    gu: "ટિકિટિંગ, કેશ ડેસ્ક અને વાહન નિયમો",
+  },
+  "Total spent": { hi: "कुल खर्च", gu: "કુલ ખર્ચ" },
+  "Tour bookings": { hi: "टूर बुकिंग", gu: "ટૂર બુકિંગ" },
+  "Tour cancellations and refunds": {
+    hi: "टूर रद्दीकरण और रिफंड",
+    gu: "ટૂર રદીકરણ અને રિફંડ",
+  },
+  "Tour management": { hi: "टूर प्रबंधन", gu: "ટૂર સંચાલન" },
+  "Tour package details": { hi: "टूर पैकेज विवरण", gu: "ટૂર પેકેજ વિગતો" },
+  "Tour package route": { hi: "टूर पैकेज रूट", gu: "ટૂર પેકેજ રૂટ" },
+  "Tour package setup steps": {
+    hi: "टूर पैकेज सेटअप चरण",
+    gu: "ટૂર પેકેજ સેટઅપ પગલાં",
+  },
+  "Tour plans": { hi: "टूर प्लान", gu: "ટૂર પ્લાન" },
+  "Tour schedule compact preview": {
+    hi: "टूर अनुसूची संक्षिप्त पूर्वावलोकन",
+    gu: "ટૂર સમયપત્રક સંક્ષિપ્ત પૂર્વાવલોકન",
+  },
+  "Tour types": { hi: "टूर प्रकार", gu: "ટૂર પ્રકારો" },
+  "Transfer / transaction reference": {
+    hi: "ट्रांसफ़र / लेन-देन संदर्भ",
+    gu: "ટ્રાન્સફર / વ્યવહાર સંદર્ભ",
+  },
+  "Transfer ID, voucher, or note": {
+    hi: "ट्रांसफ़र आईडी, वाउचर या नोट",
+    gu: "ટ્રાન્સફર આઈડી, વાઉચર અથવા નોંધ",
+  },
+  "Transfer method": { hi: "ट्रांसफ़र तरीका", gu: "ટ્રાન્સફર રીત" },
+  "Try changing the date range, status, or search term.": {
+    hi: "तिथि सीमा, स्थिति या खोज शब्द बदलकर देखें।",
+    gu: "તારીખ શ્રેણી, સ્થિતિ અથવા શોધ શબ્દ બદલીને જુઓ.",
+  },
+  "Try clearing filters or searching another branch name.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य शाखा नाम खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય શાખાનું નામ શોધો.",
+  },
+  "Try clearing filters or searching another bus number.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य बस नंबर खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય બસ નંબર શોધો.",
+  },
+  "Try clearing filters or searching another driver name.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य ड्राइवर नाम खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય ડ્રાઇવરનું નામ શોધો.",
+  },
+  "Try clearing filters or searching another name or phone.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य नाम या फ़ोन खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય નામ કે ફોન શોધો.",
+  },
+  "Try clearing filters or searching another operator name.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य ऑपरेटर नाम खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય ઓપરેટરનું નામ શોધો.",
+  },
+  "Try clearing filters or searching another route.": {
+    hi: "फ़िल्टर साफ़ करें या कोई अन्य रूट खोजें।",
+    gu: "ફિલ્ટર સાફ કરો અથવા અન્ય રૂટ શોધો.",
+  },
+  "Try selecting a wider date range or clearing filters.": {
+    hi: "बड़ी तिथि सीमा चुनें या फ़िल्टर साफ़ करें।",
+    gu: "વિશાળ તારીખ શ્રેણી પસંદ કરો અથવા ફિલ્ટર સાફ કરો.",
+  },
+  "Try switching months or clearing active filters.": {
+    hi: "महीना बदलकर देखें या सक्रिय फ़िल्टर साफ़ करें।",
+    gu: "મહિનો બદલો અથવા સક્રિય ફિલ્ટર સાફ કરો.",
+  },
+  "Try switching status or clearing the search filter.": {
+    hi: "स्थिति बदलें या खोज फ़िल्टर साफ़ करें।",
+    gu: "સ્થિતિ બદલો અથવા શોધ ફિલ્ટર સાફ કરો.",
+  },
+  "UTR / receipt / ref no.": {
+    hi: "UTR / रसीद / संदर्भ संख्या",
+    gu: "UTR / રસીદ / સંદર્ભ નં.",
+  },
+  "UTR or refund reference": {
+    hi: "UTR या रिफंड संदर्भ",
+    gu: "UTR અથવા રિફંડ સંદર્ભ",
+  },
+  "UTR, receipt no., or optional note": {
+    hi: "UTR, रसीद संख्या या वैकल्पिक नोट",
+    gu: "UTR, રસીદ નં. અથવા વૈકલ્પિક નોંધ",
+  },
+  Upcoming: { hi: "आगामी", gu: "આગામી" },
+  "Upcoming tour packages": { hi: "आगामी टूर पैकेज", gu: "આગામી ટૂર પેકેજ" },
+  "Updates will appear here as bookings, cancellations, and tours are created.":
+    {
+      hi: "बुकिंग, रद्दीकरण और टूर बनने पर अपडेट यहाँ दिखाई देंगे।",
+      gu: "બુકિંગ, રદીકરણ અને ટૂર બનતાં અપડેટ્સ અહીં દેખાશે.",
+    },
+  Value: { hi: "मूल्य", gu: "મૂલ્ય" },
+  "Vehicle specifications & operational status": {
+    hi: "वाहन विवरण और परिचालन स्थिति",
+    gu: "વાહન વિગતો અને સંચાલન સ્થિતિ",
+  },
+  "View booking details": { hi: "बुकिंग विवरण देखें", gu: "બુકિંગ વિગતો જુઓ" },
+  "View cancellation details": {
+    hi: "रद्दीकरण विवरण देखें",
+    gu: "રદીકરણ વિગતો જુઓ",
+  },
+  "View full tour page": {
+    hi: "पूरा टूर पृष्ठ देखें",
+    gu: "સંપૂર્ણ ટૂર પેજ જુઓ",
+  },
+  "View ticket": { hi: "टिकट देखें", gu: "ટિકિટ જુઓ" },
+  "Which tour package?": { hi: "कौन सा टूर पैकेज?", gu: "કયું ટૂર પેકેજ?" },
+  "Your next scheduled tour packages.": {
+    hi: "आपके अगले निर्धारित टूर पैकेज।",
+    gu: "તમારા આગામી નિયત ટૂર પેકેજ.",
+  },
+  "e.g. A-One Transport Pvt Ltd": {
+    hi: "जैसे ए-वन ट्रांसपोर्ट प्रा. लि.",
+    gu: "દા.ત. એ-વન ટ્રાન્સપોર્ટ પ્રા. લિ.",
+  },
+  "e.g. A-One Travel Lines": {
+    hi: "जैसे ए-वन ट्रैवल लाइन्स",
+    gu: "દા.ત. એ-વન ટ્રાવેલ લાઇન્સ",
+  },
+  "e.g. Central Terminal / Headquarters": {
+    hi: "जैसे केंद्रीय टर्मिनल / मुख्यालय",
+    gu: "દા.ત. સેન્ટ્રલ ટર્મિનલ / મુખ્ય મથક",
+  },
+  "e.g. HQ or MAIN": { hi: "जैसे HQ या MAIN", gu: "દા.ત. HQ અથવા MAIN" },
+  "e.g. TRP-102": { hi: "जैसे TRP-102", gu: "દા.ત. TRP-102" },
+  "allocated to these bookings": {
+    hi: "इन बुकिंग के लिए आवंटित",
+    gu: "આ બુકિંગ માટે ફાળવેલ",
+  },
+  booking: { hi: "बुकिंग", gu: "બુકિંગ" },
+  fulfilled: { hi: "पूर्ण", gu: "પૂર્ણ" },
+  requests: { hi: "अनुरोध", gu: "વિનંતીઓ" },
+  "total booking": { hi: "कुल बुकिंग", gu: "કુલ બુકિંગ" },
+  "total bookings": { hi: "कुल बुकिंग", gu: "કુલ બુકિંગ" },
+  "tours created": { hi: "टूर बनाए गए", gu: "ટૂર બનાવ્યા" },
+  "AC only": { hi: "केवल एसी", gu: "ફક્ત એસી" },
+  "Active records": { hi: "सक्रिय रिकॉर्ड", gu: "સક્રિય રેકોર્ડ્સ" },
+  "Activity:": { hi: "गतिविधि:", gu: "પ્રવૃત્તિ:" },
+  "Add daily schedule stops to preview the journey here.": {
+    hi: "यात्रा का पूर्वावलोकन देखने के लिए दैनिक अनुसूची के पड़ाव जोड़ें।",
+    gu: "મુસાફરીનું પૂર્વાવલોકન જોવા માટે દૈનિક સમયપત્રકના સ્ટોપ ઉમેરો.",
+  },
+  "Add stops to your tour package to see the complete detailed sequence here.":
+    {
+      hi: "यहाँ पूरा क्रम देखने के लिए अपने टूर पैकेज में पड़ाव जोड़ें।",
+      gu: "અહીં સંપૂર્ણ ક્રમ જોવા માટે તમારા ટૂર પેકેજમાં સ્ટોપ ઉમેરો.",
+    },
+  "Add the bus vehicle details (optional).": {
+    hi: "बस वाहन का विवरण जोड़ें (वैकल्पिक)।",
+    gu: "બસ વાહનની વિગતો ઉમેરો (વૈકલ્પિક).",
+  },
+  "Admin Email:": { hi: "एडमिन ईमेल:", gu: "એડમિન ઈમેઈલ:" },
+  "Adult rate": { hi: "वयस्क किराया", gu: "પુખ્ત દર" },
+  "All bus types": { hi: "सभी बस प्रकार", gu: "બધા બસ પ્રકારો" },
+  "All durations": { hi: "सभी अवधियाँ", gu: "બધા સમયગાળા" },
+  "All months": { hi: "सभी महीने", gu: "બધા મહિના" },
+  "All packages": { hi: "सभी पैकेज", gu: "બધા પેકેજ" },
+  "Allow booking discounts": {
+    hi: "बुकिंग छूट की अनुमति दें",
+    gu: "બુકિંગ ડિસ્કાઉન્ટની મંજૂરી આપો",
+  },
+  "Already paid on these bookings": {
+    hi: "इन बुकिंग पर पहले ही भुगतान किया जा चुका है",
+    gu: "આ બુકિંગ પર પહેલેથી ચુકવણી થઈ ગઈ છે",
+  },
+  "Amenities & photos": {
+    hi: "सुविधाएं और तस्वीरें",
+    gu: "સુવિધાઓ અને ફોટા",
+  },
+  "Amount paid": { hi: "भुगतान की गई राशि", gu: "ચૂકવેલ રકમ" },
+  "Amount received (₹)": { hi: "प्राप्त राशि (₹)", gu: "મળેલ રકમ (₹)" },
+  "Apply to": { hi: "लागू करें", gu: "લાગુ કરો" },
+  "Assign bus & driver": {
+    hi: "बस और ड्राइवर सौंपें",
+    gu: "બસ અને ડ્રાઇવર સોંપો",
+  },
+  "Assigned branches": { hi: "सौंपी गई शाखाएं", gu: "સોંપેલ શાખાઓ" },
+  "At least 8 characters": {
+    hi: "कम से कम 8 अक्षर",
+    gu: "ઓછામાં ઓછા 8 અક્ષરો",
+  },
+  Availability: { hi: "उपलब्धता", gu: "ઉપલબ્ધતા" },
+  "Available seats only": { hi: "केवल उपलब्ध सीटें", gu: "ફક્ત ઉપલબ્ધ સીટો" },
+  "Available to pay now": {
+    hi: "अभी भुगतान के लिए उपलब्ध",
+    gu: "અત્યારે ચૂકવવા માટે ઉપલબ્ધ",
+  },
+  "Back to agency": { hi: "एजेंसी पर वापस जाएं", gu: "એજન્સી પર પાછા જાઓ" },
+  "Back to booking": { hi: "बुकिंग पर वापस जाएं", gu: "બુકિંગ પર પાછા જાઓ" },
+  Balance: { hi: "शेष राशि", gu: "બાકી રકમ" },
+  "Balance payment": { hi: "शेष भुगतान", gu: "બાકી ચુકવણી" },
+  "Booked at": { hi: "बुकिंग समय", gu: "બુકિંગ સમય" },
+  "Booked by": { hi: "किसने बुक किया", gu: "કોણે બુક કર્યું" },
+  "Booking and journey": {
+    hi: "बुकिंग और यात्रा",
+    gu: "બુકિંગ અને મુસાફરી",
+  },
+  "Booking and tour": { hi: "बुकिंग और टूर", gu: "બુકિંગ અને ટૂર" },
+  "Booking branch": { hi: "बुकिंग शाखा", gu: "બુકિંગ શાખા" },
+  "Booking not available": {
+    hi: "बुकिंग उपलब्ध नहीं है",
+    gu: "બુકિંગ ઉપલબ્ધ નથી",
+  },
+  "Booking number": { hi: "बुकिंग नंबर", gu: "બુકિંગ નંબર" },
+  "Brochure Text Preview": {
+    hi: "ब्रोशर टेक्स्ट पूर्वावलोकन",
+    gu: "બ્રોશર ટેક્સ્ટ પૂર્વાવલોકન",
+  },
+  "Bus Model": { hi: "बस मॉडल", gu: "બસ મોડેલ" },
+  "Bus Type": { hi: "बस प्रकार", gu: "બસ પ્રકાર" },
+  "Bus and driver": { hi: "बस और ड्राइवर", gu: "બસ અને ડ્રાઇવર" },
+  "Bus comfort": { hi: "बस सुविधा", gu: "બસ આરામ" },
+  "COPY EXISTING TOUR PACKAGE": {
+    hi: "मौजूदा टूर पैकेज कॉपी करें",
+    gu: "હાલનું ટૂર પેકેજ કોપી કરો",
+  },
+  "Cancel package": { hi: "पैकेज रद्द करें", gu: "પેકેજ રદ કરો" },
+  "Cancel request": { hi: "अनुरोध रद्द करें", gu: "વિનંતી રદ કરો" },
+  "Cancel this package?": {
+    hi: "क्या यह पैकेज रद्द करें?",
+    gu: "શું આ પેકેજ રદ કરવું છે?",
+  },
+  Cancellation: { hi: "रद्दीकरण", gu: "રદીકરણ" },
+  "Cancellation fees": { hi: "रद्दीकरण शुल्क", gu: "રદ કરવાનો ચાર્જ" },
+  "Cancelled at": { hi: "रद्द करने का समय", gu: "રદ કરવાનો સમય" },
+  "Cancelled by": { hi: "किसने रद्द किया", gu: "કોણે રદ કર્યું" },
+  "Cards view": { hi: "कार्ड दृश्य", gu: "કાર્ડ વ્યૂ" },
+  "Category fare": { hi: "श्रेणी किराया", gu: "શ્રેણી ભાડું" },
+  "Child rate": { hi: "बच्चों का किराया", gu: "બાળક દર" },
+  "Choose a rule, then recalculate the payout.": {
+    hi: "एक नियम चुनें, फिर भुगतान की पुनः गणना करें।",
+    gu: "એક નિયમ પસંદ કરો, પછી ચૂકવણીની ફરી ગણતરી કરો.",
+  },
+  "Choose another billing interval or contact sales.": {
+    hi: "अन्य बिलिंग अवधि चुनें या बिक्री टीम से संपर्क करें।",
+    gu: "અન્ય બિલિંગ અવધિ પસંદ કરો અથવા સેલ્સ ટીમનો સંપર્ક કરો.",
+  },
+  "Choose dates on the calendar.": {
+    hi: "कैलेंडर पर तिथियाँ चुनें।",
+    gu: "કેલેન્ડર પર તારીખો પસંદ કરો.",
+  },
+  "Choose each detail in order.": {
+    hi: "प्रत्येक विवरण क्रम से चुनें।",
+    gu: "દરેક વિગત ક્રમમાં પસંદ કરો.",
+  },
+  "Choose primary branch": {
+    hi: "मुख्य शाखा चुनें",
+    gu: "મુખ્ય શાખા પસંદ કરો",
+  },
+  "Choose the branches, bus, and driver used for this trip.": {
+    hi: "इस टूर के लिए शाखाएं, बस और ड्राइवर चुनें।",
+    gu: "આ ટૂર માટે શાખાઓ, બસ અને ડ્રાઇવર પસંદ કરો.",
+  },
+  "City:": { hi: "शहर:", gu: "શહેર:" },
+  "Climate Comfort": { hi: "एसी / नॉन-एसी सुविधा", gu: "એસી / નોન-એસી સગવડ" },
+  "Coach / Capacity": { hi: "कोच / क्षमता", gu: "કોચ / ક્ષમતા" },
+  "Coach Specifications": { hi: "कोच विवरण", gu: "કોચ વિગતો" },
+  "Company:": { hi: "कंपनी:", gu: "કંપની:" },
+  "Confirmed Booking": { hi: "पुष्ट बुकिंग", gu: "કન્ફર્મ બુકિંગ" },
+  "Confirmed fare value": {
+    hi: "पुष्ट किराया मूल्य",
+    gu: "કન્ફર્મ ભાડા મૂલ્ય",
+  },
+  "Contact & location": { hi: "संपर्क और स्थान", gu: "સંપર્ક અને સ્થળ" },
+  "Contact (PII Masked)": {
+    hi: "संपर्क (गोपनीयता सुरक्षित)",
+    gu: "સંપર્ક (ગોપનીયતા સુરક્ષિત)",
+  },
+  "Copied along with this tour package": {
+    hi: "इस टूर पैकेज के साथ कॉपी किया गया",
+    gu: "આ ટૂર પેકેજ સાથે કોપી કરેલ",
+  },
+  "Counter & Cash Ready": {
+    hi: "काउंटर और नकद के लिए तैयार",
+    gu: "કાઉન્ટર અને રોકડ માટે તૈયાર",
+  },
+  "Customer / lead passenger": {
+    hi: "ग्राहक / मुख्य यात्री",
+    gu: "ગ્રાહક / મુખ્ય મુસાફર",
+  },
+  "Customer Data Protected (PII Masked)": {
+    hi: "ग्राहक डेटा सुरक्षित (PII गोपनीय)",
+    gu: "ગ્રાહક ડેટા સુરક્ષિત (PII ગોપનીય)",
+  },
+  "Customer and passengers": {
+    hi: "ग्राहक और यात्री",
+    gu: "ગ્રાહક અને મુસાફરો",
+  },
+  "Customer phone": { hi: "ग्राहक का फ़ोन", gu: "ગ્રાહકનો ફોન" },
+  "Deactivate Record": {
+    hi: "रिकॉर्ड निष्क्रिय करें",
+    gu: "રેકોર્ડ નિષ્ક્રિય કરો",
+  },
+  Default: { hi: "डिफ़ॉल्ट", gu: "ડિફોલ્ટ" },
+  "Default roles": { hi: "डिफ़ॉल्ट भूमिकाएँ", gu: "ડિફોલ્ટ ભૂમિકાઓ" },
+  "Deleted records": { hi: "हटाए गए रिकॉर्ड", gu: "કાઢી નાખેલા રેકોર્ડ્સ" },
+  "Departure · IST": { hi: "प्रस्थान · IST", gu: "પ્રસ્થાન · IST" },
+  "Discount Applied": { hi: "छूट लागू", gu: "ડિસ્કાઉન્ટ લાગુ" },
+  Discounts: { hi: "छूट", gu: "ડિસ્કાઉન્ટ" },
+  "Discounts (optional)": { hi: "छूट (वैकल्पिक)", gu: "ડિસ્કાઉન્ટ (વૈકલ્પિક)" },
+  "Download & share": {
+    hi: "डाउनलोड और साझा करें",
+    gu: "ડાઉનલોડ અને શેર કરો",
+  },
+  "Duplicate tour package": {
+    hi: "टूर पैकेज की प्रतिलिपि बनाएं",
+    gu: "ટૂર પેકેજની નકલ બનાવો",
+  },
+  "Eligible refund remaining": {
+    hi: "शेष पात्र रिफंड",
+    gu: "બાકી પાત્ર રિફંડ",
+  },
+  Enlarge: { hi: "बड़ा करें", gu: "મોટું કરો" },
+  "Enlarge full preview": {
+    hi: "पूर्ण पूर्वावलोकन बड़ा करें",
+    gu: "પૂર્ણ પૂર્વાવલોકન મોટું કરો",
+  },
+  "Exact date": { hi: "सटीक तिथि", gu: "ચોક્કસ તારીખ" },
+  "FINANCE RECORD": { hi: "वित्त रिकॉर्ड", gu: "નાણાકીય રેકોર્ડ" },
+  "Fare by traveller": {
+    hi: "प्रति यात्री किराया",
+    gu: "મુસાફર દીઠ ભાડું",
+  },
+  "Fare calculation": { hi: "किराया गणना", gu: "ભાડા ગણતરી" },
+  "Fare categories": { hi: "किराया श्रेणियाँ", gu: "ભાડા શ્રેણીઓ" },
+  "Fare category": { hi: "किराया श्रेणी", gu: "ભાડા શ્રેણી" },
+  "Fetching your accessible branches...": {
+    hi: "आपकी शाखाएं लोड हो रही हैं...",
+    gu: "તમારી શાખાઓ લોડ થઈ રહી છે...",
+  },
+  "Fixed amount per seat": {
+    hi: "प्रति सीट निश्चित राशि",
+    gu: "સીટ દીઠ નિશ્ચિત રકમ",
+  },
+  "From origin (min)": { hi: "प्रारंभ से (मिनट)", gu: "મૂળ સ્થળેથી (મિનિટ)" },
+  "GST / Taxes": { hi: "जीएसटी / कर", gu: "જીએસટી / કર" },
+  "Gender / Age": { hi: "लिंग / आयु", gu: "જાતિ / ઉંમર" },
+  History: { hi: "इतिहास", gu: "ઇતિહાસ" },
+  Hotel: { hi: "होटल", gu: "હોટેલ" },
+  "ID proof": { hi: "पहचान पत्र", gu: "ઓળખપત્ર" },
+  "Isolated Tenant": { hi: "पृथक कार्यक्षेत्र", gu: "અલગ વર્કસ્પેસ" },
+  "Keep the records together.": {
+    hi: "रिकॉर्ड एक साथ रखें।",
+    gu: "રેકોર્ડ્સ એકસાથે રાખો.",
+  },
+  "Ledger log": { hi: "बहीखाता लॉग", gu: "ખાતાવહી લોગ" },
+  "Live prices": { hi: "लाइव मूल्य", gu: "લાઇવ કિંમતો" },
+  "Live selection": { hi: "लाइव चयन", gu: "લાઇવ પસંદગી" },
+  "Loading available tour packages…": {
+    hi: "उपलब्ध टूर पैकेज लोड हो रहे हैं…",
+    gu: "ઉપલબ્ધ ટૂર પેકેજ લોડ થઈ રહ્યા છે…",
+  },
+  "Loading complete details…": {
+    hi: "पूर्ण विवरण लोड हो रहा है…",
+    gu: "સંપૂર્ણ વિગતો લોડ થઈ રહી છે…",
+  },
+  "Loading tour packages…": {
+    hi: "टूर पैकेज लोड हो रहे हैं…",
+    gu: "ટૂર પેકેજ લોડ થઈ રહ્યા છે…",
+  },
+  "Loading tour statistics…": {
+    hi: "टूर के आंकड़े लोड हो रहे हैं…",
+    gu: "ટૂરના આંકડા લોડ થઈ રહ્યા છે…",
+  },
+  "Main Terminal:": { hi: "मुख्य टर्मिनल:", gu: "મુખ્ય ટર્મિનલ:" },
+  "Manage branch staff & permissions": {
+    hi: "शाखा कर्मचारी और अनुमतियाँ प्रबंधित करें",
+    gu: "શાખા સ્ટાફ અને પરવાનગીઓ સંચાલિત કરો",
+  },
+  "Manual total amount": {
+    hi: "मैनुअल कुल राशि",
+    gu: "મેન્યુઅલ કુલ રકમ",
+  },
+  "Message Preview": { hi: "संदेश पूर्वावलोकन", gu: "સંદેશ પૂર્વાવલોકન" },
+  Month: { hi: "महीना", gu: "મહિનો" },
+  "Net Realized Revenue": {
+    hi: "शुद्ध प्राप्त राजस्व",
+    gu: "ચોખ્ખી પ્રાપ્ત આવક",
+  },
+  "New price": { hi: "नया मूल्य", gu: "નવી કિંમત" },
+  "New tour packages will appear here once they are scheduled.": {
+    hi: "निर्धारित होने पर नए टूर पैकेज यहाँ दिखाई देंगे।",
+    gu: "નિયત થયા પછી નવા ટૂર પેકેજ અહીં દેખાશે.",
+  },
+  "Next: First branch": { hi: "अगला: पहली शाखा", gu: "આગળ: પ્રથમ શાખા" },
+  "No active branches are assigned to your account yet.": {
+    hi: "आपके खाते को अभी तक कोई सक्रिय शाखा नहीं सौंपी गई है।",
+    gu: "તમારા એકાઉન્ટને હજુ સુધી કોઈ સક્રિય શાખા સોંપાઈ નથી.",
+  },
+  "No bookings yet for this departure.": {
+    hi: "इस प्रस्थान के लिए अभी तक कोई बुकिंग नहीं है।",
+    gu: "આ પ્રસ્થાન માટે હજુ સુધી કોઈ બુકિંગ નથી.",
+  },
+  "No daily schedule entries added yet.": {
+    hi: "अभी तक कोई दैनिक अनुसूची प्रविष्टि नहीं जोड़ी गई है।",
+    gu: "હજુ સુધી કોઈ દૈનિક સમયપત્રક નોંધ ઉમેરાઈ નથી.",
+  },
+  "No driver assigned": {
+    hi: "कोई ड्राइवर नियुक्त नहीं है",
+    gu: "કોઈ ડ્રાઇવર સોંપાયેલ નથી",
+  },
+  "No limit": { hi: "कोई सीमा नहीं", gu: "કોઈ મર્યાદા નથી" },
+  "No matching tour packages": {
+    hi: "कोई मेल खाने वाला टूर पैकेज नहीं",
+    gu: "કોઈ મેળ ખાતું ટૂર પેકેજ નથી",
+  },
+  "No members in this role yet.": {
+    hi: "इस भूमिका में अभी तक कोई सदस्य नहीं है।",
+    gu: "આ ભૂમિકામાં હજુ સુધી કોઈ સભ્ય નથી.",
+  },
+  "No passenger details recorded.": {
+    hi: "कोई यात्री विवरण दर्ज नहीं है।",
+    gu: "કોઈ મુસાફર વિગતો નોંધાઈ નથી.",
+  },
+  "No payments recorded.": {
+    hi: "कोई भुगतान दर्ज नहीं है।",
+    gu: "કોઈ ચુકવણી નોંધાઈ નથી.",
+  },
+  "No refunds recorded.": {
+    hi: "कोई रिफंड दर्ज नहीं है।",
+    gu: "કોઈ રિફંડ નોંધાયું નથી.",
+  },
+  "No roles found": { hi: "कोई भूमिका नहीं मिली", gu: "કોઈ ભૂમિકા મળી નથી" },
+  "No schedule stops yet": {
+    hi: "अभी तक कोई अनुसूची पड़ाव नहीं",
+    gu: "હજુ સુધી કોઈ સમયપત્રક સ્ટોપ નથી",
+  },
+  "No stops added yet": {
+    hi: "अभी तक कोई पड़ाव नहीं जोड़ा गया",
+    gu: "હજુ સુધી કોઈ સ્ટોપ ઉમેરાયો નથી",
+  },
+  "No team members found": {
+    hi: "कोई टीम सदस्य नहीं मिला",
+    gu: "કોઈ ટીમ સભ્ય મળ્યો નથી",
+  },
+  "No tour packages available right now": {
+    hi: "अभी कोई टूर पैकेज उपलब्ध नहीं है",
+    gu: "અત્યારે કોઈ ટૂર પેકેજ ઉપલબ્ધ નથી",
+  },
+  "No tour packages found": {
+    hi: "कोई टूर पैकेज नहीं मिला",
+    gu: "કોઈ ટૂર પેકેજ મળ્યું નથી",
+  },
+  "No tours scheduled.": {
+    hi: "कोई टूर निर्धारित नहीं है।",
+    gu: "કોઈ ટૂર નિયત નથી.",
+  },
+  "Non-AC only": { hi: "केवल नॉन-एसी", gu: "ફક્ત નોન-એસી" },
+  "Open Workspace": { hi: "कार्यक्षेत्र खोलें", gu: "વર્કસ્પેસ ખોલો" },
+  Origin: { hi: "प्रारंभ स्थान", gu: "મૂળ સ્થળ" },
+  "Passenger Name": { hi: "यात्री का नाम", gu: "મુસાફરનું નામ" },
+  "Password updated. Sign in with your new password.": {
+    hi: "पासवर्ड बदल दिया गया है। अपने नए पासवर्ड से साइन इन करें।",
+    gu: "પાસવર્ડ બદલાઈ ગયો છે. તમારા નવા પાસવર્ડથી સાઇન ઇન કરો.",
+  },
+  "Payment and refund summary": {
+    hi: "भुगतान और रिफंड सारांश",
+    gu: "ચુકવણી અને રિફંડ સારાંશ",
+  },
+  "Payment due": { hi: "बकाया भुगतान", gu: "બાકી ચુકવણી" },
+  "Payment records": { hi: "भुगतान रिकॉर्ड", gu: "ચુકવણી રેકોર્ડ્સ" },
+  "Percentage of fare": { hi: "किराये का प्रतिशत", gu: "ભાડાની ટકાવારી" },
+  Period: { hi: "अवधि", gu: "સમયગાળો" },
+  Photos: { hi: "तस्वीरें", gu: "ફોટા" },
+  "Place:": { hi: "स्थान:", gu: "સ્થળ:" },
+  Places: { hi: "स्थान", gu: "જગ્યાઓ" },
+  "Plans are being prepared": {
+    hi: "योजनाएं तैयार की जा रही हैं",
+    gu: "યોજનાઓ તૈયાર થઈ રહી છે",
+  },
+  "Please arrive 15 minutes before departure": {
+    hi: "कृपया प्रस्थान से 15 मिनट पहले पहुँचें",
+    gu: "કૃપા કરીને પ્રસ્થાનના 15 મિનિટ પહેલાં પહોંચો",
+  },
+  "Price per person (₹)": {
+    hi: "प्रति व्यक्ति मूल्य (₹)",
+    gu: "વ્યક્તિ દીઠ કિંમત (₹)",
+  },
+  "Primary branch details": {
+    hi: "मुख्य शाखा विवरण",
+    gu: "મુખ્ય શાખા વિગતો",
+  },
+  "Public Shareable Brochure Link": {
+    hi: "सार्वजनिक साझा करने योग्य ब्रोशर लिंक",
+    gu: "જાહેર શેર કરી શકાય તેવી બ્રોશર લિંક",
+  },
+  "Public Shareable Customer Link": {
+    hi: "सार्वजनिक साझा करने योग्य ग्राहक लिंक",
+    gu: "જાહેર શેર કરી શકાય તેવી ગ્રાહક લિંક",
+  },
+  "REVIEW & SETTLE": { hi: "समीक्षा और निपटान", gu: "સમીક્ષા અને પતાવટ" },
+  "Ready to upload": { hi: "अपलोड के लिए तैयार", gu: "અપલોડ માટે તૈયાર" },
+  Received: { hi: "प्राप्त", gu: "પ્રાપ્ત" },
+  "Record balance payment": {
+    hi: "शेष भुगतान दर्ज करें",
+    gu: "બાકી ચુકવણી નોંધો",
+  },
+  Records: { hi: "रिकॉर्ड", gu: "રેકોર્ડ્સ" },
+  "Refund method": { hi: "रिफंड का तरीका", gu: "રિફંડની રીત" },
+  "Refund records": { hi: "रिफंड रिकॉर्ड", gu: "રિફંડ રેકોર્ડ્સ" },
+  "Refund to record": {
+    hi: "दर्ज करने के लिए रिफंड",
+    gu: "નોંધવા માટેનું રિફંડ",
+  },
+  "Remember me": { hi: "मुझे याद रखें", gu: "મને યાદ રાખો" },
+  "Request and review": { hi: "अनुरोध और समीक्षा", gu: "વિનંતી અને સમીક્ષા" },
+  "Request reason": { hi: "अनुरोध का कारण", gu: "વિનંતીનું કારણ" },
+  "Request status": { hi: "अनुरोध की स्थिति", gu: "વિનંતીની સ્થિતિ" },
+  "Requested at": { hi: "अनुरोध समय", gu: "વિનંતી સમય" },
+  "Requested by": { hi: "अनुरोधकर्ता", gu: "વિનંતી કરનાર" },
+  "Rest stop": { hi: "विश्राम पड़ाव", gu: "વિરામ સ્ટોપ" },
+  "Review the selected items before confirming this action.": {
+    hi: "इस कार्रवाई की पुष्टि करने से पहले चयनित आइटम की समीक्षा करें।",
+    gu: "આ ક્રિયાની પુષ્ટિ કરતા પહેલા પસંદ કરેલી વસ્તુઓની સમીક્ષા કરો.",
+  },
+  "Reviewed at": { hi: "समीक्षा समय", gu: "સમીક્ષા સમય" },
+  "Reviewed by": { hi: "समीक्षक", gu: "સમીક્ષક" },
+  "Route stop": { hi: "रूट पड़ाव", gu: "રૂટ સ્ટોપ" },
+  "SETTLEMENT RECORD": { hi: "निपटान रिकॉर्ड", gu: "પતાવટ રેકોર્ડ" },
+  "Seat arrangement": { hi: "सीट व्यवस्था", gu: "સીટ ગોઠવણી" },
+  "Select all branches": { hi: "सभी शाखाएं चुनें", gu: "બધી શાખાઓ પસંદ કરો" },
+  "Select weekdays": {
+    hi: "सप्ताह के दिन चुनें",
+    gu: "અઠવાડિયાના દિવસો પસંદ કરો",
+  },
+  "Self (our fleet)": {
+    hi: "स्वयं (हमारा बेड़ा)",
+    gu: "પોતાનું (અમારો કાફલો)",
+  },
+  "Set commission": { hi: "कमीशन तय करें", gu: "કમિશન નક્કી કરો" },
+  "Set day-specific times": {
+    hi: "दिन-विशिष्ट समय तय करें",
+    gu: "દિવસ મુજબ સમય નક્કી કરો",
+  },
+  "Settlement amount": { hi: "निपटान राशि", gu: "પતાવટ રકમ" },
+  "Share & brochure": { hi: "साझा करें और ब्रोशर", gu: "શેર અને બ્રોશર" },
+  "Single-tenant transport system": {
+    hi: "एकल-टेनेंट परिवहन प्रणाली",
+    gu: "સિંગલ-ટેનન્ટ પરિવહન સિસ્ટમ",
+  },
+  "Stop type": { hi: "पड़ाव प्रकार", gu: "સ્ટોપ પ્રકાર" },
+  "Stops you add on the left will preview here in sequence.": {
+    hi: "बाएं तरफ जोड़े गए पड़ाव यहाँ क्रम में दिखाई देंगे।",
+    gu: "ડાબી બાજુ ઉમેરેલા સ્ટોપ્સ અહીં ક્રમમાં દેખાશે.",
+  },
+  "System Setup": { hi: "सिस्टम सेटअप", gu: "સિસ્ટમ સેટઅપ" },
+  "TOUR ITINERARY PREVIEW": {
+    hi: "टूर यात्रा कार्यक्रम पूर्वावलोकन",
+    gu: "ટૂર પ્રવાસ કાર્યક્રમ પૂર્વાવલોકન",
+  },
+  "Table view": { hi: "तालिका दृश्य", gu: "ટેબલ વ્યૂ" },
+  "Takes just 2 minutes": {
+    hi: "केवल 2 मिनट लगते हैं",
+    gu: "ફક્ત 2 મિનિટ લાગે છે",
+  },
+  "This bus has no other booking on this date": {
+    hi: "इस तिथि पर इस बस की कोई अन्य बुकिंग नहीं है",
+    gu: "આ તારીખે આ બસનું અન્ય કોઈ બુકિંગ નથી",
+  },
+  "To destination (min)": {
+    hi: "गंतव्य तक (मिनट)",
+    gu: "ગંતવ્ય સુધી (મિનિટ)",
+  },
+  "Total Paid": { hi: "कुल भुगतान", gu: "કુલ ચૂકવેલ" },
+  "Total Seats": { hi: "कुल सीटें", gu: "કુલ સીટો" },
+  "Total booking amount": {
+    hi: "कुल बुकिंग राशि",
+    gu: "કુલ બુકિંગ રકમ",
+  },
+  "Total commission": { hi: "कुल कमीशन", gu: "કુલ કમિશન" },
+  "Total paid": { hi: "कुल भुगतान", gu: "કુલ ચૂકવેલ" },
+  "Tour code": { hi: "टूर कोड", gu: "ટૂર કોડ" },
+  "Tour destination": { hi: "टूर गंतव्य", gu: "ટૂર ગંતવ્ય" },
+  "Tour package discounts": {
+    hi: "टूर पैकेज छूट",
+    gu: "ટૂર પેકેજ ડિસ્કાઉન્ટ",
+  },
+  "Tours from this branch": {
+    hi: "इस शाखा से टूर",
+    gu: "આ શાખામાંથી ટૂર",
+  },
+  "Travel Dates": { hi: "यात्रा तिथियाँ", gu: "મુસાફરી તારીખો" },
+  "Trip Code": { hi: "टूर कोड", gu: "ટૂર કોડ" },
+  "Trip Type": { hi: "टूर प्रकार", gu: "ટૂર પ્રકાર" },
+  "Unlimited Scale": { hi: "असीमित विस्तार", gu: "અમર્યાદિત વિસ્તરણ" },
+  "Unpaid balance (not collected)": {
+    hi: "अवैतनिक शेष (वसूला नहीं गया)",
+    gu: "બાકી રકમ (વસૂલ કરેલ નથી)",
+  },
+  "Upload logo (PNG/JPG) — optional": {
+    hi: "लोगो अपलोड करें (PNG/JPG) — वैकल्पिक",
+    gu: "લોગો અપલોડ કરો (PNG/JPG) — વૈકલ્પિક",
+  },
+  "Used for signing in": {
+    hi: "साइन इन करने के लिए उपयोग किया जाता है",
+    gu: "સાઇન ઇન કરવા માટે વપરાય છે",
+  },
+  "Vehicle & Coach Details": {
+    hi: "वाहन और कोच विवरण",
+    gu: "વાહન અને કોચ વિગતો",
+  },
+  "Vehicle Number": { hi: "वाहन नंबर", gu: "વાહન નંબર" },
+  "Vehicle information": { hi: "वाहन जानकारी", gu: "વાહન માહિતી" },
+  "View / download ticket": {
+    hi: "टिकट देखें / डाउनलोड करें",
+    gu: "ટિકિટ જુઓ / ડાઉનલોડ કરો",
+  },
+  "View booking": { hi: "बुकिंग देखें", gu: "બુકિંગ જુઓ" },
+  "View bookings": { hi: "बुकिंग देखें", gu: "બુકિંગ જુઓ" },
+  "View fare details": { hi: "किराया विवरण देखें", gu: "ભાડાની વિગતો જુઓ" },
+  "View package": { hi: "पैकेज देखें", gu: "પેકેજ જુઓ" },
+  "View passenger details": {
+    hi: "यात्री विवरण देखें",
+    gu: "મુસાફર વિગતો જુઓ",
+  },
+  "What happened": { hi: "क्या हुआ", gu: "શું થયું" },
+  "Which dates": { hi: "कौन सी तिथियाँ", gu: "કઈ તારીખો" },
+  active: { hi: "सक्रिय", gu: "સક્રિય" },
+  bookings: { hi: "बुकिंग", gu: "બુકિંગ" },
+  tour: { hi: "टूर", gu: "ટૂર" },
+  tours: { hi: "टूर", gu: "ટૂર" },
+  day: { hi: "दिन", gu: "દિવસ" },
+  days: { hi: "दिन", gu: "દિવસ" },
+  night: { hi: "रात", gu: "રાત" },
+  nights: { hi: "रातें", gu: "રાતો" },
+  left: { hi: "शेष", gu: "બાકી" },
+  more: { hi: "और", gu: "વધુ" },
+  record: { hi: "रिकॉर्ड", gu: "રેકોર્ડ" },
+  records: { hi: "रिकॉर्ड", gu: "રેકોર્ડ્સ" },
+  year: { hi: "वर्ष", gu: "વર્ષ" },
+  years: { hi: "वर्ष", gu: "વર્ષ" },
+  yrs: { hi: "वर्ष", gu: "વર્ષ" },
+  minute: { hi: "मिनट", gu: "મિનિટ" },
+  minutes: { hi: "मिनट", gu: "મિનિટ" },
+  min: { hi: "मिनट", gu: "મિનિટ" },
+  Showing: { hi: "दिखा रहे हैं", gu: "બતાવે છે" },
+  of: { hi: "में से", gu: "માંથી" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
 
-export function translate(locale: Locale, key: string): string {
-  if (locale === "en") return key;
+const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+const GUJARATI_DIGITS = ["૦", "૧", "૨", "૩", "૪", "૫", "૬", "૭", "૮", "૯"];
+
+export function localizeDigits(text: string, locale: Locale): string {
+  if (locale === "en" || !/[0-9]/.test(text)) return text;
+  const digits = locale === "hi" ? DEVANAGARI_DIGITS : GUJARATI_DIGITS;
+  return text.replace(/[0-9]/g, (d) => digits[Number(d)] ?? d);
+}
+
+function lookupExact(locale: Locale, key: string): string | undefined {
+  if (locale === "en") return undefined;
   const curated = translations[key as TranslationKey]?.[locale];
   const normalizedEnum =
     translations[key.toUpperCase().replaceAll(" ", "_") as TranslationKey]?.[
       locale
     ];
   const generated = generatedTranslations?.[key]?.[locale];
-  return curated ?? normalizedEnum ?? generated ?? key;
+  return curated ?? normalizedEnum ?? generated;
+}
+
+const DYNAMIC_UNIT_WORDS =
+  "buses|bus|active|seats|seat|drivers|driver|bookings|booking|travelers|traveler|travellers|traveller|tours|tour|days|day|nights|night|left|selected|more|records|record|years|year|yrs|minutes|minute|min";
+
+function translateDynamicSegment(locale: Locale, segment: string): string {
+  const exact = lookupExact(locale, segment);
+  if (exact) return exact;
+
+  // "Added by Rahul" -> "<Added by> Rahul"
+  const addedBy = segment.match(/^Added by\s+(.+)$/i);
+  if (addedBy) {
+    return `${lookupExact(locale, "Added by") ?? "Added by"} ${addedBy[1]}`;
+  }
+
+  // "Selected: Standard" -> "<Selected>: Standard"
+  const selectedPrefix = segment.match(/^Selected:\s*(.+)$/i);
+  if (selectedPrefix) {
+    return `${lookupExact(locale, "Selected") ?? "Selected"}: ${translateDynamicSegment(locale, selectedPrefix[1])}`;
+  }
+
+  // "Showing 1-3 of 3 records"
+  const showingMatch = segment.match(
+    /^Showing\s+([\d,]+)\s*[–-]\s*([\d,]+)\s+of\s+([\d,]+)\s+(records?)$/i,
+  );
+  if (showingMatch) {
+    return `${lookupExact(locale, "Showing") ?? "Showing"} ${showingMatch[1]}–${showingMatch[2]} ${lookupExact(locale, "of") ?? "of"} ${showingMatch[3]} ${lookupExact(locale, showingMatch[4].toLowerCase()) ?? showingMatch[4]}`;
+  }
+
+  // "2 / 4 selected"
+  const ratioSelected = segment.match(/^([\d,]+)\s*\/\s*([\d,]+)\s+selected$/i);
+  if (ratioSelected) {
+    return `${ratioSelected[1]} / ${ratioSelected[2]} ${lookupExact(locale, "selected") ?? "selected"}`;
+  }
+
+  // "<number> <unit>" (e.g. "3 buses", "40 seats", "2 active", "10 minutes")
+  const numUnit = segment.match(
+    new RegExp(`^([\\d,.]+)\\s+(${DYNAMIC_UNIT_WORDS})$`, "i"),
+  );
+  if (numUnit) {
+    const unitKey = numUnit[2].toLowerCase();
+    const mappedUnit =
+      lookupExact(locale, unitKey) ??
+      lookupExact(
+        locale,
+        unitKey === "travellers"
+          ? "travelers"
+          : unitKey === "traveller"
+            ? "traveler"
+            : unitKey,
+      ) ??
+      numUnit[2];
+    return `${numUnit[1]} ${mappedUnit}`;
+  }
+
+  return segment;
+}
+
+export function translate(locale: Locale, key: string): string {
+  if (locale === "en") return key;
+  const exact = lookupExact(locale, key);
+  if (exact) return localizeDigits(exact, locale);
+
+  if (key.includes(" · ")) {
+    const parts = key
+      .split(" · ")
+      .map((part) => translateDynamicSegment(locale, part.trim()));
+    return localizeDigits(parts.join(" · "), locale);
+  }
+
+  return localizeDigits(translateDynamicSegment(locale, key), locale);
 }
 
 export function formatLocalizedDate(
@@ -2051,9 +3592,10 @@ export function formatLocalizedDate(
   value: Date | string | number,
   options?: Intl.DateTimeFormatOptions,
 ) {
-  return new Intl.DateTimeFormat(`${locale}-IN`, options).format(
+  const formatted = new Intl.DateTimeFormat(`${locale}-IN`, options).format(
     new Date(value),
   );
+  return localizeDigits(formatted, locale);
 }
 
 export function formatLocalizedNumber(
@@ -2061,5 +3603,8 @@ export function formatLocalizedNumber(
   value: number,
   options?: Intl.NumberFormatOptions,
 ) {
-  return new Intl.NumberFormat(`${locale}-IN`, options).format(value);
+  const formatted = new Intl.NumberFormat(`${locale}-IN`, options).format(
+    value,
+  );
+  return localizeDigits(formatted, locale);
 }

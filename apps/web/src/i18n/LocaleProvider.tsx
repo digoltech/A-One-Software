@@ -12,6 +12,7 @@ import {
   formatLocalizedDate,
   formatLocalizedNumber,
   loadGeneratedTranslations,
+  localizeDigits,
   translate,
   type Locale,
 } from "./dictionaries";
@@ -35,9 +36,10 @@ const textSources = new WeakMap<Text, string>();
 const titleSources = new WeakMap<HTMLTitleElement, string>();
 
 function translatedText(source: string, locale: Locale) {
+  if (locale === "en") return source;
   const key = source.trim().replace(/\s+/g, " ");
   const translated = translate(locale, key);
-  if (translated === key) return source;
+  if (translated === key) return localizeDigits(source, locale);
   const leading = source.match(/^\s*/)?.[0] ?? "";
   const trailing = source.match(/\s*$/)?.[0] ?? "";
   return `${leading}${translated}${trailing}`;
@@ -58,6 +60,16 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
             if (src) el.setAttribute(name, src);
           }
         });
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const textNode = node as Text;
+        const src = textSources.get(textNode);
+        if (src && textNode.nodeValue !== src) textNode.nodeValue = src;
+      }
       return;
     }
 

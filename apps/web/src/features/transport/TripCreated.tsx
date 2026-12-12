@@ -106,7 +106,7 @@ export function TripCreated({
       <div className="twiz-created-actions">
         <Link
           prefetch={false}
-          href={`/dashboard/trips/${encodeURIComponent(result.tripId)}`}
+          href={`/dashboard/tours/${encodeURIComponent(result.tripId)}`}
           className="twiz-created-cta is-red"
         >
           <Eye size={17} aria-hidden="true" />
@@ -127,7 +127,7 @@ export function TripCreated({
 
         <Link
           prefetch={false}
-          href="/dashboard/trips"
+          href="/dashboard/tours"
           className="twiz-created-cta is-white"
         >
           <ArrowLeft size={17} aria-hidden="true" />

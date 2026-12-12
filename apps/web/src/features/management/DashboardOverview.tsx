@@ -55,7 +55,7 @@ export function DashboardOverview({
     {
       title: "Manage tours",
       description: "Review departures and schedules",
-      href: "/dashboard/trips",
+      href: "/dashboard/tours",
       icon: CalendarDays,
     },
     {
@@ -126,7 +126,7 @@ export function DashboardOverview({
       value: summary?.totalTrips,
       detail: "Scheduled operations",
       icon: CalendarDays,
-      href: "/dashboard/trips",
+      href: "/dashboard/tours",
     },
   ];
   return (

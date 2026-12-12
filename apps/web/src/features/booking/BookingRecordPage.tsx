@@ -2432,7 +2432,7 @@ export function BookingRecordPage({
               {
                 label: "Tour package",
                 value: booking.trip.tripCode,
-                href: `/dashboard/trips/${booking.trip.id}`,
+                href: `/dashboard/tours/${booking.trip.id}`,
               },
             ]
           : undefined
@@ -2501,7 +2501,7 @@ export function BookingRecordPage({
                     value: (
                       <Link
                         className="text-link"
-                        href={`/dashboard/trips/${booking.trip.id}`}
+                        href={`/dashboard/tours/${booking.trip.id}`}
                       >
                         {booking.trip.tripCode}
                       </Link>

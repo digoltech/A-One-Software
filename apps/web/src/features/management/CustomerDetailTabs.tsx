@@ -211,7 +211,7 @@ export function CustomerBookingsTab({ id }: { id: string }) {
                 <div className="customer-trip-meta">
                   <Link
                     className="text-link text-xs font-semibold"
-                    href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}
+                    href={`/dashboard/tours/${encodeURIComponent(row.trip.id)}`}
                   >
                     {row.trip.tripCode}
                   </Link>

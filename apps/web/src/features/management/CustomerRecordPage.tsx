@@ -11,17 +11,23 @@ import {
   Search,
   Ticket,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import {
   deleteCustomer,
   getCustomer,
   getCustomerBookings,
+  getFinancePayments,
+  recordBookingPayment,
   type CustomerBooking,
   type CustomerRecord,
+  type FinanceMethod,
+  type FinancePaymentRow,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
+import { CustomSelect } from "../../ui/CustomSelect";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import {
   formatCompactRupees,
@@ -48,7 +54,12 @@ export function CustomerRecordPage({ id }: { id: string }) {
   const locale = useLocale();
   const { user } = useAuth();
   const canManage = Boolean(
-    user?.agencyId && user.permissions.includes("booking:create"),
+    user?.role === "SUPER_ADMIN" ||
+    user?.permissions.includes("booking:create"),
+  );
+  const canCollectPayment = Boolean(
+    user?.role === "SUPER_ADMIN" ||
+    user?.permissions.includes("finance:payment"),
   );
 
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
@@ -64,6 +75,16 @@ export function CustomerRecordPage({ id }: { id: string }) {
 
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const [collectOpen, setCollectOpen] = useState(false);
+  const [dueBookings, setDueBookings] = useState<FinancePaymentRow[]>([]);
+  const [selectedDueId, setSelectedDueId] = useState("");
+  const [collectAmount, setCollectAmount] = useState("");
+  const [collectMethod, setCollectMethod] = useState<FinanceMethod>("CASH");
+  const [collectRef, setCollectRef] = useState("");
+  const [collectLoading, setCollectLoading] = useState(false);
+  const [collectSaving, setCollectSaving] = useState(false);
+  const [collectError, setCollectError] = useState("");
 
   const downloadRef = useRef<HTMLDivElement>(null);
 
@@ -156,6 +177,77 @@ export function CustomerRecordPage({ id }: { id: string }) {
       );
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function openCollectDue() {
+    if (!customer) return;
+    setCollectOpen(true);
+    setCollectLoading(true);
+    setCollectError("");
+    try {
+      const bookingIds = new Set(bookings.map((b) => b.id));
+      const res = await getFinancePayments({
+        search: customer.phone || bookings[0]?.pnr || "",
+        dueStatus: "due",
+        limit: 50,
+      });
+      const matched = res.data.filter(
+        (row) =>
+          row.balance > 0 &&
+          (bookingIds.size === 0 || bookingIds.has(row.bookingId)),
+      );
+      setDueBookings(matched);
+      const first = matched[0];
+      if (first) {
+        setSelectedDueId(first.bookingId);
+        setCollectAmount(String(first.balance));
+      } else {
+        setSelectedDueId("");
+        setCollectAmount(String(customer.dueAmount ?? 0));
+      }
+      setCollectRef("");
+    } catch (cause) {
+      setCollectError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to load pending bookings",
+      );
+    } finally {
+      setCollectLoading(false);
+    }
+  }
+
+  async function submitCollectDue(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedDueId || collectSaving) return;
+    const amountNum = Number(collectAmount);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      setCollectError(t("Enter a valid payment amount."));
+      return;
+    }
+    setCollectSaving(true);
+    setCollectError("");
+    try {
+      await recordBookingPayment(selectedDueId, {
+        amount: amountNum,
+        method: collectMethod,
+        reference: collectRef.trim() || undefined,
+      });
+      const [customerRes, bookingsRes] = await Promise.all([
+        getCustomer(customerId),
+        getCustomerBookings(customerId, { page: 1, limit: 50 }),
+      ]);
+      setCustomer(customerRes);
+      setBookings(bookingsRes.data);
+      setBookingsTotal(bookingsRes.meta.total);
+      setCollectOpen(false);
+    } catch (cause) {
+      setCollectError(
+        cause instanceof Error ? cause.message : "Unable to record payment",
+      );
+    } finally {
+      setCollectSaving(false);
     }
   }
 
@@ -284,6 +376,18 @@ export function CustomerRecordPage({ id }: { id: string }) {
 
                   <div className="customer-summary-item">
                     <span className="customer-summary-label">
+                      {t("Total travelers")}
+                    </span>
+                    <span className="customer-summary-value">
+                      {bookings.reduce(
+                        (sum, b) => sum + b.passengers.length,
+                        0,
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="customer-summary-item">
+                    <span className="customer-summary-label">
                       {t("Total amount")}
                     </span>
                     <span className="customer-summary-value">
@@ -386,6 +490,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
                       <tr>
                         <th>{t("PNR")}</th>
                         <th>{t("Tour package")}</th>
+                        <th>{t("Travelers")}</th>
                         <th>{t("Amount")}</th>
                       </tr>
                     </thead>
@@ -404,6 +509,38 @@ export function CustomerRecordPage({ id }: { id: string }) {
                             {booking.trip.route.source} →{" "}
                             {booking.trip.route.destination}
                           </td>
+                          <td data-label={t("Travelers")}>
+                            <div style={{ display: "grid", gap: "2px" }}>
+                              <strong>
+                                {booking.passengers.length}{" "}
+                                {booking.passengers.length === 1
+                                  ? t("traveler")
+                                  : t("travelers")}
+                              </strong>
+                              {booking.passengers.length > 0 && (
+                                <span
+                                  style={{
+                                    fontSize: "12px",
+                                    color: "var(--muted, #6b7280)",
+                                  }}
+                                >
+                                  {booking.passengers
+                                    .map((p) => {
+                                      const full =
+                                        `${p.firstName} ${p.lastName}`.trim();
+                                      const meta = [
+                                        p.age != null ? `${p.age}` : "",
+                                        p.gender || "",
+                                      ]
+                                        .filter(Boolean)
+                                        .join(", ");
+                                      return meta ? `${full} (${meta})` : full;
+                                    })
+                                    .join(" · ")}
+                                </span>
+                              )}
+                            </div>
+                          </td>
                           <td
                             data-label={t("Amount")}
                             className="customers-amount-cell"
@@ -421,10 +558,24 @@ export function CustomerRecordPage({ id }: { id: string }) {
             <aside className="customer-actions-card">
               <h2>{t("What's next?")}</h2>
 
+              {(customer.dueAmount ?? 0) > 0 && canCollectPayment && (
+                <button
+                  type="button"
+                  className="customer-action-pill is-primary"
+                  onClick={() => void openCollectDue()}
+                >
+                  <Wallet size={16} aria-hidden="true" />
+                  <span>
+                    {t("Collect due")} (
+                    {formatExactRupees(customer.dueAmount ?? 0)})
+                  </span>
+                </button>
+              )}
+
               {canManage && (
                 <Link
                   href="/dashboard/bookings/new"
-                  className="customer-action-pill is-primary"
+                  className={`customer-action-pill ${(customer.dueAmount ?? 0) > 0 && canCollectPayment ? "" : "is-primary"}`}
                 >
                   <Ticket size={16} aria-hidden="true" />
                   <span>{t("New booking")}</span>
@@ -471,6 +622,153 @@ export function CustomerRecordPage({ id }: { id: string }) {
             </aside>
           </div>
         )
+      )}
+
+      {collectOpen && customer && (
+        <div
+          className="customer-delete-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="collect-due-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !collectSaving) {
+              setCollectOpen(false);
+            }
+          }}
+        >
+          <form
+            className="customer-delete-dialog"
+            style={{ textAlign: "left", maxWidth: "420px", width: "100%" }}
+            onSubmit={(e) => void submitCollectDue(e)}
+          >
+            <div>
+              <h3 id="collect-due-title">{t("Collect remaining payment")}</h3>
+              <p>
+                {t("Total due")}:{" "}
+                <strong>{formatExactRupees(customer.dueAmount ?? 0)}</strong>
+              </p>
+            </div>
+
+            {collectError && (
+              <div className="state-message state-error" role="alert">
+                {collectError}
+              </div>
+            )}
+
+            {collectLoading ? (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "13px",
+                }}
+              >
+                <LoaderCircle size={16} className="spin" aria-hidden="true" />
+                <span>{t("Loading…")}</span>
+              </div>
+            ) : dueBookings.length === 0 ? (
+              <p className="customers-subtitle">
+                {t("No pending due bookings found.")}
+              </p>
+            ) : (
+              <div style={{ display: "grid", gap: "12px", width: "100%" }}>
+                <label className="customer-editor-field">
+                  <span className="customer-field-caption">{t("Booking")}</span>
+                  <CustomSelect
+                    value={selectedDueId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedDueId(nextId);
+                      const picked = dueBookings.find(
+                        (row) => row.bookingId === nextId,
+                      );
+                      if (picked) setCollectAmount(String(picked.balance));
+                    }}
+                  >
+                    {dueBookings.map((row) => (
+                      <option key={row.bookingId} value={row.bookingId}>
+                        {row.pnr} · {formatExactRupees(row.balance)} due
+                      </option>
+                    ))}
+                  </CustomSelect>
+                </label>
+
+                <label className="customer-editor-field">
+                  <span className="customer-field-caption">
+                    {t("Amount (₹)")}
+                  </span>
+                  <div className="customer-input-shell">
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      value={collectAmount}
+                      onChange={(e) => setCollectAmount(e.target.value)}
+                    />
+                  </div>
+                </label>
+
+                <label className="customer-editor-field">
+                  <span className="customer-field-caption">
+                    {t("Payment method")}
+                  </span>
+                  <CustomSelect
+                    value={collectMethod}
+                    onChange={(e) =>
+                      setCollectMethod(e.target.value as FinanceMethod)
+                    }
+                  >
+                    <option value="CASH">{t("Cash")}</option>
+                    <option value="UPI">{t("UPI")}</option>
+                    <option value="BANK_TRANSFER">{t("Bank transfer")}</option>
+                    <option value="CARD">{t("Card")}</option>
+                    <option value="OTHER">{t("Other")}</option>
+                  </CustomSelect>
+                </label>
+
+                <label className="customer-editor-field">
+                  <span className="customer-field-caption">
+                    {t("Reference")} ({t("optional")})
+                  </span>
+                  <div className="customer-input-shell">
+                    <input
+                      type="text"
+                      maxLength={200}
+                      placeholder={t("UPI / receipt reference")}
+                      value={collectRef}
+                      onChange={(e) => setCollectRef(e.target.value)}
+                    />
+                  </div>
+                </label>
+              </div>
+            )}
+
+            <div className="customer-delete-actions">
+              {dueBookings.length > 0 && !collectLoading && (
+                <button
+                  type="submit"
+                  className="customers-primary-btn"
+                  disabled={collectSaving || !selectedDueId}
+                >
+                  <Wallet size={15} aria-hidden="true" />
+                  <span>
+                    {collectSaving ? t("Loading…") : t("Record payment")}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="customer-delete-keep-btn"
+                disabled={collectSaving}
+                onClick={() => setCollectOpen(false)}
+              >
+                {t("Cancel")}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {confirmRemoveOpen && (

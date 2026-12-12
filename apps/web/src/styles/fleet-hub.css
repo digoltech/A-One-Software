@@ -329,7 +329,7 @@
 .fleet-reset-btn {
   min-height: 38px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 9px;
   border: 1px solid #e4d8d5;
   background: #faf5f4;
   color: #b42318;

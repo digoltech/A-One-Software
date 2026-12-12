@@ -244,7 +244,7 @@ export function CancellationDetailModal({
                 value={
                   trip ? (
                     <Link
-                      href={`/dashboard/trips/${encodeURIComponent(trip.id)}`}
+                      href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
                     >
                       {trip.tripCode}
                     </Link>

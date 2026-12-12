@@ -305,7 +305,7 @@
 .deactivate-modal-actions .button,
 .deactivate-modal-actions button {
   min-height: 42px;
-  border-radius: 999px;
+  border-radius: 9px;
 }
 
 .deactivate-loading-state {

@@ -45,81 +45,83 @@ publicShareRouter.get(
         );
       }
 
-      const booking = await prisma.booking.findUnique({
-        where: { pnr },
-        include: {
-          agency: {
-            select: {
-              name: true,
-              email: true,
-              phone: true,
-              address: true,
-              city: true,
-              state: true,
-              logoUrl: true,
-              brandColor: true,
-            },
-          },
-          trip: {
-            include: {
-              branch: {
-                select: {
-                  name: true,
-                  phone: true,
-                  address: true,
-                  city: true,
+      const [booking, company] = await Promise.all([
+        prisma.booking.findUnique({
+          where: { pnr },
+          include: {
+            trip: {
+              include: {
+                branch: {
+                  select: {
+                    name: true,
+                    phone: true,
+                    address: true,
+                    city: true,
+                  },
                 },
-              },
-              route: {
-                select: {
-                  name: true,
-                  source: true,
-                  destination: true,
+                route: {
+                  select: {
+                    name: true,
+                    source: true,
+                    destination: true,
+                  },
                 },
-              },
-              bus: {
-                select: {
-                  busNumber: true,
-                  registrationNumber: true,
-                  busType: true,
-                  climate: true,
-                  make: true,
-                  model: true,
-                  totalSeats: true,
-                  operatorName: true,
+                bus: {
+                  select: {
+                    busNumber: true,
+                    registrationNumber: true,
+                    busType: true,
+                    climate: true,
+                    make: true,
+                    model: true,
+                    totalSeats: true,
+                    operatorName: true,
+                  },
                 },
-              },
-              itinerary: {
-                orderBy: { sequence: "asc" },
-                select: {
-                  sequence: true,
-                  title: true,
-                  place: true,
-                  city: true,
-                  dayNumber: true,
-                  visitDate: true,
-                  arrivalTime: true,
-                  departureTime: true,
-                  overnight: true,
-                  notes: true,
-                  kind: true,
+                itinerary: {
+                  orderBy: { sequence: "asc" },
+                  select: {
+                    sequence: true,
+                    title: true,
+                    place: true,
+                    city: true,
+                    dayNumber: true,
+                    visitDate: true,
+                    arrivalTime: true,
+                    departureTime: true,
+                    overnight: true,
+                    notes: true,
+                    kind: true,
+                  },
                 },
               },
             },
-          },
-          passengers: {
-            select: {
-              firstName: true,
-              lastName: true,
-              age: true,
-              gender: true,
-              phone: true,
-              email: true,
-              seatName: true,
+            passengers: {
+              select: {
+                firstName: true,
+                lastName: true,
+                age: true,
+                gender: true,
+                phone: true,
+                email: true,
+                seatName: true,
+              },
             },
           },
-        },
-      });
+        }),
+        prisma.companyProfile.findUnique({
+          where: { id: "default" },
+          select: {
+            name: true,
+            email: true,
+            phone: true,
+            address: true,
+            city: true,
+            state: true,
+            logoUrl: true,
+          },
+        }),
+      ]);
 
       if (!booking) {
         return sendError(
@@ -189,7 +191,7 @@ publicShareRouter.get(
           taxRate: booking.taxRate,
           totalAmount: booking.totalAmount,
           createdAt: booking.createdAt,
-          agency: booking.agency,
+          agency: company ? { ...company, brandColor: null } : null,
           branch: branch ?? booking.trip?.branch ?? null,
           trip: booking.trip
             ? {
@@ -239,80 +241,82 @@ publicShareRouter.get(
         );
       }
 
-      const trip = await prisma.trip.findFirst({
-        where: {
-          OR: [{ tripCode }, { id: tripCode }],
-          deletedAt: null,
-        },
-        include: {
-          agency: {
-            select: {
-              name: true,
-              email: true,
-              phone: true,
-              address: true,
-              city: true,
-              state: true,
-              logoUrl: true,
-              brandColor: true,
+      const [trip, company] = await Promise.all([
+        prisma.trip.findFirst({
+          where: {
+            OR: [{ tripCode }, { id: tripCode }],
+            deletedAt: null,
+          },
+          include: {
+            branch: {
+              select: {
+                name: true,
+                phone: true,
+                address: true,
+                city: true,
+              },
+            },
+            route: {
+              select: {
+                name: true,
+                source: true,
+                destination: true,
+              },
+            },
+            bus: {
+              select: {
+                busNumber: true,
+                registrationNumber: true,
+                busType: true,
+                climate: true,
+                make: true,
+                model: true,
+                totalSeats: true,
+                operatorName: true,
+              },
+            },
+            itinerary: {
+              orderBy: { sequence: "asc" },
+              select: {
+                sequence: true,
+                title: true,
+                place: true,
+                city: true,
+                dayNumber: true,
+                visitDate: true,
+                arrivalTime: true,
+                departureTime: true,
+                overnight: true,
+                notes: true,
+                kind: true,
+              },
+            },
+            prices: {
+              select: {
+                label: true,
+                amount: true,
+                amountType: true,
+                kind: true,
+                basis: true,
+                audience: true,
+                details: true,
+              },
             },
           },
-          branch: {
-            select: {
-              name: true,
-              phone: true,
-              address: true,
-              city: true,
-            },
+        }),
+        prisma.companyProfile.findUnique({
+          where: { id: "default" },
+          select: {
+            name: true,
+            email: true,
+            phone: true,
+            address: true,
+            city: true,
+            state: true,
+            logoUrl: true,
           },
-          route: {
-            select: {
-              name: true,
-              source: true,
-              destination: true,
-            },
-          },
-          bus: {
-            select: {
-              busNumber: true,
-              registrationNumber: true,
-              busType: true,
-              climate: true,
-              make: true,
-              model: true,
-              totalSeats: true,
-              operatorName: true,
-            },
-          },
-          itinerary: {
-            orderBy: { sequence: "asc" },
-            select: {
-              sequence: true,
-              title: true,
-              place: true,
-              city: true,
-              dayNumber: true,
-              visitDate: true,
-              arrivalTime: true,
-              departureTime: true,
-              overnight: true,
-              notes: true,
-              kind: true,
-            },
-          },
-          prices: {
-            select: {
-              label: true,
-              amount: true,
-              amountType: true,
-              kind: true,
-              basis: true,
-              audience: true,
-              details: true,
-            },
-          },
-        },
-      });
+        }),
+      ]);
 
       if (!trip) {
         return sendError(response, 404, "NOT_FOUND", "Trip not found");
@@ -358,7 +362,7 @@ publicShareRouter.get(
           capacity: trip.capacity,
           fare: trip.fare,
           currency: "INR",
-          agency: trip.agency,
+          agency: company ? { ...company, brandColor: null } : null,
           branch: trip.branch,
           route: trip.route,
           bus: trip.bus,

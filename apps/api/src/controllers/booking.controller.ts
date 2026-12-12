@@ -151,6 +151,7 @@ const passengerInputSchema = z.object({
   email: z.string().email().optional().or(z.literal("")),
   documentType: z.string().optional(),
   documentReference: z.string().optional(),
+  seatName: z.string().trim().max(20).optional(),
   categoryPriceId: id.optional(),
 });
 
@@ -158,6 +159,8 @@ const tourBookingPayload = z.object({
   tripId: id,
   holdToken: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
+  customerName: z.string().trim().max(160).optional(),
+  customerPhone: z.string().trim().max(25).optional(),
   discountType: z.enum(["FIXED", "PERCENTAGE"]).optional(),
   discountValue: z.number().min(0).optional(),
   couponCode: z.string().trim().max(80).optional(),

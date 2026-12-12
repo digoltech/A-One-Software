@@ -13,9 +13,15 @@ import {
 import "../../styles/operators-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
 
-export function OperatorAddPage() {
+export function OperatorAddPage({ returnTo }: { returnTo?: string } = {}) {
   const router = useRouter();
   const t = useTranslations();
+
+  const safeReturnTo =
+    returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "";
+  const backHref = safeReturnTo || "/dashboard/operators";
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -72,7 +78,17 @@ export function OperatorAddPage() {
         pan: pan.trim().toUpperCase() || undefined,
         notes: notes || undefined,
       });
-      router.push(`/dashboard/operators/${encodeURIComponent(created.id)}`);
+      if (safeReturnTo) {
+        try {
+          sessionStorage.setItem("aone_bus_form_created_operator", created.id);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      router.push(
+        safeReturnTo ||
+          `/dashboard/operators/${encodeURIComponent(created.id)}`,
+      );
       router.refresh();
     } catch (cause) {
       setError(
@@ -87,7 +103,7 @@ export function OperatorAddPage() {
       <div className="operators-header-row">
         <div className="operators-title-wrap">
           <Link
-            href="/dashboard/operators"
+            href={backHref}
             className="operators-back-circle"
             aria-label={t("Back to list")}
           >
@@ -283,7 +299,7 @@ export function OperatorAddPage() {
             <Check size={16} aria-hidden="true" />
             <span>{busy ? t("Loading…") : t("Save")}</span>
           </button>
-          <Link href="/dashboard/operators" className="operators-cancel-pill">
+          <Link href={backHref} className="operators-cancel-pill">
             {t("Cancel")}
           </Link>
         </div>

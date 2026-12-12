@@ -52,7 +52,7 @@ export type WorkspaceNavItem = {
 export const mobilePrimaryPaths = [
   "/dashboard/home",
   "/dashboard/bookings",
-  "/dashboard/trips",
+  "/dashboard/tours",
   "/dashboard/finance",
 ];
 
@@ -69,7 +69,7 @@ const navGroups: { label: string; items: WorkspaceNavItem[] }[] = [
       },
       {
         label: "Tours",
-        path: "/dashboard/trips",
+        path: "/dashboard/tours",
         icon: Bus,
         permission: "trip:read",
       },
@@ -136,7 +136,8 @@ export function getWorkspaceNavigation(user: AuthUser | null) {
       items: group.items
         .filter(
           (item) =>
-            (item.path !== "/dashboard/branches" ||
+            ((item.path !== "/dashboard/branches" &&
+              item.path !== "/dashboard/team") ||
               user?.role === "ADMIN" ||
               user?.role === "AGENCY_ADMIN" ||
               user?.role === "SUPER_ADMIN") &&

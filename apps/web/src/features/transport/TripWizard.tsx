@@ -711,13 +711,16 @@ export function TripWizard({
   const selectedBus = buses.find((b) => b.id === draft.busId);
   const selectedDriver = drivers.find((d) => d.id === draft.driverId);
 
-  const findInUseTripForBus = (busId: string): Trip | undefined => {
+  const findInUseTrip = (
+    kind: "bus" | "driver",
+    id: string,
+  ): Trip | undefined => {
     const today = todayInIndia();
     const dStart = draft.travelDate;
     const dEnd = draft.returnDate || draft.travelDate;
     return existingTrips.find((t) => {
       if (tripId && t.id === tripId) return false;
-      if (t.bus?.id !== busId) return false;
+      if (kind === "bus" ? t.bus?.id !== id : t.driver?.id !== id) return false;
       if (t.status === "CANCELLED" || t.status === "COMPLETED") return false;
       const tStart = t.travelDate.slice(0, 10);
       const tEnd = (t.returnDate || t.travelDate).slice(0, 10);
@@ -727,6 +730,9 @@ export function TripWizard({
       return tEnd >= today;
     });
   };
+  const findInUseTripForBus = (busId: string) => findInUseTrip("bus", busId);
+  const findInUseTripForDriver = (driverId: string) =>
+    findInUseTrip("driver", driverId);
 
   const selectBus = (busId: string) => {
     setError("");
@@ -1266,7 +1272,7 @@ export function TripWizard({
       if (onSaved) {
         onSaved(saved);
       } else if (tripId) {
-        router.push(`/dashboard/trips/${saved.id}`);
+        router.push(`/dashboard/tours/${saved.id}`);
         router.refresh();
       } else {
         if (draftId) await completeTripDraft(draftId, saved.id);
@@ -1321,7 +1327,7 @@ export function TripWizard({
         },
       });
       router.push(
-        `/dashboard/trips?draftSaved=${encodeURIComponent(saved.tripCode)}`,
+        `/dashboard/tours?draftSaved=${encodeURIComponent(saved.tripCode)}`,
       );
     } catch (cause) {
       setError(
@@ -1384,9 +1390,9 @@ export function TripWizard({
             aria-label={step > 1 ? "Previous step" : "Back to tour packages"}
             onClick={() => {
               if (step > 1) goToStep(step - 1);
-              else if (tripId) router.push(`/dashboard/trips/${tripId}`);
+              else if (tripId) router.push(`/dashboard/tours/${tripId}`);
               else if (onCancel) onCancel();
-              else router.push("/dashboard/trips");
+              else router.push("/dashboard/tours");
             }}
           >
             <ArrowLeft size={18} />
@@ -1403,7 +1409,7 @@ export function TripWizard({
         {tripId ? (
           <Link
             prefetch={false}
-            href={`/dashboard/trips/${encodeURIComponent(tripId)}`}
+            href={`/dashboard/tours/${encodeURIComponent(tripId)}`}
             className="twiz-cancel-btn"
           >
             <X size={15} />
@@ -1592,6 +1598,81 @@ export function TripWizard({
               )}
             </label>
 
+            <div className="twiz-grid-3">
+              <label className="twiz-field">
+                <span className="twiz-field-label">
+                  Start date <RequiredMark required />
+                </span>
+                <div className="twiz-input-wrap">
+                  <Calendar
+                    size={16}
+                    className="twiz-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    required
+                    type="date"
+                    name="travelDate"
+                    min={!tripId ? todayInIndia() : undefined}
+                    className={`twiz-control has-left-icon ${issueFor("travelDate") ? "is-invalid" : ""}`}
+                    value={draft.travelDate}
+                    onChange={(e) => setField("travelDate", e.target.value)}
+                  />
+                </div>
+                {issueFor("travelDate") && (
+                  <span className="twiz-field-error">
+                    {issueFor("travelDate")}
+                  </span>
+                )}
+              </label>
+
+              <label className="twiz-field">
+                <span className="twiz-field-label">End date (optional)</span>
+                <div className="twiz-input-wrap">
+                  <Calendar
+                    size={16}
+                    className="twiz-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="date"
+                    name="returnDate"
+                    min={draft.travelDate}
+                    className={`twiz-control has-left-icon ${issueFor("returnDate") ? "is-invalid" : ""}`}
+                    value={draft.returnDate}
+                    onChange={(e) => setField("returnDate", e.target.value)}
+                  />
+                </div>
+                {issueFor("returnDate") && (
+                  <span className="twiz-field-error">
+                    {issueFor("returnDate")}
+                  </span>
+                )}
+              </label>
+
+              <label className="twiz-field">
+                <span className="twiz-field-label">Duration (auto)</span>
+                <input
+                  readOnly
+                  tabIndex={-1}
+                  aria-label="Calculated tour duration"
+                  className="twiz-control"
+                  value={(() => {
+                    const days = Number(
+                      draft.durationDays ||
+                        (draft.travelDate
+                          ? countTourDays(draft.travelDate, draft.returnDate)
+                          : "0"),
+                    );
+                    if (!days) return "";
+                    const nights = Math.max(0, days - 1);
+                    return `${days} ${days === 1 ? "Day" : "Days"} / ${nights} ${nights === 1 ? "Night" : "Nights"}`;
+                  })()}
+                  placeholder="Auto-calculated"
+                />
+              </label>
+            </div>
+
             <div className="twiz-grid-2">
               <label className="twiz-field">
                 <span className="twiz-field-label">Bus (optional)</span>
@@ -1676,12 +1757,25 @@ export function TripWizard({
                   }}
                 >
                   <option value="">Select driver (optional)</option>
-                  {availableDrivers.map((driver) => (
-                    <option key={driver.id} value={driver.id}>
-                      {driver.firstName} {driver.lastName} ·{" "}
-                      {driver.operator?.name || "Self"}
-                    </option>
-                  ))}
+                  {availableDrivers.map((driver) => {
+                    const inUseTrip = findInUseTripForDriver(driver.id);
+                    const isDisabled = Boolean(
+                      inUseTrip && driver.id !== draft.driverId,
+                    );
+                    return (
+                      <option
+                        key={driver.id}
+                        value={driver.id}
+                        disabled={isDisabled}
+                      >
+                        {driver.firstName} {driver.lastName} ·{" "}
+                        {driver.operator?.name || "Self"}
+                        {isDisabled && inUseTrip
+                          ? ` · In use (${inUseTrip.tripCode})`
+                          : ""}
+                      </option>
+                    );
+                  })}
                   <option value="__add_new__">+ Add new driver</option>
                 </CustomSelect>
                 {selectedDriver && (
@@ -1697,81 +1791,6 @@ export function TripWizard({
                       : ""}
                   </span>
                 )}
-              </label>
-            </div>
-
-            <div className="twiz-grid-3">
-              <label className="twiz-field">
-                <span className="twiz-field-label">
-                  Start date <RequiredMark required />
-                </span>
-                <div className="twiz-input-wrap">
-                  <Calendar
-                    size={16}
-                    className="twiz-input-icon"
-                    aria-hidden="true"
-                  />
-                  <input
-                    required
-                    type="date"
-                    name="travelDate"
-                    min={!tripId ? todayInIndia() : undefined}
-                    className={`twiz-control has-left-icon ${issueFor("travelDate") ? "is-invalid" : ""}`}
-                    value={draft.travelDate}
-                    onChange={(e) => setField("travelDate", e.target.value)}
-                  />
-                </div>
-                {issueFor("travelDate") && (
-                  <span className="twiz-field-error">
-                    {issueFor("travelDate")}
-                  </span>
-                )}
-              </label>
-
-              <label className="twiz-field">
-                <span className="twiz-field-label">End date (optional)</span>
-                <div className="twiz-input-wrap">
-                  <Calendar
-                    size={16}
-                    className="twiz-input-icon"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="date"
-                    name="returnDate"
-                    min={draft.travelDate}
-                    className={`twiz-control has-left-icon ${issueFor("returnDate") ? "is-invalid" : ""}`}
-                    value={draft.returnDate}
-                    onChange={(e) => setField("returnDate", e.target.value)}
-                  />
-                </div>
-                {issueFor("returnDate") && (
-                  <span className="twiz-field-error">
-                    {issueFor("returnDate")}
-                  </span>
-                )}
-              </label>
-
-              <label className="twiz-field">
-                <span className="twiz-field-label">Duration (auto)</span>
-                <input
-                  readOnly
-                  tabIndex={-1}
-                  aria-label="Calculated tour duration"
-                  className="twiz-control"
-                  value={(() => {
-                    const days = Number(
-                      draft.durationDays ||
-                        (draft.travelDate
-                          ? countTourDays(draft.travelDate, draft.returnDate)
-                          : "0"),
-                    );
-                    if (!days) return "";
-                    const nights = Math.max(0, days - 1);
-                    return `${days} ${days === 1 ? "Day" : "Days"} / ${nights} ${nights === 1 ? "Night" : "Nights"}`;
-                  })()}
-                  placeholder="Auto-calculated"
-                />
               </label>
             </div>
           </>
@@ -2361,7 +2380,7 @@ export function TripWizard({
                 onClick={async () => {
                   if (draftId) await deleteTripDraft(draftId);
                   if (onCancel) onCancel();
-                  else router.push("/dashboard/trips");
+                  else router.push("/dashboard/tours");
                 }}
               >
                 Discard

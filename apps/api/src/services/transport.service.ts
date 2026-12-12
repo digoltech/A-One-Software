@@ -223,7 +223,12 @@ function handleUnique(error: unknown): never {
 
 export async function listBuses(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds = scopedListBranchIds(context, query.branchId);
+  const branchIds =
+    query.operatorId && query.operatorId !== "self"
+      ? query.branchId
+        ? [query.branchId]
+        : []
+      : scopedListBranchIds(context, query.branchId);
   const where: Prisma.BusWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(status(query.status) ? { status: status(query.status) } : {}),
@@ -340,6 +345,7 @@ export async function getBus(context: AuthContext, id: string) {
   });
   if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Bus not found");
   if (
+    !data.operatorId &&
     !canAccessAssignedBranches(
       context,
       undefined,
@@ -836,7 +842,12 @@ export async function updateOperator(
 
 export async function listDrivers(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds = scopedListBranchIds(context, query.branchId);
+  const branchIds =
+    query.operatorId && query.operatorId !== "self"
+      ? query.branchId
+        ? [query.branchId]
+        : []
+      : scopedListBranchIds(context, query.branchId);
   const expiryCutoff = new Date(Date.now() + 90 * 86_400_000);
   const andConditions: Prisma.DriverWhereInput[] = [];
   if (branchIds.length) {
@@ -937,6 +948,7 @@ export async function getDriver(context: AuthContext, id: string) {
   });
   if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Driver not found");
   if (
+    !data.operatorId &&
     !canAccessAssignedBranches(
       context,
       undefined,
@@ -2119,7 +2131,7 @@ export async function createTrip(
       entityType: "tour",
       entityId: created.id,
       label: created.tripCode,
-      path: `/dashboard/trips/${created.id}`,
+      path: `/dashboard/tours/${created.id}`,
     });
     return created;
   } catch (error) {

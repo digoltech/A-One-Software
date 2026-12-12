@@ -252,7 +252,7 @@ export default function BranchProfilePage() {
             <article className="branch-detail-card">
               <div className="branch-detail-card-head">
                 <h2>Tours from this branch</h2>
-                <Link href="/dashboard/trips" className="branch-detail-link">
+                <Link href="/dashboard/tours" className="branch-detail-link">
                   All tours <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
@@ -261,7 +261,7 @@ export default function BranchProfilePage() {
                   {trips.map((trip) => (
                     <Link
                       key={trip.id}
-                      href={`/dashboard/trips/${trip.id}`}
+                      href={`/dashboard/tours/${trip.id}`}
                       className="branch-detail-item"
                     >
                       <span className="branch-detail-item-icon">
