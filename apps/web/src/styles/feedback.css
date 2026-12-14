@@ -150,7 +150,9 @@
   width: 42px;
   height: 42px;
   margin: 0 0 10px !important;
-  border-radius: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
   background: #203e49;
   color: white !important;
   font-size: 13px !important;

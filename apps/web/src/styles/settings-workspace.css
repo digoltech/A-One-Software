@@ -72,7 +72,9 @@
   }
 }
 @media (max-width: 400px) {
-  .settings-tour-card .button { width: 100%; }
+  .settings-tour-card .button {
+    width: 100%;
+  }
 }
 .settings-page .ui-preferences {
   width: 100%;
@@ -116,11 +118,22 @@
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
-.ui-preference-footer p { margin: 0; }
-.ui-preference-footer .button { display: inline-flex; align-items: center; gap: 8px; }
+.ui-preference-footer p {
+  margin: 0;
+}
+.ui-preference-footer .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 @media (max-width: 680px) {
-  .ui-preference-footer { align-items: flex-start; flex-direction: column; }
-  .ui-preferences .preference-row { align-items: flex-start; }
+  .ui-preference-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ui-preferences .preference-row {
+    align-items: flex-start;
+  }
 }
 .settings-hero.profile-hero {
   display: block;
@@ -349,6 +362,25 @@ html[data-font-size="large"]
   .app-shell
   :is(p, label, input, select, textarea, button, td, th) {
   font-size: max(15px, 1rem);
+}
+html[data-font-size="largest"] .app-shell {
+  font-size: 19px;
+  zoom: 1.06;
+}
+html[data-font-size="largest"]
+  .app-shell
+  :is(
+    .settings-field,
+    .preference-row,
+    .notice-master small,
+    .settings-field-label
+  ) {
+  font-size: 17px;
+}
+html[data-font-size="largest"]
+  .app-shell
+  :is(p, label, input, select, textarea, button, td, th) {
+  font-size: max(17px, 1.1rem);
 }
 html[data-contrast="high"] .app-shell {
   --muted: #42545b;
