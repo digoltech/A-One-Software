@@ -35,6 +35,7 @@ import {
 import { sendRegistrationConfirmation } from "../services/email.service.js";
 import { environment } from "../config/env.js";
 import { startLoginMfa } from "../services/account-security.service.js";
+import { findProfileAvatar } from "../services/profile.service.js";
 
 const loginSchema = z.object({
   email: z
@@ -391,7 +392,7 @@ export async function changePassword(request: Request, response: Response) {
   }
 }
 
-export function me(request: Request, response: Response) {
+export async function me(request: Request, response: Response) {
   if (!request.auth)
     return sendError(
       response,
@@ -399,7 +400,16 @@ export function me(request: Request, response: Response) {
       "UNAUTHENTICATED",
       "Authentication is required",
     );
-  return response.json({ success: true, data: toSafeUser(request.auth) });
+  const avatar = await findProfileAvatar(request.auth.userId);
+  return response.json({
+    success: true,
+    data: {
+      ...toSafeUser(request.auth),
+      avatarUrl: avatar
+        ? `/api/auth/profile/avatar/${encodeURIComponent(request.auth.userId)}?v=${avatar.mtimeMs}`
+        : null,
+    },
+  });
 }
 
 export async function resendVerification(request: Request, response: Response) {

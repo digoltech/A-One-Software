@@ -243,6 +243,7 @@ export function SettingsSecurityPanel({
         });
         setMfaMethod(null);
         setChallenge(null);
+        setMfaPassword("");
         setNotice("Two-step security turned off.");
       } else {
         const res = await accountSecurityAction<{ recoveryCodes?: string[] }>(
@@ -255,6 +256,7 @@ export function SettingsSecurityPanel({
         );
         setMfaMethod(selectedMethod);
         setChallenge(null);
+        setMfaPassword("");
         if (res?.recoveryCodes?.length) {
           setRecoveryCodes(res.recoveryCodes);
         }
@@ -616,7 +618,7 @@ export function SettingsSecurityPanel({
           className="settings-card"
           onSubmit={(e) => void handleSubmitMfa(e)}
         >
-          {!mfaMethod && (
+          {!mfaMethod && !challenge && (
             <div className="settings-field-group">
               <span className="settings-field-label">
                 {t("Where to get code")}
@@ -646,95 +648,114 @@ export function SettingsSecurityPanel({
             </div>
           )}
 
-          {!challenge && (
-            <div className="settings-field-group">
-              <label className="settings-field-label" htmlFor="sec-mfa-pwd">
-                {t("Confirm with password")}
-              </label>
-              <div className="settings-input-wrap">
-                <Lock
-                  size={17}
-                  className="settings-input-icon"
-                  aria-hidden="true"
-                />
-                <input
-                  id="sec-mfa-pwd"
-                  type="password"
-                  className="settings-input"
-                  value={mfaPassword}
-                  onChange={(e) => setMfaPassword(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-
-          {!mfaMethod && selectedMethod === "AUTHENTICATOR" && (
+          {!challenge ? (
             <>
-              <ol
-                style={{
-                  margin: 0,
-                  paddingLeft: "18px",
-                  fontSize: "13px",
-                  lineHeight: 1.75,
-                  color: "#2f2624",
-                  fontWeight: 600,
-                }}
-              >
-                <li>{t("Open Google Authenticator app on phone")}</li>
-                <li>{t("Scan the QR below")}</li>
-                <li>{t("Enter the 6-digit code shown in app")}</li>
-              </ol>
+              <div className="settings-field-group">
+                <label className="settings-field-label" htmlFor="sec-mfa-pwd">
+                  {t("Confirm with password")}
+                </label>
+                <div className="settings-input-wrap">
+                  <Lock
+                    size={17}
+                    className="settings-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="sec-mfa-pwd"
+                    type="password"
+                    className="settings-input"
+                    value={mfaPassword}
+                    onChange={(e) => setMfaPassword(e.target.value)}
+                  />
+                </div>
+              </div>
 
-              <div className="settings-qr-box">
-                {challenge?.qr ? (
-                  <>
-                    <img src={challenge.qr} alt="Authenticator QR" />
-                    {challenge.secret && <code>{challenge.secret}</code>}
-                  </>
-                ) : (
-                  <>
-                    <QrCode size={24} aria-hidden="true" />
-                    <span>{t("QR code here")}</span>
-                  </>
-                )}
+              {selectedMethod === "EMAIL" && !mfaMethod && (
+                <div className="settings-info-banner">
+                  <Mail size={16} aria-hidden="true" />
+                  <span>
+                    {t(
+                      "If you pick Email code, code arrives on your email, valid for 10 minutes",
+                    )}
+                  </span>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {!mfaMethod && selectedMethod === "AUTHENTICATOR" ? (
+                <>
+                  <ol
+                    style={{
+                      margin: 0,
+                      paddingLeft: "18px",
+                      fontSize: "13px",
+                      lineHeight: 1.75,
+                      color: "#2f2624",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <li>{t("Open Google Authenticator app on phone")}</li>
+                    <li>{t("Scan the QR below")}</li>
+                    <li>{t("Enter the 6-digit code shown in app")}</li>
+                  </ol>
+
+                  <div className="settings-qr-box">
+                    {challenge.qr ? (
+                      <>
+                        <img src={challenge.qr} alt="Authenticator QR" />
+                        {challenge.secret && <code>{challenge.secret}</code>}
+                      </>
+                    ) : (
+                      <>
+                        <QrCode size={24} aria-hidden="true" />
+                        <span>{t("QR code here")}</span>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="settings-info-banner">
+                  <Mail size={16} aria-hidden="true" />
+                  <span>
+                    {t(
+                      "If you pick Email code, code arrives on your email, valid for 10 minutes",
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <div
+                className="settings-otp-grid"
+                aria-label="6-digit verification code"
+              >
+                {otpDigits.map((digit, index) => (
+                  <input
+                    key={index}
+                    ref={(el) => {
+                      otpRefs.current[index] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className={`settings-otp-box${digit ? " is-filled" : ""}`}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Backspace" &&
+                        !otpDigits[index] &&
+                        index > 0
+                      ) {
+                        otpRefs.current[index - 1]?.focus();
+                      }
+                    }}
+                    aria-label={`Digit ${index + 1}`}
+                  />
+                ))}
               </div>
             </>
           )}
-
-          <div
-            className="settings-otp-grid"
-            aria-label="6-digit verification code"
-          >
-            {otpDigits.map((digit, index) => (
-              <input
-                key={index}
-                ref={(el) => {
-                  otpRefs.current[index] = el;
-                }}
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                className={`settings-otp-box${digit ? " is-filled" : ""}`}
-                value={digit}
-                onChange={(e) => handleOtpChange(index, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Backspace" && !otpDigits[index] && index > 0) {
-                    otpRefs.current[index - 1]?.focus();
-                  }
-                }}
-                aria-label={`Digit ${index + 1}`}
-              />
-            ))}
-          </div>
-
-          <div className="settings-info-banner">
-            <Mail size={16} aria-hidden="true" />
-            <span>
-              {t(
-                "If you pick Email code, code arrives on your email, valid for 10 minutes",
-              )}
-            </span>
-          </div>
 
           {error && (
             <p className="settings-feedback is-error" role="alert">
@@ -752,14 +773,38 @@ export function SettingsSecurityPanel({
             </div>
           )}
 
-          <button
-            type="submit"
-            className="settings-primary-full"
-            disabled={busy.startsWith("mfa")}
-          >
-            <Shield size={16} aria-hidden="true" />
-            <span>{mfaMethod ? t("Turn off") : t("Turn on")}</span>
-          </button>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <button
+              type="submit"
+              className="settings-primary-full"
+              style={{ flex: 1 }}
+              disabled={busy.startsWith("mfa")}
+            >
+              <Shield size={16} aria-hidden="true" />
+              <span>
+                {!challenge
+                  ? selectedMethod === "AUTHENTICATOR" && !mfaMethod
+                    ? t("Continue")
+                    : t("Send code")
+                  : mfaMethod
+                    ? t("Turn off")
+                    : t("Turn on")}
+              </span>
+            </button>
+            {challenge && (
+              <button
+                type="button"
+                className="settings-secondary-btn"
+                onClick={() => {
+                  setChallenge(null);
+                  setOtpDigits(["", "", "", "", "", ""]);
+                  setError("");
+                }}
+              >
+                {t("Back")}
+              </button>
+            )}
+          </div>
 
           <p className="settings-helper-center">
             {t("You can turn it off later from here by entering a code")}

@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from "express";
+import express, { Router, type Request, type Response } from "express";
 import {
   acceptInvitationController,
   accessibleBranches,
@@ -37,6 +37,8 @@ import {
   changeEmailRequest,
   profile,
   saveProfile,
+  serveAvatar,
+  uploadAvatar,
 } from "../controllers/profile.controller.js";
 
 export const authRouter = Router();
@@ -61,6 +63,16 @@ authRouter.post("/select-branch", authenticate, chooseActiveBranch);
 authRouter.put("/walkthrough", authenticate, saveWalkthroughOutcome);
 authRouter.get("/profile", authenticate, profile);
 authRouter.patch("/profile", authenticate, saveProfile);
+authRouter.post(
+  "/profile/avatar",
+  authenticate,
+  express.raw({
+    type: ["image/jpeg", "image/png", "image/webp"],
+    limit: "5mb",
+  }),
+  uploadAvatar,
+);
+authRouter.get("/profile/avatar/:userId", serveAvatar);
 authRouter.get("/security", authenticate, accountSecurityStatus);
 const securityAction = (action: string) => (req: Request, res: Response) => {
   req.params.action = action;

@@ -1,3 +1,5 @@
+import { apiUrl } from "../auth/services/api-client";
+
 export class AdminRequestError extends Error {
   constructor(
     message: string,
@@ -11,19 +13,16 @@ export async function adminRequest<T = Record<string, never>>(
   body?: unknown,
   method?: string,
 ): Promise<T> {
-  const response = await fetch(
-    (process.env.NEXT_PUBLIC_API_URL ?? "") + "/api/super-admin/auth" + path,
-    {
-      method: method ?? (body === undefined ? "GET" : "POST"),
-      credentials: "include",
-      cache: "no-store",
-      headers: {
-        "X-Auth-Realm": "ADMIN",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  const response = await fetch(`${apiUrl}/api/super-admin/auth${path}`, {
+    method: method ?? (body === undefined ? "GET" : "POST"),
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      "X-Auth-Realm": "ADMIN",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
-  );
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
   const payload = await response.json();
   if (!response.ok || !payload.success)
     throw new AdminRequestError(

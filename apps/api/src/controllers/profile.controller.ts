@@ -2,9 +2,11 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { sendError } from "../utils/api-response.js";
 import {
+  findProfileAvatar,
   getProfile,
   isEmailConflict,
   requestEmailChange,
+  saveProfileAvatar,
   updateProfile,
 } from "../services/profile.service.js";
 
@@ -41,6 +43,37 @@ function handleError(response: Response, error: unknown) {
         ? error.message
         : "Unable to update profile",
   );
+}
+
+export async function uploadAvatar(request: Request, response: Response) {
+  try {
+    return response.json({
+      success: true,
+      data: await saveProfileAvatar(
+        request.auth!.userId,
+        String(request.headers["content-type"] ?? "")
+          .split(";")[0]
+          .trim(),
+        request.body,
+      ),
+    });
+  } catch (error) {
+    return handleError(response, error);
+  }
+}
+
+export async function serveAvatar(request: Request, response: Response) {
+  try {
+    const userId = String(request.params.userId ?? "");
+    const avatar = await findProfileAvatar(userId);
+    if (!avatar) {
+      return sendError(response, 404, "NOT_FOUND", "Avatar not found");
+    }
+    response.setHeader("Cache-Control", "public, max-age=300");
+    return response.sendFile(avatar.filePath);
+  } catch (error) {
+    return handleError(response, error);
+  }
 }
 
 export async function profile(request: Request, response: Response) {
@@ -83,12 +116,15 @@ export async function changeEmailRequest(request: Request, response: Response) {
       "Enter a valid email and your current password",
     );
   try {
+    const origin = request.get("origin");
+    const webUrl = origin && /^https?:\/\//i.test(origin) ? origin : undefined;
     return response.json({
       success: true,
       data: await requestEmailChange(
         request.auth!,
         parsed.data.email,
         parsed.data.password,
+        webUrl,
       ),
     });
   } catch (error) {

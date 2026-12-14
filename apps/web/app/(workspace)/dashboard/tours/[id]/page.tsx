@@ -119,19 +119,17 @@ function adultAndChildRates(trip: TripDetail) {
   return { adult, child };
 }
 
-function discountSummary(trip: TripDetail): string {
+function discountLines(trip: TripDetail): string[] {
   const discounts = (trip.prices ?? []).filter((p) => p.kind === "DISCOUNT");
-  if (!discounts.length) return "No discount";
-  return discounts
-    .map((d) => {
-      const val =
-        d.amountType === "PERCENTAGE"
-          ? `${Number(d.amount)}%`
-          : `₹${Number(d.amount).toLocaleString("en-IN")}`;
-      const name = d.label?.trim() || d.audience?.trim();
-      return name ? `${name}: ${val}` : val;
-    })
-    .join(" · ");
+  if (!discounts.length) return ["No discount"];
+  return discounts.map((d) => {
+    const val =
+      d.amountType === "PERCENTAGE"
+        ? `${Number(d.amount)}%`
+        : `₹${Number(d.amount).toLocaleString("en-IN")}`;
+    const name = d.label?.trim() || d.audience?.trim();
+    return name ? `${name}: ${val}` : val;
+  });
 }
 
 function primaryCustomer(row: BookingRecord) {
@@ -733,14 +731,14 @@ export default function TripDetailPage() {
           <div className="tview-sub-footer">
             <button
               type="button"
-              className="twiz-btn-next"
+              className="button button-destructive"
               onClick={() => setCancelConfirmOpen(true)}
             >
               Cancel package
             </button>
             <button
               type="button"
-              className="twiz-btn-back"
+              className="button button-secondary"
               onClick={() => setViewMode("overview")}
             >
               Keep it
@@ -774,14 +772,7 @@ export default function TripDetailPage() {
               <div className="tview-modal-actions">
                 <button
                   type="button"
-                  className="twiz-action-pill is-danger"
-                  style={{
-                    minHeight: 42,
-                    padding: "0 20px",
-                    border: "1px solid #d60a22",
-                    background: "#ffffff",
-                    color: "#c8102e",
-                  }}
+                  className="button button-destructive"
                   disabled={cancelling}
                   onClick={() => void confirmCancellation()}
                 >
@@ -790,7 +781,7 @@ export default function TripDetailPage() {
                 </button>
                 <button
                   type="button"
-                  className="twiz-btn-back"
+                  className="button button-secondary"
                   disabled={cancelling}
                   onClick={() => setCancelConfirmOpen(false)}
                 >
@@ -877,7 +868,11 @@ export default function TripDetailPage() {
               </div>
               <div className="tview-info-item">
                 <span>Discount</span>
-                <strong>{discountSummary(trip)}</strong>
+                <strong style={{ display: "grid", gap: "3px" }}>
+                  {discountLines(trip).map((line, idx) => (
+                    <span key={idx}>{line}</span>
+                  ))}
+                </strong>
               </div>
               <div className="tview-info-item">
                 <span>Bus</span>

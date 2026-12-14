@@ -87,7 +87,7 @@
   align-items: center;
 }
 
-.routes-search-box svg {
+.routes-search-box > svg {
   position: absolute;
   left: 16px;
   color: #847471;

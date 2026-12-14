@@ -30,7 +30,10 @@ export function VerifyEmailView({
   } | null>(null);
 
   useEffect(() => {
-    if (!initialEmail) {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+
+    if (!initialEmail && !token) {
       getCurrentUser()
         .then((user) => {
           if (user?.email) setEmail(user.email);
@@ -39,8 +42,6 @@ export function VerifyEmailView({
         .catch(() => undefined);
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("token");
     if (!token || attempted.current) return;
     attempted.current = true;
     window.history.replaceState(null, "", "/auth/verify-email");

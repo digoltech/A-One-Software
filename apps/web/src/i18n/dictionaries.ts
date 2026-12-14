@@ -3492,6 +3492,14 @@ export const translations = {
   min: { hi: "मिनट", gu: "મિનિટ" },
   Showing: { hi: "दिखा रहे हैं", gu: "બતાવે છે" },
   of: { hi: "में से", gu: "માંથી" },
+  "Today's sales": { hi: "आज की बिक्री", gu: "આજનું વેચાણ" },
+  "Pending collection": { hi: "बकाया वसूली", gu: "બાકી વસૂલાત" },
+  "Cancellation requests": { hi: "रद्दीकरण अनुरोध", gu: "રદ કરવાની વિનંતીઓ" },
+  "Pending approval": { hi: "स्वीकृति लंबित", gu: "મંજૂરી બાકી" },
+  "Confirmed value": { hi: "पुष्ट राशि", gu: "પુષ્ટ રકમ" },
+  "Pending balance": { hi: "बकाया राशि", gu: "બાકી રકમ" },
+  "New tour package": { hi: "नया टूर पैकेज", gu: "નવું ટૂર પેકેજ" },
+  Tickets: { hi: "टिकट", gu: "ટિકિટ" },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
@@ -3517,7 +3525,7 @@ function lookupExact(locale: Locale, key: string): string | undefined {
 }
 
 const DYNAMIC_UNIT_WORDS =
-  "buses|bus|active|seats|seat|drivers|driver|bookings|booking|travelers|traveler|travellers|traveller|tours|tour|days|day|nights|night|left|selected|more|records|record|years|year|yrs|minutes|minute|min";
+  "buses|bus|active|seats|seat|drivers|driver|bookings|booking|customers|customer|travelers|traveler|travellers|traveller|tours|tour|days|day|nights|night|left|selected|more|records|record|years|year|yrs|minutes|minute|min";
 
 function translateDynamicSegment(locale: Locale, segment: string): string {
   const exact = lookupExact(locale, segment);

@@ -121,7 +121,7 @@
   align-items: center;
 }
 
-.fleet-search-box svg {
+.fleet-search-box > svg {
   position: absolute;
   left: 16px;
   color: #847471;

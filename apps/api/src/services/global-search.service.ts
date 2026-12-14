@@ -67,10 +67,7 @@ export async function searchWorkspace(context: AuthContext, input: string) {
   const tokens = [...new Set(query.split(/\s+/).filter(Boolean))].slice(0, 8);
   if (query.length < 2 || !tokens.length) return [];
 
-  const agencyScope =
-    context.role === "SUPER_ADMIN"
-      ? {}
-      : { agencyId: context.agencyId ?? "__missing__" };
+  const agencyScope = {};
   const branchConditions = branchScope(context);
   const digits = query.replace(/\D/g, "");
   const hasPhoneSearch = digits.length >= 7;
@@ -86,7 +83,6 @@ export async function searchWorkspace(context: AuthContext, input: string) {
             FROM "BookingPassenger" p
             JOIN "Booking" b ON b.id = p."bookingId"
             WHERE (p.phone ILIKE ${`%${digits}%`} OR p.phone ILIKE ${`%${query}%`})
-              ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND b."agencyId" = ${context.agencyId ?? "__missing__"}`}
               ${isBranchScoped(context) ? Prisma.sql`AND b."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}
             ORDER BY b."createdAt" DESC
             LIMIT ${MAX_CANDIDATES_PER_KIND}
@@ -98,7 +94,6 @@ export async function searchWorkspace(context: AuthContext, input: string) {
           FROM "BookingPassenger" p
           JOIN "Booking" b ON b.id = p."bookingId"
           WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
-            ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND b."agencyId" = ${context.agencyId ?? "__missing__"}`}
             ${isBranchScoped(context) ? Prisma.sql`AND b."branchId" = ${context.branchId ?? "__missing__"}` : Prisma.empty}
           ORDER BY b."createdAt" DESC
           LIMIT ${MAX_CANDIDATES_PER_KIND}
@@ -107,14 +102,9 @@ export async function searchWorkspace(context: AuthContext, input: string) {
         const phoneIds = phoneMatches.map((row) => row.id);
         const rows = await prisma.booking.findMany({
           where: {
-            ...(context.role === "SUPER_ADMIN"
-              ? {}
-              : {
-                  agencyId: context.agencyId ?? "__missing__",
-                  ...(isBranchScoped(context)
-                    ? { branchId: context.branchId ?? "__missing__" }
-                    : {}),
-                }),
+            ...(isBranchScoped(context)
+              ? { branchId: context.branchId ?? "__missing__" }
+              : {}),
             AND: allTokens(tokens, (token) => ({
               OR: [
                 { pnr: contains(token) },
@@ -239,7 +229,6 @@ export async function searchWorkspace(context: AuthContext, input: string) {
           select: {
             id: true,
             tripCode: true,
-            type: true,
             travelDate: true,
             route: { select: { source: true, destination: true, name: true } },
           },
@@ -249,7 +238,7 @@ export async function searchWorkspace(context: AuthContext, input: string) {
         .then((rows) =>
           rows.map((trip) => ({
             id: trip.id,
-            kind: trip.type === "TOUR" ? "Tour package" : "Normal trip",
+            kind: "Tour package",
             title: trip.tripCode,
             detail: `${trip.route.source} → ${trip.route.destination} · ${trip.travelDate.toISOString().slice(0, 10)}`,
             href: `/dashboard/tours/${trip.id}`,
@@ -409,7 +398,6 @@ export async function searchWorkspace(context: AuthContext, input: string) {
             FROM "Driver" d
             WHERE d."deletedAt" IS NULL
               AND (d.phone ILIKE ${`%${digits}%`} OR d.phone ILIKE ${`%${query}%`})
-              ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND d."agencyId" = ${context.agencyId ?? "__missing__"}`}
               ${driverPhoneBranchScope}
             ORDER BY d."updatedAt" DESC
             LIMIT ${MAX_CANDIDATES_PER_KIND}
@@ -421,7 +409,6 @@ export async function searchWorkspace(context: AuthContext, input: string) {
           FROM "Driver" d
           WHERE d."deletedAt" IS NULL
             AND regexp_replace(d.phone, '[^0-9]', '', 'g') LIKE ${`%${digits}%`}
-            ${context.role === "SUPER_ADMIN" ? Prisma.empty : Prisma.sql`AND d."agencyId" = ${context.agencyId ?? "__missing__"}`}
             ${driverPhoneBranchScope}
           ORDER BY d."updatedAt" DESC
           LIMIT ${MAX_CANDIDATES_PER_KIND}

@@ -1,4 +1,3 @@
-
 export type Interval = "monthly" | "yearly";
 export type Plan = {
   id: string;
@@ -62,24 +61,23 @@ export type Authorization = {
   razorpay_subscription_id: string;
   razorpay_signature: string;
 };
+import { apiUrl } from "../auth/services/api-client";
+
 export async function billingRequest<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api${path}`,
-    {
-      credentials: "include",
-      cache: "no-store",
-      ...(body === undefined
-        ? {}
-        : {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }),
-    },
-  );
+  const response = await fetch(`${apiUrl}/api${path}`, {
+    credentials: "include",
+    cache: "no-store",
+    ...(body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
   const result = await response.json();
   if (!response.ok || !result.success)
     throw new Error(result.error?.message ?? "Unable to load billing");

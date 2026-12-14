@@ -87,7 +87,7 @@
   align-items: center;
 }
 
-.branches-search-box svg {
+.branches-search-box > svg {
   position: absolute;
   left: 16px;
   color: #847471;

@@ -201,8 +201,12 @@ export function WorkspaceDashboard({
               <span className="home-kpi-label">
                 <Translate text={card.label} />
               </span>
-              <strong className="home-kpi-value">{card.value}</strong>
-              <span className="home-kpi-subtext">{card.subtext}</span>
+              <strong className="home-kpi-value">
+                <Translate text={card.value} />
+              </strong>
+              <span className="home-kpi-subtext">
+                <Translate text={card.subtext} />
+              </span>
             </>
           );
           if (card.href) {

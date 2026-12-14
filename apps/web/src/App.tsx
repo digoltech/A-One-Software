@@ -46,6 +46,7 @@ import { useAuth } from "./features/auth/components/AuthProvider";
 import { WalkthroughController } from "./features/walkthrough/WalkthroughController";
 import {
   getAccessibleBranches,
+  resolveAssetUrl,
   searchWorkspace,
   selectActiveBranch,
   type AccessibleBranch,
@@ -891,7 +892,20 @@ export function Shell({ children }: { children: ReactNode }) {
                 onClick={() => setMobileOpen(false)}
               >
                 <span className="sidebar-user-avatar" aria-hidden="true">
-                  {userInitials}
+                  {user?.avatarUrl ? (
+                    <img
+                      src={resolveAssetUrl(user.avatarUrl)}
+                      alt=""
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        borderRadius: "inherit",
+                      }}
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </span>
               </Link>
               <div className="sidebar-user-info">
@@ -1047,8 +1061,23 @@ export function Shell({ children }: { children: ReactNode }) {
                         className="profile-dropdown-avatar"
                         aria-hidden="true"
                       >
-                        {user.firstName?.[0]}
-                        {user.lastName?.[0]}
+                        {user.avatarUrl ? (
+                          <img
+                            src={resolveAssetUrl(user.avatarUrl)}
+                            alt=""
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              borderRadius: "inherit",
+                            }}
+                          />
+                        ) : (
+                          <>
+                            {user.firstName?.[0]}
+                            {user.lastName?.[0]}
+                          </>
+                        )}
                       </span>
                       <span className="profile-dropdown-eyebrow">
                         <Translate text={"Signed in as"} />

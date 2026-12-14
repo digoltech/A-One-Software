@@ -23,6 +23,9 @@ export function LanguageSelector({ className = "" }: { className?: string }) {
     }
     document.cookie = `digol_locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     document.documentElement.lang = next;
+    window.dispatchEvent(
+      new CustomEvent("digol-locale-change", { detail: next }),
+    );
     router.refresh();
   }
 

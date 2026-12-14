@@ -35,6 +35,8 @@ import {
   deactivateBusById,
   deactivateDriverById,
   updateBus,
+  updateDriver,
+  updateOperator,
   uploadBusPhoto,
   type Bus,
   type Operator,
@@ -61,6 +63,7 @@ import { DeactivateRecordModal } from "../management/DeactivateRecordModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
+import { packOperatorMeta, parseOperatorMeta } from "./operator-formatters";
 
 export function OperatorProfile({ name }: { name: string }) {
   const t = useTranslations();
@@ -275,10 +278,18 @@ export function OperatorProfile({ name }: { name: string }) {
       const activeDrivers = drivers.filter(
         (driver) => driver.status === "ACTIVE",
       );
+      const nextNotes = packOperatorMeta({
+        ...parseOperatorMeta(operator?.notes),
+        paused: true,
+      });
       await Promise.all([
         ...activeBuses.map((bus) => deactivateBusById(bus.id)),
         ...activeDrivers.map((driver) => deactivateDriverById(driver.id)),
+        ...(!isSelf ? [updateOperator(name, { notes: nextNotes })] : []),
       ]);
+      if (!isSelf) {
+        setOperator((prev) => (prev ? { ...prev, notes: nextNotes } : prev));
+      }
       setBuses((rows) => rows.map((bus) => ({ ...bus, status: "INACTIVE" })));
       setDrivers((rows) =>
         rows.map((driver) => ({ ...driver, status: "INACTIVE" })),
@@ -294,6 +305,51 @@ export function OperatorProfile({ name }: { name: string }) {
       setSavingId(null);
     }
   }
+
+  async function activateOperatorFleet() {
+    setSavingId(name);
+    setError("");
+    try {
+      const inactiveBuses = buses.filter((bus) => bus.status !== "ACTIVE");
+      const inactiveDrivers = drivers.filter(
+        (driver) => driver.status !== "ACTIVE",
+      );
+      const nextNotes = packOperatorMeta({
+        ...parseOperatorMeta(operator?.notes),
+        paused: false,
+      });
+      await Promise.all([
+        ...inactiveBuses.map((bus) => updateBus(bus.id, { status: "ACTIVE" })),
+        ...inactiveDrivers.map((driver) =>
+          updateDriver(driver.id, { status: "ACTIVE" }),
+        ),
+        ...(!isSelf ? [updateOperator(name, { notes: nextNotes })] : []),
+      ]);
+      if (!isSelf) {
+        setOperator((prev) => (prev ? { ...prev, notes: nextNotes } : prev));
+      }
+      setBuses((rows) => rows.map((bus) => ({ ...bus, status: "ACTIVE" })));
+      setDrivers((rows) =>
+        rows.map((driver) => ({ ...driver, status: "ACTIVE" })),
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to activate operator fleet",
+      );
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  const hasActiveFleet =
+    buses.some((bus) => bus.status === "ACTIVE") ||
+    drivers.some((driver) => driver.status === "ACTIVE");
+  const isOperatorInactive =
+    !isSelf &&
+    (parseOperatorMeta(operator?.notes).paused ||
+      ((buses.length > 0 || drivers.length > 0) && !hasActiveFleet));
 
   const updatedRecords = [
     ...buses.map((record) => ({
@@ -328,8 +384,14 @@ export function OperatorProfile({ name }: { name: string }) {
           <div className="bus-detail-title-copy">
             <div className="bus-detail-title-row">
               <h1>{operatorName}</h1>
-              <span className="bus-detail-status is-active">
-                {isSelf ? t("Own Fleet") : t("Fleet Operator")}
+              <span
+                className={`bus-detail-status ${isOperatorInactive ? "is-inactive" : "is-active"}`}
+              >
+                {isSelf
+                  ? t("Own Fleet")
+                  : isOperatorInactive
+                    ? t("Inactive")
+                    : t("Fleet Operator")}
               </span>
             </div>
             <p>
@@ -383,7 +445,18 @@ export function OperatorProfile({ name }: { name: string }) {
             !loading &&
             (user?.role === "SUPER_ADMIN" ||
               user?.role === "AGENCY_ADMIN" ||
-              user?.permissions.includes("bus:update")) && (
+              user?.permissions.includes("bus:update")) &&
+            (isOperatorInactive ? (
+              <button
+                type="button"
+                className="bus-detail-secondary-btn"
+                disabled={savingId !== null}
+                onClick={() => void activateOperatorFleet()}
+              >
+                <Power size={14} aria-hidden="true" />
+                <span>{t("Activate")}</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 className="bus-detail-secondary-btn"
@@ -393,7 +466,7 @@ export function OperatorProfile({ name }: { name: string }) {
                 <Ban size={14} aria-hidden="true" />
                 <span>{t("Deactivate")}</span>
               </button>
-            )}
+            ))}
           {!isSelf &&
             !loading &&
             (user?.role === "SUPER_ADMIN" ||

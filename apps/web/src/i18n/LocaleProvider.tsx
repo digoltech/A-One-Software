@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useCallback,
+  useState,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -230,7 +231,26 @@ export function LocaleProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const activeLocale = pathname === "/" ? "en" : locale;
+  const [override, setOverride] = useState<{
+    base: Locale;
+    next: Locale;
+  } | null>(null);
+
+  useEffect(() => {
+    const onLocaleChange = (event: Event) => {
+      const next = (event as CustomEvent<Locale>).detail;
+      if (next === "en" || next === "hi" || next === "gu") {
+        setOverride({ base: locale, next });
+      }
+    };
+    window.addEventListener("digol-locale-change", onLocaleChange);
+    return () =>
+      window.removeEventListener("digol-locale-change", onLocaleChange);
+  }, [locale]);
+
+  const effectiveLocale =
+    override && override.base === locale ? override.next : locale;
+  const activeLocale = pathname === "/" ? "en" : effectiveLocale;
 
   useEffect(() => {
     document.documentElement.lang = activeLocale;
