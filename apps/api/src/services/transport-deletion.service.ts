@@ -3,7 +3,6 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
-import { isAgencyOwner } from "@traos/shared/team-access";
 import { deletionData, restoreData } from "./soft-delete.service.js";
 
 export type DeletionResource =
@@ -52,17 +51,6 @@ function authorize(context: AuthContext, resource: DeletionResource) {
     !context.permissions.includes(permissions[resource])
   )
     fail(403, "FORBIDDEN", "You do not have permission to delete this record");
-  if (
-    (resource === "routes" || resource === "stops") &&
-    !isAgencyOwner(context.role)
-  )
-    fail(
-      403,
-      "FORBIDDEN",
-      "Only agency owners can delete shared routes and stops",
-    );
-  if (resource === "operators" && !isAgencyOwner(context.role))
-    fail(403, "FORBIDDEN", "Only agency owners can remove shared operators");
 }
 export async function buildDeletionPlan(
   context: AuthContext,

@@ -809,15 +809,10 @@ export async function selectActiveBranch(
   const isGlobal =
     ["SUPER_ADMIN", "ADMIN", "AGENCY_ADMIN"].includes(context.role) ||
     context.roleScope === "GLOBAL";
-  const allowedIds = context.branchIds?.length
-    ? context.branchIds
-    : context.branchId
-      ? [context.branchId]
-      : [];
 
-  if (!isGlobal && !allowedIds.includes(branchId)) {
+  if (!isGlobal) {
     const forbidden = new Error(
-      "You do not have access to this branch",
+      "Only administrators can switch branches",
     ) as Error & { statusCode?: number; code?: string };
     forbidden.statusCode = 403;
     forbidden.code = "FORBIDDEN";

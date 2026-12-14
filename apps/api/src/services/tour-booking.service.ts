@@ -186,6 +186,7 @@ export type TourBookingInput = {
   applyGst?: boolean;
   discountType?: DiscountType;
   discountValue?: number;
+  couponCode?: string;
   initialPayment?: {
     mode: "FULL" | "PARTIAL";
     amount?: number;
@@ -260,35 +261,52 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     input.passengers[index].age < 5 ? 0 : Number(category?.amount ?? trip.fare),
   );
   const baseFare = money(passengerFares.reduce((sum, fare) => sum + fare, 0));
-  const configuredDiscount = (trip.prices ?? [])
-    .filter((price) => price.kind === "DISCOUNT")
-    .reduce((sum, price) => {
-      const eligibleFares =
-        price.audience === "COUPLE"
-          ? seatPassengers.length === 2
-            ? [Math.min(...passengerFares.filter((fare) => fare > 0))]
-            : []
-          : price.audience === "CHILD"
-            ? passengerFares.filter(
-                (_, index) =>
-                  input.passengers[index].age >= 5 &&
-                  input.passengers[index].age <= 12,
-              )
-            : price.audience === "CUSTOM"
-              ? passengerFares.filter((fare) => fare > 0)
-              : [];
-      return (
-        sum +
-        eligibleFares.reduce(
-          (discount, fare) =>
-            discount +
-            (price.amountType === "PERCENTAGE"
-              ? (fare * Number(price.amount)) / 100
-              : Number(price.amount)),
-          0,
-        )
+  const normalizedCoupon = input.couponCode?.trim().toLowerCase() ?? "";
+  const customDiscounts = (trip.prices ?? []).filter(
+    (price) => price.kind === "DISCOUNT" && price.audience === "CUSTOM",
+  );
+  const matchedCoupon = normalizedCoupon
+    ? customDiscounts.find(
+        (price) => price.label?.trim().toLowerCase() === normalizedCoupon,
+      )
+    : undefined;
+  if (normalizedCoupon && !matchedCoupon) {
+    fail(400, "INVALID_COUPON", "Invalid coupon code");
+  }
+  const activeDiscounts = matchedCoupon
+    ? [matchedCoupon]
+    : (trip.prices ?? []).filter(
+        (price) => price.kind === "DISCOUNT" && price.audience !== "CUSTOM",
       );
-    }, 0);
+  const configuredDiscount = activeDiscounts.reduce((sum, price) => {
+    const eligibleFares =
+      price.audience === "COUPLE"
+        ? seatPassengers.length === 2 && baseFare > 0
+          ? [baseFare]
+          : []
+        : price.audience === "CHILD"
+          ? passengerFares.filter(
+              (_, index) =>
+                input.passengers[index].age >= 5 &&
+                input.passengers[index].age <= 12,
+            )
+          : price.audience === "CUSTOM"
+            ? baseFare > 0
+              ? [baseFare]
+              : []
+            : [];
+    return (
+      sum +
+      eligibleFares.reduce(
+        (discount, fare) =>
+          discount +
+          (price.amountType === "PERCENTAGE"
+            ? (fare * Number(price.amount)) / 100
+            : Number(price.amount)),
+        0,
+      )
+    );
+  }, 0);
   const tourDiscountAmount = money(configuredDiscount);
   if (tourDiscountAmount > baseFare)
     fail(
@@ -313,9 +331,19 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       "DISCOUNT_CAP_EXCEEDED",
       "Discount is disabled or exceeds the limit",
     );
-  const operatorDiscount =
-    input.discountType === "PERCENTAGE"
-      ? money(((baseFare - tourDiscountAmount) * discountValue) / 100)
+  if (matchedCoupon && input.discountType && discountValue > 0)
+    fail(
+      400,
+      "INVALID_DISCOUNT",
+      "Only one coupon or discount can be applied to a booking",
+    );
+  const operatorDiscount = matchedCoupon
+    ? 0
+    : input.discountType === "PERCENTAGE"
+      ? Math.min(
+          money(baseFare - tourDiscountAmount),
+          money((baseFare * discountValue) / 100),
+        )
       : input.discountType === "FIXED"
         ? discountValue
         : 0;

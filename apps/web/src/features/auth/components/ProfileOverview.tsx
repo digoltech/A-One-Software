@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Building2, CircleUserRound, Globe2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, CircleUserRound, Globe2, Pencil } from "lucide-react";
 import type { AgencyBranding } from "@traos/shared";
 import { getFormattingLocale } from "../../../i18n/format-client";
 import { PageHeader } from "../../../ui/PageHeader";
@@ -46,7 +47,7 @@ export function ProfileOverview() {
     let active = true;
     void Promise.allSettled([
       getProfile(),
-      user?.agencyId ? getAgencySettings() : Promise.resolve(null),
+      user ? getAgencySettings() : Promise.resolve(null),
     ]).then(([profileResult, agencyResult]) => {
       if (!active) return;
       if (profileResult.status === "fulfilled") setProfile(profileResult.value);
@@ -58,7 +59,17 @@ export function ProfileOverview() {
     return () => {
       active = false;
     };
-  }, [user?.agencyId]);
+  }, [user]);
+
+  const canEditAgency = Boolean(
+    user &&
+    (user.role === "SUPER_ADMIN" ||
+      user.role === "ADMIN" ||
+      user.role === "AGENCY_ADMIN" ||
+      user.role === "BRANCH_ADMIN" ||
+      user.permissions.includes("company:update") ||
+      user.permissions.includes("agency:update")),
+  );
 
   const profileAgency = profile?.agency;
   const agencyName = agency?.name ?? profileAgency?.name ?? user?.agencyName;
@@ -75,6 +86,26 @@ export function ProfileOverview() {
         eyebrow="ACCOUNT"
         title="Profile"
         description="Your account and agency details in one place."
+        action={
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <Link
+              href="/dashboard/settings?tab=profile"
+              className="button button-secondary"
+            >
+              <Pencil size={15} />
+              Edit profile
+            </Link>
+            {canEditAgency && (
+              <Link
+                href="/dashboard/settings?tab=agency"
+                className="button button-primary"
+              >
+                <Pencil size={15} />
+                Edit agency
+              </Link>
+            )}
+          </div>
+        }
       />
       <AccountHero
         firstName={profile?.firstName ?? user?.firstName}

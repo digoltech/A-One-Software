@@ -1472,6 +1472,7 @@ export function confirmTourBooking(data: {
   passengers: (BookingPassengerInput & { categoryPriceId?: string })[];
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
+  couponCode?: string;
   initialPayment?: {
     mode: "FULL" | "PARTIAL";
     amount?: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import {
 import {
   completeMfaLogin,
   getAccessibleBranches,
+  getCurrentUser,
   login,
 } from "../services/api-client";
 import { browserPushLoginMarker } from "../../management/notification-client";
@@ -52,6 +53,25 @@ export function LoginView() {
   } | null>(null);
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        router.replace(
+          user.role === "SUPER_ADMIN"
+            ? "/dashboard/superadmin"
+            : "/dashboard/home",
+        );
+      })
+      .catch(() => {
+        // Not signed in; keep login form visible.
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const identifierValid = identifierSchema.safeParse(identifier).success;
 

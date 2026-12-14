@@ -65,8 +65,15 @@ function fromAgency(agency: AgencyBranding): Values {
 
 function AgencySettingsContent() {
   const { user } = useAuth();
-  const editable =
-    user?.role === "AGENCY_ADMIN" && user.permissions.includes("agency:update");
+  const editable = Boolean(
+    user &&
+    (user.role === "SUPER_ADMIN" ||
+      user.role === "ADMIN" ||
+      user.role === "AGENCY_ADMIN" ||
+      user.role === "BRANCH_ADMIN" ||
+      user.permissions.includes("company:update") ||
+      user.permissions.includes("agency:update")),
+  );
   const [values, setValues] = useState<Values>(blank);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -74,7 +81,7 @@ function AgencySettingsContent() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
-    if (!user?.agencyId) return;
+    if (!user) return;
     let active = true;
     getAgencySettings()
       .then((agency) => {
@@ -96,7 +103,7 @@ function AgencySettingsContent() {
     return () => {
       active = false;
     };
-  }, [user?.agencyId]);
+  }, [user]);
   function change(key: Field, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
     setNotice("");

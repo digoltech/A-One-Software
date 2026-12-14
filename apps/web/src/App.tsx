@@ -567,8 +567,7 @@ export function Shell({ children }: { children: ReactNode }) {
     branches.find((branch) => branch.id === user?.branchId) ??
     branches[0] ??
     null;
-  const canSwitchBranch =
-    branches.length > 1 || (isGlobalAdmin && branches.length > 0);
+  const canSwitchBranch = isGlobalAdmin && branches.length > 0;
   const activeBranchShort = activeBranch
     ? (activeBranch.code || activeBranch.name)
         .replace(/[^A-Za-z0-9]/g, "")

@@ -70,7 +70,6 @@ export function SettingsWorkspace({
   const router = useRouter();
 
   const userId = user?.id;
-  const agencyId = user?.agencyId;
   const userRole = user?.role;
   const userRoleName = user?.roleName;
   const userPermissions = user?.permissions;
@@ -81,7 +80,12 @@ export function SettingsWorkspace({
     userRole === "ADMIN" ||
     userRole === "SUPER_ADMIN";
   const canEditAgency = Boolean(
-    userRole === "AGENCY_ADMIN" && userPermissions?.includes("agency:update"),
+    userRole === "SUPER_ADMIN" ||
+    userRole === "ADMIN" ||
+    userRole === "AGENCY_ADMIN" ||
+    userRole === "BRANCH_ADMIN" ||
+    userPermissions?.includes("company:update") ||
+    userPermissions?.includes("agency:update"),
   );
 
   const [active, setActive] = useState<Tab>(initialTab);
@@ -213,7 +217,7 @@ export function SettingsWorkspace({
 
   // Load Agency Settings
   useEffect(() => {
-    if (!agencyId) return;
+    if (!userId) return;
     let activeFlag = true;
     getAgencySettings()
       .then((agency) => {
@@ -250,7 +254,7 @@ export function SettingsWorkspace({
     return () => {
       activeFlag = false;
     };
-  }, [agencyId]);
+  }, [userId]);
 
   const selectTab = (tab: Tab) => {
     setActive(tab);

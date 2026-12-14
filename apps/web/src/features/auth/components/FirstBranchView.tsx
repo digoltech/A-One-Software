@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ArrowLeft, Building2, Check, Mail, MapPin } from "lucide-react";
 import type { LocationSuggestion } from "../../../lib/india-locations";
 import { LocationInput } from "../../../ui/LocationInput";
+import { RequiredMark } from "../../../ui/RequiredMark";
 import { completeOnboarding, uploadAgencyAsset } from "../services/api-client";
 import type { AgencySetupDraft } from "./AgencySetupView";
 import { AccountSetupStepper, AccountSplitShell } from "./AccountSplitShell";
@@ -176,7 +177,7 @@ export function FirstBranchView({
       <form className="account-open-form" onSubmit={handleSubmit} noValidate>
         <div className="account-open-field">
           <label htmlFor="branchName" className="account-open-label">
-            Branch name
+            Branch name <RequiredMark required />
           </label>
           <div
             className={`account-open-input-box${branchNameValid ? " is-valid" : ""}`}
@@ -207,7 +208,7 @@ export function FirstBranchView({
 
         <div className="account-open-field">
           <label htmlFor="branchCode" className="account-open-label">
-            Branch code
+            Branch code <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <input
@@ -235,7 +236,7 @@ export function FirstBranchView({
 
         <div className="account-open-field">
           <label htmlFor="branchCity" className="account-open-label">
-            City
+            City <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <span className="account-open-input-prefix" aria-hidden="true">
@@ -264,7 +265,7 @@ export function FirstBranchView({
 
         <div className="account-open-field">
           <label htmlFor="branchAddress" className="account-open-label">
-            Full address
+            Full address (optional)
           </label>
           <div className="account-open-textarea-box">
             <textarea

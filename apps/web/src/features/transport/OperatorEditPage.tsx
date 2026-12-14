@@ -14,6 +14,7 @@ import {
 } from "./operator-formatters";
 import "../../styles/operators-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function OperatorEditPage({ id }: { id: string }) {
   const router = useRouter();
@@ -21,9 +22,13 @@ export function OperatorEditPage({ id }: { id: string }) {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [city, setCity] = useState("");
   const [commissionPct, setCommissionPct] = useState("");
   const [gstin, setGstin] = useState("");
+  const [pan, setPan] = useState("");
   const [paused, setPaused] = useState(false);
   const [cleanNotes, setCleanNotes] = useState("");
 
@@ -42,8 +47,16 @@ export function OperatorEditPage({ id }: { id: string }) {
         if (!active) return;
         setName(row.name);
         setPhone(stripOperatorIndiaPrefix(row.contactPhone));
+        setAlternatePhone(
+          row.alternatePhone
+            ? stripOperatorIndiaPrefix(row.alternatePhone)
+            : "",
+        );
+        setEmail(row.email ?? "");
+        setWebsite(row.website ?? "");
         setCity(row.address ?? "");
         setGstin(row.gstin ?? "");
+        setPan(row.pan ?? "");
         const meta = parseOperatorMeta(row.notes);
         setCommissionPct(meta.commissionPct);
         setPaused(meta.paused);
@@ -79,6 +92,14 @@ export function OperatorEditPage({ id }: { id: string }) {
       return;
     }
 
+    const formattedAltPhone = alternatePhone.trim()
+      ? formatOperatorPhoneSubmit(alternatePhone)
+      : "";
+    if (formattedAltPhone && formattedAltPhone.replace(/\D/g, "").length < 7) {
+      setError(t("Enter a valid alternate phone number."));
+      return;
+    }
+
     setBusy(true);
     setError("");
     try {
@@ -90,8 +111,12 @@ export function OperatorEditPage({ id }: { id: string }) {
       await updateOperator(id, {
         name: name.trim(),
         contactPhone: formattedPhone,
+        alternatePhone: formattedAltPhone,
+        email: email.trim(),
+        website: website.trim(),
         address: city.trim(),
         gstin: gstin.trim().toUpperCase(),
+        pan: pan.trim().toUpperCase(),
         notes,
       });
       router.push(backHref);
@@ -138,7 +163,10 @@ export function OperatorEditPage({ id }: { id: string }) {
           <>
             <div className="operators-editor-grid">
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("Name")}</span>
+                <span className="operators-field-caption">
+                  {t("Name")}
+                  <RequiredMark required />
+                </span>
                 <div
                   className={`operators-input-shell ${nameValid ? "is-valid" : ""}`}
                 >
@@ -161,7 +189,10 @@ export function OperatorEditPage({ id }: { id: string }) {
               </label>
 
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("Phone")}</span>
+                <span className="operators-field-caption">
+                  {t("Phone")}
+                  <RequiredMark required />
+                </span>
                 <div className="operators-input-shell">
                   <span className="operators-phone-prefix">+91</span>
                   <input
@@ -183,7 +214,62 @@ export function OperatorEditPage({ id }: { id: string }) {
               </label>
 
               <label className="operators-editor-field">
-                <span className="operators-field-caption">{t("City")}</span>
+                <span className="operators-field-caption">
+                  {t("Alternate phone")} ({t("optional")})
+                </span>
+                <div className="operators-input-shell">
+                  <span className="operators-phone-prefix">+91</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
+                    value={alternatePhone}
+                    onChange={(event) =>
+                      setAlternatePhone(
+                        event.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
+                    placeholder="9825070012"
+                    autoComplete="tel-national"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("Email")} ({t("optional")})
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    maxLength={160}
+                    placeholder="operator@example.com"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("Website")} ({t("optional")})
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="url"
+                    value={website}
+                    onChange={(event) => setWebsite(event.target.value)}
+                    maxLength={240}
+                    placeholder="https://example.com"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("City")} ({t("optional")})
+                </span>
                 <div className="operators-input-shell">
                   <MapPin size={16} aria-hidden="true" />
                   <input
@@ -226,6 +312,23 @@ export function OperatorEditPage({ id }: { id: string }) {
                     }
                     maxLength={15}
                     placeholder="24ABCDE1234F1Z5"
+                  />
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("PAN")} ({t("optional")})
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="text"
+                    value={pan}
+                    onChange={(event) =>
+                      setPan(event.target.value.toUpperCase())
+                    }
+                    maxLength={10}
+                    placeholder="ABCDE1234F"
                   />
                 </div>
               </label>

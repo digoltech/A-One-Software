@@ -427,13 +427,15 @@ export function TourPricingEditor({
                   <strong>
                     {custom || editing ? (
                       <input
-                        aria-label="Discount name"
+                        aria-label={custom ? "Coupon code" : "Discount name"}
                         maxLength={80}
                         value={price.label}
                         onChange={(event) =>
                           updatePrice(index, { label: event.target.value })
                         }
-                        placeholder="Discount name"
+                        placeholder={
+                          custom ? "Coupon code (e.g. SAVE10)" : "Discount name"
+                        }
                       />
                     ) : (
                       price.label

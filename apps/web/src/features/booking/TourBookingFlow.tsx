@@ -177,6 +177,9 @@ export function TourBookingFlow({
   );
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [discountValue, setDiscountValue] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponError, setCouponError] = useState("");
   const [passengers, setPassengers] = useState<BookingPassengerInput[]>(() =>
     initialDraft?.passengers?.length
       ? initialDraft.passengers.map((p) => ({
@@ -633,13 +636,24 @@ export function TourBookingFlow({
       slot.key === "infant" ? 0 : planFare,
     );
     const gross = fares.reduce((sum, fare) => sum + fare, 0);
+    const matchedCoupon = appliedCoupon
+      ? tripDiscounts.find(
+          (price) =>
+            price.audience === "CUSTOM" &&
+            price.label?.trim().toLowerCase() ===
+              appliedCoupon.trim().toLowerCase(),
+        )
+      : undefined;
+    const activeDiscounts = matchedCoupon
+      ? [matchedCoupon]
+      : tripDiscounts.filter((price) => price.audience !== "CUSTOM");
     const pkgDiscount =
       Math.round(
-        tripDiscounts.reduce((sum, price) => {
+        activeDiscounts.reduce((sum, price) => {
           const eligibleFares =
             price.audience === "COUPLE"
-              ? seatQuantity === 2
-                ? [Math.min(...fares.filter((f) => f > 0))]
+              ? seatQuantity === 2 && gross > 0
+                ? [gross]
                 : []
               : price.audience === "CHILD"
                 ? fares.filter((_, index) => {
@@ -653,7 +667,9 @@ export function TourBookingFlow({
                     return resolvedAge >= 5 && resolvedAge <= 12;
                   })
                 : price.audience === "CUSTOM"
-                  ? fares.filter((f) => f > 0)
+                  ? gross > 0
+                    ? [gross]
+                    : []
                   : [];
           return (
             sum +
@@ -675,6 +691,9 @@ export function TourBookingFlow({
     };
   }
 
+  const customCoupons = tripDiscounts.filter(
+    (price) => price.audience === "CUSTOM" && price.label?.trim(),
+  );
   const selectedPlanUnitFare = Number(selectedPlan?.amount ?? 0);
   const { gross: base, pkgDiscount: configuredDiscount } =
     calculatePlanTotals(selectedPlanUnitFare);
@@ -688,7 +707,7 @@ export function TourBookingFlow({
     : Math.min(
         remainingFareForManualDiscount,
         discountType === "PERCENTAGE"
-          ? (remainingFareForManualDiscount * agencyDiscountCap) / 100
+          ? (base * agencyDiscountCap) / 100
           : agencyDiscountCap,
       );
   const discountNumber = Number(discountValue);
@@ -702,12 +721,18 @@ export function TourBookingFlow({
       discountNumber <= discountInputCap &&
       (discountType !== "PERCENTAGE" || discountNumber <= 100));
   const discount =
-    applyDiscount && discountValue.trim() !== "" && discountValid
-      ? Math.round(
-          (discountType === "PERCENTAGE"
-            ? (remainingFareForManualDiscount * discountNumber) / 100
-            : discountNumber) * 100,
-        ) / 100
+    !appliedCoupon &&
+    applyDiscount &&
+    discountValue.trim() !== "" &&
+    discountValid
+      ? Math.min(
+          remainingFareForManualDiscount,
+          Math.round(
+            (discountType === "PERCENTAGE"
+              ? (base * discountNumber) / 100
+              : discountNumber) * 100,
+          ) / 100,
+        )
       : 0;
   const totalDiscount = configuredDiscount + discount;
   const configuredTaxRate = Number(availability?.pricing.taxRate ?? 0);
@@ -1019,9 +1044,10 @@ export function TourBookingFlow({
         holdToken: hold.holdToken,
         idempotencyKey: idempotencyKey || randomUuid(),
         applyGst,
-        ...(applyDiscount && discountValue.trim() !== ""
+        ...(!appliedCoupon && applyDiscount && discountValue.trim() !== ""
           ? { discountType, discountValue: discountNumber }
           : {}),
+        ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
         categoryPriceId: categories.length ? selectedPlan?.id : undefined,
         passengers: passengers.map((p, index) => {
           const lead = passengers[0];
@@ -1539,16 +1565,6 @@ export function TourBookingFlow({
             );
           })}
         </ol>
-        <div className="new-booking-step-bars" aria-hidden="true">
-          {flowSteps.map((label, idx) => (
-            <span
-              key={label}
-              className={`new-booking-step-bar ${
-                idx <= currentFlowIndex ? "is-active" : ""
-              }`}
-            />
-          ))}
-        </div>
       </nav>
 
       <FormError message={error} />
@@ -2001,7 +2017,12 @@ export function TourBookingFlow({
 
                 <div className="traveller-two-col">
                   <div className="traveller-field-group">
-                    <label htmlFor="traveller-pickup-point">Pickup point</label>
+                    <label htmlFor="traveller-pickup-point">
+                      Pickup point{" "}
+                      <span className="traveller-optional-text">
+                        (optional)
+                      </span>
+                    </label>
                     <CustomSelect
                       id="traveller-pickup-point"
                       value={resolvedPickupPoint}
@@ -2083,7 +2104,16 @@ export function TourBookingFlow({
 
                       <div className="traveller-two-col">
                         <div className="traveller-field-group">
-                          <label htmlFor={nameFieldId}>Name</label>
+                          <label htmlFor={nameFieldId}>
+                            Name{" "}
+                            {index === 0 ? (
+                              <RequiredMark required />
+                            ) : (
+                              <span className="traveller-optional-text">
+                                (optional)
+                              </span>
+                            )}
+                          </label>
                           <input
                             id={nameFieldId}
                             type="text"
@@ -2100,8 +2130,10 @@ export function TourBookingFlow({
                           <label htmlFor={ageFieldId}>
                             Age{" "}
                             <span className="traveller-optional-text">
-                              ({slot.rangeHint})
+                              ({slot.rangeHint}
+                              {index > 0 ? ", optional" : ""})
                             </span>
+                            {index === 0 && <RequiredMark required />}
                           </label>
                           <input
                             id={ageFieldId}
@@ -2413,7 +2445,75 @@ export function TourBookingFlow({
                   </div>
                 )}
 
-                {discountCap > 0 && (
+                {customCoupons.length > 0 && (
+                  <div className="review-discount-block">
+                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      Coupon code
+                    </span>
+                    <div
+                      className="review-discount-input-row"
+                      style={{ display: "flex", gap: 8, alignItems: "center" }}
+                    >
+                      <input
+                        type="text"
+                        placeholder="Enter coupon code"
+                        value={couponInput}
+                        disabled={Boolean(appliedCoupon)}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value);
+                          setCouponError("");
+                        }}
+                        style={{ flex: 1, minWidth: 0 }}
+                      />
+                      {appliedCoupon ? (
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          onClick={() => {
+                            setAppliedCoupon("");
+                            setCouponInput("");
+                            setCouponError("");
+                          }}
+                        >
+                          Remove
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button button-primary"
+                          onClick={() => {
+                            const entered = couponInput.trim().toLowerCase();
+                            const matched = customCoupons.find(
+                              (c) => c.label.trim().toLowerCase() === entered,
+                            );
+                            if (!matched) {
+                              setCouponError("Invalid coupon code.");
+                              return;
+                            }
+                            setAppliedCoupon(matched.label.trim());
+                            setApplyDiscount(false);
+                            setDiscountValue("");
+                            setCouponError("");
+                          }}
+                        >
+                          Apply
+                        </button>
+                      )}
+                    </div>
+                    {appliedCoupon && (
+                      <small style={{ color: "#15803d", fontWeight: 600 }}>
+                        Coupon &ldquo;{appliedCoupon}&rdquo; applied
+                      </small>
+                    )}
+                    {couponError && (
+                      <small className="field-error" role="alert">
+                        {couponError}
+                      </small>
+                    )}
+                  </div>
+                )}
+
+                {discountCap > 0 && !appliedCoupon && (
                   <div className="review-discount-block">
                     <label className="review-gst-toggle">
                       <input

@@ -750,7 +750,10 @@ export async function updateAgencySettings(
   if (
     context.role !== "ADMIN" &&
     context.role !== "SUPER_ADMIN" &&
-    context.role !== "AGENCY_ADMIN"
+    context.role !== "AGENCY_ADMIN" &&
+    context.role !== "BRANCH_ADMIN" &&
+    !context.permissions.includes("company:update") &&
+    !context.permissions.includes("agency:update")
   )
     fail(403, "FORBIDDEN", "Only administrators can update company settings");
   const updated = await prisma.companyProfile.upsert({
@@ -807,7 +810,10 @@ export async function uploadAgencyAsset(
   if (
     context.role !== "ADMIN" &&
     context.role !== "SUPER_ADMIN" &&
-    context.role !== "AGENCY_ADMIN"
+    context.role !== "AGENCY_ADMIN" &&
+    context.role !== "BRANCH_ADMIN" &&
+    !context.permissions.includes("company:update") &&
+    !context.permissions.includes("agency:update")
   )
     fail(403, "FORBIDDEN", "Only administrators can upload company images");
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET } =

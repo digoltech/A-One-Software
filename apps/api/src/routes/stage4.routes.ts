@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   authenticate,
+  requireAnyPermission,
   requirePermission,
   requireRole,
 } from "../middleware/auth.js";
@@ -49,12 +50,12 @@ stage4Router.post(
 stage4Router.get("/agency/settings", controller.agencySettings);
 stage4Router.put(
   "/agency/settings",
-  requirePermission("agency:update"),
+  requireAnyPermission("company:update", "agency:update"),
   controller.agencySettings,
 );
 stage4Router.post(
   "/agency/settings/assets",
-  requirePermission("agency:update"),
+  requireAnyPermission("company:update", "agency:update"),
   controller.agencyAsset,
 );
 stage4Router.get("/audit-logs", controller.auditLogs);

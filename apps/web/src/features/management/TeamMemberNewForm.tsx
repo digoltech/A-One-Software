@@ -19,6 +19,7 @@ import {
 } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RequiredMark } from "../../ui/RequiredMark";
 
 export function TeamMemberNewForm({
   initialRoleId,
@@ -169,11 +170,6 @@ export function TeamMemberNewForm({
             <span>{t("Review")}</span>
           </button>
         </div>
-        <div className="team-step-bars" aria-hidden="true">
-          <span className="team-step-bar is-active" />
-          <span className={`team-step-bar ${step >= 2 ? "is-active" : ""}`} />
-          <span className={`team-step-bar ${step >= 3 ? "is-active" : ""}`} />
-        </div>
       </div>
 
       <form onSubmit={submit} className="team-card">
@@ -185,7 +181,10 @@ export function TeamMemberNewForm({
 
         <div className="team-editor-grid">
           <label className="team-editor-field">
-            <span className="team-field-caption">{t("Full name")}</span>
+            <span className="team-field-caption">
+              {t("Full name")}
+              <RequiredMark required />
+            </span>
             <div className={`team-input-shell ${nameValid ? "is-valid" : ""}`}>
               <input
                 type="text"
@@ -205,7 +204,10 @@ export function TeamMemberNewForm({
           </label>
 
           <label className="team-editor-field">
-            <span className="team-field-caption">{t("Email")}</span>
+            <span className="team-field-caption">
+              {t("Email")}
+              <RequiredMark required />
+            </span>
             <div className="team-input-shell">
               <Mail size={16} aria-hidden="true" />
               <input
@@ -266,7 +268,10 @@ export function TeamMemberNewForm({
           )}
 
           <label className="team-editor-field is-full">
-            <span className="team-field-caption">{t("Role")}</span>
+            <span className="team-field-caption">
+              {t("Role")}
+              <RequiredMark required />
+            </span>
             <CustomSelect
               className="team-editor-select"
               value={roleId}

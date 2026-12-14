@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ArrowRight, Check, ChevronDown, Upload, X } from "lucide-react";
 import type { LocationSuggestion } from "../../../lib/india-locations";
 import { LocationInput } from "../../../ui/LocationInput";
+import { RequiredMark } from "../../../ui/RequiredMark";
 import { AccountSetupStepper, AccountSplitShell } from "./AccountSplitShell";
 
 export type AgencySetupDraft = {
@@ -143,7 +144,7 @@ export function AgencySetupView({
       <form className="account-open-form" onSubmit={handleSubmit} noValidate>
         <div className="account-open-field">
           <label htmlFor="agencyName" className="account-open-label">
-            Agency name
+            Agency name <RequiredMark required />
           </label>
           <div
             className={`account-open-input-box${agencyNameValid ? " is-valid" : ""}`}
@@ -198,7 +199,7 @@ export function AgencySetupView({
 
         <div className="account-open-field">
           <label htmlFor="agencyPrimaryCity" className="account-open-label">
-            Primary city
+            Primary city <RequiredMark required />
           </label>
           <div className="account-open-input-box">
             <LocationInput
@@ -228,7 +229,7 @@ export function AgencySetupView({
 
         <div className="account-open-field">
           <label htmlFor="agencyAddress" className="account-open-label">
-            Agency address
+            Agency address (optional)
           </label>
           <div className="account-open-textarea-box">
             <textarea
