@@ -44,6 +44,11 @@ export function FleetBusForm({
   const [preset, setPreset] = useState<BusTypePreset>("SEATER");
   const [totalSeats, setTotalSeats] = useState("40");
   const [climate, setClimate] = useState<"AC" | "NON_AC">("AC");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [color, setColor] = useState("");
+  const [amenitiesInput, setAmenitiesInput] = useState("");
   const [insuranceExpiry, setInsuranceExpiry] = useState("");
   const [permitExpiry, setPermitExpiry] = useState("");
   const [operatorId, setOperatorId] = useState(initialOperatorId ?? "");
@@ -61,13 +66,68 @@ export function FleetBusForm({
       .then((res) => {
         if (active) setOperators(res.data);
       })
-      .catch(() => {
-        // Non-fatal; bus can be created as agency-owned (Self).
+      .finally(() => {
+        if (!active) return;
+        try {
+          const raw = sessionStorage.getItem("aone_bus_form_snapshot");
+          const createdOperatorId = sessionStorage.getItem(
+            "aone_bus_form_created_operator",
+          );
+          if (raw) {
+            const parsed = JSON.parse(raw) as {
+              key?: string;
+              busNumber?: string;
+              preset?: BusTypePreset;
+              totalSeats?: string;
+              climate?: "AC" | "NON_AC";
+              make?: string;
+              model?: string;
+              year?: string;
+              color?: string;
+              amenitiesInput?: string;
+              insuranceExpiry?: string;
+              permitExpiry?: string;
+              operatorId?: string;
+              status?: "ACTIVE" | "INACTIVE";
+              branchId?: string;
+              existingNotes?: string;
+            };
+            if (parsed.key === (busId || "new")) {
+              if (parsed.busNumber !== undefined)
+                setBusNumber(parsed.busNumber);
+              if (parsed.preset) setPreset(parsed.preset);
+              if (parsed.totalSeats !== undefined)
+                setTotalSeats(parsed.totalSeats);
+              if (parsed.climate) setClimate(parsed.climate);
+              if (parsed.make !== undefined) setMake(parsed.make);
+              if (parsed.model !== undefined) setModel(parsed.model);
+              if (parsed.year !== undefined) setYear(parsed.year);
+              if (parsed.color !== undefined) setColor(parsed.color);
+              if (parsed.amenitiesInput !== undefined)
+                setAmenitiesInput(parsed.amenitiesInput);
+              if (parsed.insuranceExpiry !== undefined)
+                setInsuranceExpiry(parsed.insuranceExpiry);
+              if (parsed.permitExpiry !== undefined)
+                setPermitExpiry(parsed.permitExpiry);
+              if (createdOperatorId) setOperatorId(createdOperatorId);
+              else if (parsed.operatorId !== undefined)
+                setOperatorId(parsed.operatorId);
+              if (parsed.status) setStatus(parsed.status);
+              if (parsed.branchId !== undefined) setBranchId(parsed.branchId);
+              if (parsed.existingNotes !== undefined)
+                setExistingNotes(parsed.existingNotes);
+            }
+          }
+          sessionStorage.removeItem("aone_bus_form_snapshot");
+          sessionStorage.removeItem("aone_bus_form_created_operator");
+        } catch {
+          // Ignore storage errors
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [busId]);
 
   useEffect(() => {
     if (!busId) return;
@@ -79,6 +139,11 @@ export function FleetBusForm({
         setPreset(busPresetFromRecord(bus));
         setTotalSeats(String(bus.totalSeats));
         setClimate(bus.climate);
+        setMake(bus.make ?? "");
+        setModel(bus.model ?? "");
+        setYear(bus.year ? String(bus.year) : "");
+        setColor(bus.color ?? "");
+        setAmenitiesInput((bus.amenities ?? []).join(", "));
         const compliance = parseBusComplianceDates(bus.description);
         setInsuranceExpiry(compliance.insuranceExpiry);
         setPermitExpiry(compliance.permitExpiry);
@@ -126,6 +191,19 @@ export function FleetBusForm({
     }
 
     const mapped = payloadFromBusPreset(preset);
+    const parsedYear = year.trim() ? Number.parseInt(year.trim(), 10) : null;
+    if (
+      parsedYear !== null &&
+      (!Number.isFinite(parsedYear) || parsedYear < 1950 || parsedYear > 2100)
+    ) {
+      setError(t("Enter a valid manufacturing year (1950–2100)."));
+      return;
+    }
+    const parsedAmenities = amenitiesInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 30);
     const description = packBusComplianceDates(
       existingNotes,
       insuranceExpiry,
@@ -140,7 +218,11 @@ export function FleetBusForm({
         busNumber: cleanedNumber,
         registrationNumber: cleanedNumber,
         busType: mapped.busType,
-        model: mapped.modelLabel,
+        model: model.trim() || mapped.modelLabel,
+        make: make.trim() || null,
+        year: parsedYear,
+        color: color.trim() || null,
+        amenities: parsedAmenities,
         climate,
         totalSeats: seats,
         operatorId: operatorId && operatorId !== "self" ? operatorId : null,
@@ -276,6 +358,81 @@ export function FleetBusForm({
 
           <label className="fleet-editor-field">
             <span className="fleet-field-caption">
+              {t("Make")} ({t("optional")})
+            </span>
+            <div className="fleet-input-shell">
+              <input
+                type="text"
+                maxLength={80}
+                value={make}
+                onChange={(event) => setMake(event.target.value)}
+                placeholder="e.g. Ashok Leyland"
+              />
+            </div>
+          </label>
+
+          <label className="fleet-editor-field">
+            <span className="fleet-field-caption">
+              {t("Model")} ({t("optional")})
+            </span>
+            <div className="fleet-input-shell">
+              <input
+                type="text"
+                maxLength={80}
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder="e.g. Volvo B11R"
+              />
+            </div>
+          </label>
+
+          <label className="fleet-editor-field">
+            <span className="fleet-field-caption">
+              {t("Manufacturing year")} ({t("optional")})
+            </span>
+            <div className="fleet-input-shell">
+              <input
+                type="number"
+                min={1950}
+                max={2100}
+                value={year}
+                onChange={(event) => setYear(event.target.value)}
+                placeholder="2024"
+              />
+            </div>
+          </label>
+
+          <label className="fleet-editor-field">
+            <span className="fleet-field-caption">
+              {t("Exterior color")} ({t("optional")})
+            </span>
+            <div className="fleet-input-shell">
+              <input
+                type="text"
+                maxLength={60}
+                value={color}
+                onChange={(event) => setColor(event.target.value)}
+                placeholder="e.g. White & Red"
+              />
+            </div>
+          </label>
+
+          <label className="fleet-editor-field is-full">
+            <span className="fleet-field-caption">
+              {t("Facilities & amenities")} ({t("optional")})
+            </span>
+            <div className="fleet-input-shell">
+              <input
+                type="text"
+                value={amenitiesInput}
+                onChange={(event) => setAmenitiesInput(event.target.value)}
+                placeholder="Wi-Fi, Charging Port, Water Bottle, Blanket"
+              />
+            </div>
+          </label>
+
+          <label className="fleet-editor-field">
+            <span className="fleet-field-caption">
               {t("Insurance expiry")} ({t("optional")})
             </span>
             <div className="fleet-input-shell">
@@ -309,7 +466,37 @@ export function FleetBusForm({
               value={operatorId}
               onChange={(event) => {
                 if (event.target.value === "__add_new__") {
-                  window.location.assign("/dashboard/operators/new");
+                  try {
+                    sessionStorage.setItem(
+                      "aone_bus_form_snapshot",
+                      JSON.stringify({
+                        key: busId || "new",
+                        busNumber,
+                        preset,
+                        totalSeats,
+                        climate,
+                        make,
+                        model,
+                        year,
+                        color,
+                        amenitiesInput,
+                        insuranceExpiry,
+                        permitExpiry,
+                        operatorId,
+                        status,
+                        branchId,
+                        existingNotes,
+                      }),
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  const targetReturn = encodeURIComponent(
+                    `${window.location.pathname}${window.location.search}`,
+                  );
+                  router.push(
+                    `/dashboard/operators/new?returnTo=${targetReturn}`,
+                  );
                   return;
                 }
                 setOperatorId(event.target.value);

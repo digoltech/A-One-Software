@@ -194,7 +194,7 @@
   align-items: center;
 }
 
-.team-search-box svg {
+.team-search-box > svg {
   position: absolute;
   left: 16px;
   color: #847471;
@@ -341,7 +341,7 @@
 .team-reset-btn {
   min-height: 38px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 9px;
   border: 1px solid #e4d8d5;
   background: #faf5f4;
   color: #b42318;
@@ -1130,7 +1130,7 @@ html[data-theme="dark"] .app-shell .member-identity h2,
 html[data-theme="dark"] .app-shell .member-info-value,
 html[data-theme="dark"] .app-shell .member-metric-value,
 html[data-theme="dark"] .app-shell .team-field-caption {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .team-outline-pill,
@@ -1148,17 +1148,56 @@ html[data-theme="dark"] .app-shell .team-status-seg-btn,
 html[data-theme="dark"] .app-shell .team-cancel-pill,
 html[data-theme="dark"] .app-shell .team-download-menu,
 html[data-theme="dark"] .app-shell .member-metric-box {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .team-back-circle {
-  background: #272120;
-  color: #f4ecea;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .team-input-shell input,
+html[data-theme="dark"] .app-shell .team-input-shell input:focus,
 html[data-theme="dark"] .app-shell .team-editor-select {
-  color: #f4ecea;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .team-step-item {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .team-step-item.is-active {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  .team-step-item:not(.is-active)
+  .team-step-badge {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .team-info-banner {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #dbeafe;
+}
+
+@media (max-width: 720px) {
+  html[data-theme="dark"] .app-shell .team-table tr {
+    background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+    border-color: var(--line);
+    color: var(--ink);
+  }
+
+  html[data-theme="dark"] .app-shell .team-table td[data-label]::before {
+    color: var(--muted);
+  }
 }

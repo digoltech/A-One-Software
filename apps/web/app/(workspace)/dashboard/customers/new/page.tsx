@@ -4,7 +4,10 @@ import { CustomerForm } from "../../../../../src/features/management/CustomerFor
 export default async function NewCustomerPage() {
   const user = await getRequestUser();
   if (!user) redirect("/auth/login");
-  if (!user.agencyId || !user.permissions.includes("booking:create"))
+  if (
+    user.role !== "SUPER_ADMIN" &&
+    !user.permissions.includes("booking:create")
+  )
     redirect("/dashboard/customers");
   return <CustomerForm />;
 }

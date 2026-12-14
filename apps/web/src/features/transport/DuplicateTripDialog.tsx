@@ -374,7 +374,7 @@ export function DuplicateTripDialog({
           notes: stop.notes,
         })),
       });
-      router.push(`/dashboard/trips/${result.id}`);
+      router.push(`/dashboard/tours/${result.id}`);
       router.refresh();
       onClose();
     } catch (cause) {

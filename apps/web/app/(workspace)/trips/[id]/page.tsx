@@ -5,5 +5,5 @@ export default async function LegacyTripDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  redirect("/dashboard/trips/" + id);
+  redirect("/dashboard/tours/" + id);
 }

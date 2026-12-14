@@ -29,6 +29,7 @@ async function tour(context: AuthContext, tripId: string) {
       itinerary: { orderBy: { sequence: "asc" } },
       prices: { orderBy: { sequence: "asc" } },
       branch: true,
+      bus: true,
     },
   });
   if (!trip || trip.deletedAt || trip.route.deletedAt)
@@ -83,13 +84,24 @@ async function remaining(
 }
 export async function availability(context: AuthContext, tripId: string) {
   const trip = await tour(context, tripId);
-  const [availablePlaces, settings, company] = await Promise.all([
+  const [availablePlaces, settings, company, bookedRows] = await Promise.all([
     prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity)),
     prisma.financeSettings.findUnique({ where: { id: "default" } }),
     prisma.companyProfile.findUnique({ where: { id: "default" } }),
+    prisma.bookingPassenger.findMany({
+      where: {
+        seatName: { not: null },
+        booking: { tripId, status: "CONFIRMED" },
+      },
+      select: { seatName: true },
+    }),
   ]);
+  const bookedSeats = bookedRows
+    .map((r) => r.seatName)
+    .filter((s): s is string => Boolean(s));
   return {
     trip,
+    bookedSeats,
     availablePlaces:
       availablePlaces == null ? null : Math.max(0, availablePlaces),
     pricing: {
@@ -184,6 +196,8 @@ export type TourBookingInput = {
   idempotencyKey: string;
   categoryPriceId?: string;
   applyGst?: boolean;
+  customerName?: string;
+  customerPhone?: string;
   discountType?: DiscountType;
   discountValue?: number;
   couponCode?: string;
@@ -202,6 +216,7 @@ export type TourBookingInput = {
     email?: string;
     documentType?: string;
     documentReference?: string;
+    seatName?: string;
     categoryPriceId?: string;
   }[];
 };
@@ -307,13 +322,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       )
     );
   }, 0);
-  const tourDiscountAmount = money(configuredDiscount);
-  if (tourDiscountAmount > baseFare)
-    fail(
-      400,
-      "INVALID_TOUR_DISCOUNT",
-      "Configured discounts exceed the booking fare",
-    );
+  const tourDiscountAmount = Math.min(baseFare, money(configuredDiscount));
   const discountValue = input.discountValue ?? 0;
   if (
     discountValue < 0 ||
@@ -431,6 +440,26 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             "PLACES_UNAVAILABLE",
             "Tour places are no longer available",
           );
+        const requestedSeats = input.passengers
+          .map((p) => p.seatName?.trim())
+          .filter((s): s is string => Boolean(s));
+        if (requestedSeats.length) {
+          if (new Set(requestedSeats).size !== requestedSeats.length)
+            fail(400, "INVALID_REQUEST", "Duplicate seats cannot be selected");
+          const taken = await tx.bookingPassenger.findMany({
+            where: {
+              seatName: { in: requestedSeats },
+              booking: { tripId: trip.id, status: "CONFIRMED" },
+            },
+            select: { seatName: true },
+          });
+          if (taken.length)
+            fail(
+              409,
+              "SEATS_UNAVAILABLE",
+              `Seat(s) ${taken.map((t) => t.seatName).join(", ")} are already booked`,
+            );
+        }
         const created = await tx.booking.create({
           data: {
             pnr: `A1${randomBytes(5).toString("hex").toUpperCase()}`,
@@ -472,6 +501,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
                 email: p.email || null,
                 documentType: p.documentType || null,
                 documentReference: p.documentReference || null,
+                seatName: p.seatName?.trim() || null,
                 tourCategoryLabel:
                   p.age < 5
                     ? "Below 5 yrs (Free)"
@@ -491,6 +521,46 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           },
         });
         await tx.tourHold.delete({ where: { token: held.token } });
+        const rawCustPhone = (
+          input.customerPhone?.trim() ||
+          input.passengers[0]?.phone ||
+          ""
+        ).replace(/[ ()-]/g, "");
+        const rawCustName = (
+          input.customerName?.trim() ||
+          `${input.passengers[0]?.firstName ?? ""} ${input.passengers[0]?.lastName ?? ""}`.trim()
+        ).trim();
+        if (rawCustPhone && rawCustName) {
+          const existingCust = await tx.customer.findFirst({
+            where: { phone: rawCustPhone, deletedAt: null },
+            select: { id: true },
+          });
+          if (!existingCust) {
+            const parts = rawCustName.split(/\s+/).filter(Boolean);
+            const firstName = (parts[0] ?? rawCustName).slice(0, 80);
+            const lastName = parts.slice(1).join(" ").slice(0, 80);
+            const createdCust = await tx.customer.create({
+              data: {
+                firstName,
+                lastName,
+                phone: rawCustPhone,
+                email: input.passengers[0]?.email || null,
+                leadSource: "BOOKING",
+                branchId: bookingBranchId,
+                tripId: trip.id,
+              },
+            });
+            await tx.auditLog.create({
+              data: {
+                branchId: bookingBranchId,
+                actorId: context.userId,
+                action: "CUSTOMER_CREATED",
+                entityType: "Customer",
+                entityId: createdCust.id,
+              },
+            });
+          }
+        }
         if (input.initialPayment) {
           await tx.paymentRecord.create({
             data: {

@@ -1228,6 +1228,11 @@ html[data-theme="dark"] .booking-view-download-btn {
   color: var(--ink);
 }
 
+html[data-theme="dark"] .booking-view-table tr {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+  border-color: var(--line);
+}
+
 html[data-theme="dark"] .booking-view-icon-btn:hover,
 html[data-theme="dark"] .booking-view-download-btn:hover {
   background: var(--surface-subtle);

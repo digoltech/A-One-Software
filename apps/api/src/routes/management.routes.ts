@@ -22,22 +22,35 @@ import {
 import {
   authenticate,
   requirePermission,
+  requireRole,
   requireTenantAccess,
 } from "../middleware/auth.js";
 
 export const managementRouter = Router();
-managementRouter.post("/agencies/:id/restore", authenticate, (request, response) => {
-  request.params.resource = "agencies";
-  return restoreManagementController(request, response);
-});
-managementRouter.post("/branches/:id/restore", authenticate, (request, response) => {
-  request.params.resource = "branches";
-  return restoreManagementController(request, response);
-});
-managementRouter.post("/agents/:id/restore", authenticate, (request, response) => {
-  request.params.resource = "agents";
-  return restoreManagementController(request, response);
-});
+managementRouter.post(
+  "/agencies/:id/restore",
+  authenticate,
+  (request, response) => {
+    request.params.resource = "agencies";
+    return restoreManagementController(request, response);
+  },
+);
+managementRouter.post(
+  "/branches/:id/restore",
+  authenticate,
+  (request, response) => {
+    request.params.resource = "branches";
+    return restoreManagementController(request, response);
+  },
+);
+managementRouter.post(
+  "/agents/:id/restore",
+  authenticate,
+  (request, response) => {
+    request.params.resource = "agents";
+    return restoreManagementController(request, response);
+  },
+);
 
 function passId(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -144,6 +157,7 @@ managementRouter.get(
 managementRouter.post(
   "/agencies/:agencyId/agents",
   authenticate,
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
   requirePermission("agent:create"),
   requireTenantAccess((request) => ({
     agencyId: passId(request.params.agencyId),
@@ -153,12 +167,14 @@ managementRouter.post(
 managementRouter.patch(
   "/agents/:id",
   authenticate,
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
   requirePermission("agent:update"),
   updateAgentController,
 );
 managementRouter.delete(
   "/agents/:id",
   authenticate,
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
   requirePermission("agent:delete"),
   deleteAgentController,
 );

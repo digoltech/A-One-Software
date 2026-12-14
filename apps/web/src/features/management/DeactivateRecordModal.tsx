@@ -255,7 +255,7 @@ export function DeactivateRecordModal({
                     {trips.map((trip) => (
                       <Link
                         key={trip.id}
-                        href={`/dashboard/trips/${trip.id}`}
+                        href={`/dashboard/tours/${trip.id}`}
                         className="deactivate-linked-item"
                         target="_blank"
                         rel="noopener noreferrer"

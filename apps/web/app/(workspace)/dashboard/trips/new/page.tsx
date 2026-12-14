@@ -1,4 +1,5 @@
-import { TripPage } from "../../../../../src/features/transport/TripPage";
-export default function Page() {
-  return <TripPage mode="new" />;
+import { redirect } from "next/navigation";
+
+export default function NewTripRedirectPage() {
+  redirect("/dashboard/tours/new");
 }

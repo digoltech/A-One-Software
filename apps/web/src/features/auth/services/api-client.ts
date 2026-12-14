@@ -15,13 +15,17 @@ import type {
 } from "@traos/shared";
 
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
-const apiUrl =
+export const apiUrl =
   typeof window !== "undefined" &&
   configuredApiUrl.includes("localhost") &&
   window.location.hostname !== "localhost" &&
   window.location.hostname !== "127.0.0.1"
     ? configuredApiUrl.replace("localhost", window.location.hostname)
     : configuredApiUrl;
+export function resolveAssetUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  return url.startsWith("/api/") ? `${apiUrl}${url}` : url;
+}
 function browserAuthHeaders(): Record<string, string> {
   return typeof window !== "undefined" &&
     window.location.pathname.startsWith("/super-admin/")
@@ -469,9 +473,32 @@ export type ProfileDetails = {
     state: string | null;
     country: string | null;
   } | null;
+  avatarUrl?: string | null;
 };
 export function getProfile() {
   return request<ProfileDetails>("/api/auth/profile");
+}
+export async function uploadProfileAvatar(file: File) {
+  const response = await fetch(`${apiUrl}/api/auth/profile/avatar`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": file.type || "image/png",
+      ...browserAuthHeaders(),
+    },
+    body: file,
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    data?: { avatarUrl: string };
+    error?: { message?: string };
+  } | null;
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(
+      payload?.error?.message ?? "Unable to upload profile photo",
+    );
+  }
+  return payload.data;
 }
 export function saveProfile(input: {
   firstName?: string;
@@ -1439,6 +1466,7 @@ export function searchBookingTrips(params: {
 export function getTourAvailability(tripId: string) {
   return request<{
     trip: Trip;
+    bookedSeats?: string[];
     availablePlaces: number | null;
     pricing: { taxRate: number; gstAfterDiscount: boolean };
     discountCap: {
@@ -1469,7 +1497,12 @@ export function confirmTourBooking(data: {
   idempotencyKey: string;
   applyGst: boolean;
   categoryPriceId?: string;
-  passengers: (BookingPassengerInput & { categoryPriceId?: string })[];
+  passengers: (BookingPassengerInput & {
+    categoryPriceId?: string;
+    seatName?: string;
+  })[];
+  customerName?: string;
+  customerPhone?: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
   couponCode?: string;
@@ -2189,6 +2222,8 @@ export type CustomerBooking = {
     id: string;
     firstName: string;
     lastName: string;
+    age?: number | null;
+    gender?: string | null;
     phone: string;
     seatName: string | null;
   }[];

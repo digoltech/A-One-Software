@@ -7,6 +7,8 @@ import {
   Bell,
   Bus,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   RotateCcw,
   Search,
@@ -153,12 +155,28 @@ function formatRelativeNoticeTime(
   }).format(new Date(value));
 }
 
-function buildPageNumbers(current: number, totalPages: number): number[] {
+function buildPageNumbers(
+  current: number,
+  totalPages: number,
+): (number | "dots")[] {
   if (totalPages <= 1) return [1];
-  const pages = new Set<number>([1, totalPages, current]);
-  if (current - 1 >= 1) pages.add(current - 1);
-  if (current + 1 <= totalPages) pages.add(current + 1);
-  return [...pages].sort((a, b) => a - b);
+  const sorted = [
+    ...new Set([
+      1,
+      totalPages,
+      current,
+      ...(current - 1 >= 1 ? [current - 1] : []),
+      ...(current + 1 <= totalPages ? [current + 1] : []),
+    ]),
+  ].sort((a, b) => a - b);
+  const result: (number | "dots")[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push("dots");
+    }
+    result.push(sorted[i]);
+  }
+  return result;
 }
 
 export function NotificationsPage({
@@ -610,7 +628,13 @@ export function NotificationsPage({
   const pageNumbers = buildPageNumbers(safePage, totalPages);
 
   const activePillKey =
-    read === "unread" && !category ? "unread" : category ? category : "all";
+    read === "unread" && !category
+      ? "unread"
+      : read === "read" && !category
+        ? "read"
+        : category
+          ? category
+          : "all";
 
   return (
     <div className="notifications-hub">
@@ -769,6 +793,20 @@ export function NotificationsPage({
         <button
           type="button"
           role="tab"
+          aria-selected={activePillKey === "read"}
+          className={`notifications-pill-btn${activePillKey === "read" ? " is-active" : ""}`}
+          onClick={() => {
+            setRead("read");
+            setCategory("");
+            setPage(1);
+            setLoading(true);
+          }}
+        >
+          {t("Read")}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activePillKey === "bookings"}
           className={`notifications-pill-btn${activePillKey === "bookings" ? " is-active" : ""}`}
           onClick={() => {
@@ -827,39 +865,6 @@ export function NotificationsPage({
       {/* Expandable Filter & Sort Strip (Consistent with Customers/Team/Branches) */}
       {(filtersOpen || hasAdvancedFilters) && (
         <div className="notifications-filter-panel">
-          <CustomSelect
-            className={`notifications-select${read !== "all" ? " is-active" : ""}`}
-            aria-label={t("All statuses")}
-            value={read}
-            onChange={(event) => {
-              setRead(event.target.value as ReadFilter);
-              setPage(1);
-              setLoading(true);
-            }}
-          >
-            <option value="all">{t("All statuses")}</option>
-            <option value="unread">{t("Unread")}</option>
-            <option value="read">{t("Read")}</option>
-          </CustomSelect>
-
-          <CustomSelect
-            className={`notifications-select${category ? " is-active" : ""}`}
-            aria-label={t("All categories")}
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              setPage(1);
-              setLoading(true);
-            }}
-          >
-            <option value="">{t("All categories")}</option>
-            <option value="bookings">{t("Bookings")}</option>
-            <option value="payments">{t("Payments")}</option>
-            <option value="tourPackages">{t("Tour packages")}</option>
-            <option value="team">{t("Team")}</option>
-            <option value="general">{t("General")}</option>
-          </CustomSelect>
-
           <CustomSelect
             className={`notifications-select${sort !== "newest" ? " is-active" : ""}`}
             aria-label={t("Sort")}
@@ -1198,28 +1203,69 @@ export function NotificationsPage({
       {!loading && totalCount > 0 && (
         <div className="notifications-pagination">
           <span className="notifications-range-text">
-            {startRange}–{endRange} / {totalCount}
+            Showing {startRange}–{endRange} of {totalCount}
           </span>
           <div
             className="notifications-page-numbers"
             role="navigation"
             aria-label="Pagination"
           >
-            {pageNumbers.map((num) => (
+            {totalPages > 1 && (
               <button
-                key={num}
                 type="button"
-                className={`notifications-page-btn${num === safePage ? " is-active" : ""}`}
+                className="notifications-page-btn"
+                aria-label="Previous page"
+                disabled={safePage <= 1}
                 onClick={() => {
-                  if (num !== safePage) {
-                    setPage(num);
+                  if (safePage > 1) {
+                    setPage(safePage - 1);
                     setLoading(true);
                   }
                 }}
               >
-                {num}
+                <ChevronLeft size={14} />
               </button>
-            ))}
+            )}
+            {pageNumbers.map((item, idx) =>
+              item === "dots" ? (
+                <span
+                  key={`dots-${idx}`}
+                  style={{ padding: "0 4px", color: "#9c8c89" }}
+                >
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`notifications-page-btn${item === safePage ? " is-active" : ""}`}
+                  onClick={() => {
+                    if (item !== safePage) {
+                      setPage(item);
+                      setLoading(true);
+                    }
+                  }}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+            {totalPages > 1 && (
+              <button
+                type="button"
+                className="notifications-page-btn"
+                aria-label="Next page"
+                disabled={safePage >= totalPages}
+                onClick={() => {
+                  if (safePage < totalPages) {
+                    setPage(safePage + 1);
+                    setLoading(true);
+                  }
+                }}
+              >
+                <ChevronRight size={14} />
+              </button>
+            )}
           </div>
         </div>
       )}

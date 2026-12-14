@@ -283,7 +283,7 @@ export function DeleteRecordButton({
                     disabled={Boolean(busy)}
                     onClick={() => {
                       close();
-                      router.push(`/dashboard/trips/${encodeURIComponent(id)}`);
+                      router.push(`/dashboard/tours/${encodeURIComponent(id)}`);
                     }}
                   >
                     View trip &amp; bookings

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
@@ -358,13 +360,35 @@ export async function listNotifications(
         },
       ];
     if (query.category === "tourPackages" || query.category === "tours")
-      return [{ category: { in: ["tourPackages", "tours", "trips"] } }];
+      return [
+        {
+          OR: [
+            { category: { in: ["tourPackages", "tours", "trips"] } },
+            { eventKey: { startsWith: "activity:tour:" } },
+            { eventKey: { startsWith: "activity:trip:" } },
+            { targetPath: { startsWith: "/dashboard/tours" } },
+            { targetPath: { startsWith: "/dashboard/trips" } },
+          ],
+        },
+      ];
     if (query.category === "team")
       return [
         {
-          category: {
-            in: ["team", "members", "roles", "trial", "subscriptionChanges"],
-          },
+          OR: [
+            {
+              category: {
+                in: [
+                  "team",
+                  "members",
+                  "roles",
+                  "trial",
+                  "subscriptionChanges",
+                ],
+              },
+            },
+            { targetPath: { startsWith: "/dashboard/team" } },
+            { targetPath: { startsWith: "/dashboard/roles" } },
+          ],
         },
       ];
     return [{ category: query.category }];
@@ -803,6 +827,28 @@ export async function updateAgencySettings(
   );
   return updated;
 }
+const AGENCY_ASSETS_DIR = path.resolve(process.cwd(), "uploads", "agency");
+const ASSET_MIME_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+
+export async function findAgencyAsset(kind: string, fileName: string) {
+  if (kind !== "logo" && kind !== "signature") return null;
+  if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || fileName.includes("..")) {
+    return null;
+  }
+  const filePath = path.join(AGENCY_ASSETS_DIR, kind, fileName);
+  try {
+    const info = await stat(filePath);
+    if (info.isFile()) return { filePath };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function uploadAgencyAsset(
   context: AuthContext,
   input: { kind: "logo" | "signature"; mimeType: string; base64: string },
@@ -816,11 +862,25 @@ export async function uploadAgencyAsset(
     !context.permissions.includes("agency:update")
   )
     fail(403, "FORBIDDEN", "Only administrators can upload company images");
+  const content = decodeDocumentImage(input.mimeType, input.base64);
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET } =
     environment;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_STORAGE_BUCKET)
-    fail(503, "NOT_CONFIGURED", "Agency image storage is not configured yet");
-  const content = decodeDocumentImage(input.mimeType, input.base64);
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SUPABASE_STORAGE_BUCKET) {
+    const ext = ASSET_MIME_EXTENSIONS[input.mimeType] ?? "png";
+    const fileName = `${randomUUID()}.${ext}`;
+    const dir = path.join(AGENCY_ASSETS_DIR, input.kind);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, fileName), content);
+    await audit(
+      context,
+      "default",
+      "AGENCY_ASSET_UPLOADED",
+      "CompanyProfile",
+      "default",
+      { kind: input.kind, storage: "local" },
+    );
+    return { url: `/api/agency/assets/${input.kind}/${fileName}` };
+  }
   const objectPath = `company/${input.kind}/${randomUUID()}`;
   const objectUrl = `${SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath}`;
   const response = await fetch(objectUrl, {

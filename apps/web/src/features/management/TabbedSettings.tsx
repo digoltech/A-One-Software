@@ -16,11 +16,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
+  apiUrl,
   getAgencySettings,
   getProfile,
   saveAgencySettings,
   saveProfile,
   uploadAgencyAsset,
+  uploadProfileAvatar,
 } from "../auth/services/api-client";
 import { NotificationsPage } from "./NotificationsPage";
 import { BillingWorkspace } from "../billing/BillingWorkspace";
@@ -32,6 +34,7 @@ import {
 } from "./SettingsSecurityPanel";
 import {
   loadGeneratedTranslations,
+  translate,
   type Locale,
 } from "../../i18n/dictionaries";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
@@ -202,6 +205,9 @@ export function SettingsWorkspace({
         setMobile(res.phone ?? "");
         setEmail(res.email);
         setRoleLabel(res.role.name ?? userRoleName ?? "");
+        if (res.avatarUrl) {
+          setPhotoPreview(`${apiUrl}${res.avatarUrl}`);
+        }
       })
       .catch((cause) => {
         if (activeFlag) {
@@ -264,24 +270,34 @@ export function SettingsWorkspace({
     window.history.pushState(null, "", next.pathname + next.search);
   };
 
-  const handlePhotoUpload = (event: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      if (!result) return;
-      setPhotoPreview(result);
+    setProfileError("");
+    setProfileBusy(true);
+    try {
+      const { avatarUrl } = await uploadProfileAvatar(file);
+      const nextUrl = `${apiUrl}${avatarUrl}`;
+      setPhotoPreview(nextUrl);
+      await refreshUser();
+      setProfileNotice("Profile photo updated.");
       if (userId) {
         try {
-          localStorage.setItem(`aone-avatar-${userId}`, result);
+          localStorage.setItem(`aone-avatar-${userId}`, nextUrl);
         } catch {
           /* ignore quota error */
         }
       }
-    };
-    reader.readAsDataURL(file);
-    event.target.value = "";
+    } catch (cause) {
+      setProfileError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to upload profile photo.",
+      );
+    } finally {
+      setProfileBusy(false);
+    }
   };
 
   const handleSaveProfile = async (event: FormEvent) => {
@@ -400,9 +416,12 @@ export function SettingsWorkspace({
       if (draftLocale !== "en") void loadGeneratedTranslations();
       document.cookie = `digol_locale=${draftLocale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
       document.documentElement.lang = draftLocale;
+      window.dispatchEvent(
+        new CustomEvent("digol-locale-change", { detail: draftLocale }),
+      );
       router.refresh();
     }
-    setDisplayNotice(t("Preferences saved"));
+    setDisplayNotice(translate(draftLocale, "Preferences saved"));
   };
 
   if (active === "notifications") {
@@ -767,7 +786,14 @@ export function SettingsWorkspace({
           <label className="settings-logo-dropzone">
             {logoUrl ? (
               <div className="settings-logo-preview">
-                <img src={logoUrl} alt={t("Agency name")} />
+                <img
+                  src={
+                    logoUrl.startsWith("/api/")
+                      ? `${apiUrl}${logoUrl}`
+                      : logoUrl
+                  }
+                  alt={t("Agency name")}
+                />
                 <span>{t("Change logo (PNG)")}</span>
               </div>
             ) : (

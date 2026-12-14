@@ -47,18 +47,20 @@ export function formatPhoneDisplay(phone?: string | null): string {
 
 export function stripIndiaPrefix(phone?: string | null): string {
   if (!phone) return "";
-  return phone.trim().replace(/^\+?91[\s-]*/, "");
+  const digits = phone
+    .trim()
+    .replace(/^\+?91[\s-]*/, "")
+    .replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
 export function formatPhoneForSubmit(rawInput: string): string {
   const trimmed = rawInput.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("+")) return trimmed;
+  if (trimmed.startsWith("+")) return trimmed.replace(/\s+/g, "");
   const digits = trimmed.replace(/\D/g, "");
-  if (digits.length === 10) {
-    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
-  }
-  return trimmed;
+  if (digits.length === 10) return `+91${digits}`;
+  return digits || trimmed;
 }
 
 export function toWhatsAppDigits(phone?: string | null): string | null {

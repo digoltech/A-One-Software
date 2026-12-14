@@ -127,13 +127,17 @@ html:not([data-theme="dark"]) .app-shell:has(.twiz-page) .dashboard-footer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: 999px;
   background: #eae4e2;
   color: #525866;
   font-size: 12px;
   font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .twiz-step-btn.is-active .twiz-step-circle {
@@ -777,8 +781,21 @@ html[data-theme="dark"] .twiz-plan-text strong,
 html[data-theme="dark"] .twiz-review-item strong,
 html[data-theme="dark"] .twiz-created-wrap h1,
 html[data-theme="dark"] .twiz-step-btn.is-active,
-html[data-theme="dark"] .twiz-step-btn.is-done {
+html[data-theme="dark"] .twiz-step-btn.is-done,
+html[data-theme="dark"] .twiz-step-btn:hover:not(:disabled) {
   color: var(--ink);
+}
+html[data-theme="dark"] .twiz-step-btn {
+  color: var(--muted);
+}
+html[data-theme="dark"]
+  .twiz-step-btn:not(.is-active):not(.is-done)
+  .twiz-step-circle {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+html[data-theme="dark"] .twiz-step-connector {
+  background: var(--line);
 }
 
 html[data-theme="dark"] .twiz-card,
@@ -806,6 +823,23 @@ html[data-theme="dark"] .twiz-back-btn,
 html[data-theme="dark"] .twiz-edit-pill {
   background: var(--surface-subtle);
   border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .twiz-info-banner {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #dbeafe;
+}
+html[data-theme="dark"] .twiz-info-banner svg {
+  color: #60a5fa;
+}
+html[data-theme="dark"] .twiz-cancel-btn:hover,
+html[data-theme="dark"] .twiz-btn-back:hover:not(:disabled),
+html[data-theme="dark"] .twiz-created-cta.is-white:hover,
+html[data-theme="dark"] .twiz-back-btn:hover,
+html[data-theme="dark"] .twiz-edit-pill:hover {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.08));
+  border-color: var(--line-strong, var(--line));
   color: var(--ink);
 }
 

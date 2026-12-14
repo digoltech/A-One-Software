@@ -13,7 +13,10 @@ import { ArrowUpRight, Bell, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { SectionHeader } from "../../ui/SectionHeader";
-import { getNotifications, markNotificationRead } from "../auth/services/api-client";
+import {
+  getNotifications,
+  markNotificationRead,
+} from "../auth/services/api-client";
 import "../../styles/dashboard.css";
 
 export type DashboardAction = {
@@ -87,10 +90,16 @@ export function DashboardStats({
 }) {
   const t = useTranslations();
   const locale = useFormattingLocale();
-  type DashboardNotice = Awaited<ReturnType<typeof getNotifications>>["items"][number];
+  type DashboardNotice = Awaited<
+    ReturnType<typeof getNotifications>
+  >["items"][number];
   const [notices, setNotices] = useState<DashboardNotice[]>([]);
-  const [openedMetric, setOpenedMetric] = useState<DashboardMetric | null>(null);
-  const [seenNoticeIds, setSeenNoticeIds] = useState<Set<string>>(() => new Set());
+  const [openedMetric, setOpenedMetric] = useState<DashboardMetric | null>(
+    null,
+  );
+  const [seenNoticeIds, setSeenNoticeIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   useEffect(() => {
     let active = true;
@@ -103,7 +112,11 @@ export function DashboardStats({
           const latest = page.items.filter((item) => item.channel === "IN_APP");
           setNotices(latest);
           if (!initialized) {
-            setSeenNoticeIds(new Set(latest.filter((item) => item.readAt).map((item) => item.id)));
+            setSeenNoticeIds(
+              new Set(
+                latest.filter((item) => item.readAt).map((item) => item.id),
+              ),
+            );
             initialized = true;
           }
         })
@@ -113,7 +126,10 @@ export function DashboardStats({
     const timer = window.setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("notifications-changed", refresh);
-    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("Traos-notifications") : null;
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("Traos-notifications")
+        : null;
     if (channel) channel.onmessage = refresh;
     return () => {
       active = false;
@@ -125,43 +141,63 @@ export function DashboardStats({
     };
   }, []);
 
-  const noticesForMetric = useMemo(() => (metric: DashboardMetric) => {
-    const label = metric.label.toLowerCase();
-    return notices.filter((notice) => {
-      const subject = notice.subject.toLowerCase();
-      const unread = !notice.readAt;
-      const isNew = unread || !seenNoticeIds.has(notice.id);
-      if (!isNew) return false;
-      if (label.includes("booking")) return subject.includes("booking") && !subject.includes("cancel");
-      if (label.includes("sales")) return subject.includes("booking") || subject.includes("payment") || subject.includes("sale");
-      if (label.includes("trip")) return subject.includes("trip") || subject.includes("tour");
-      if (label.includes("bus")) return subject.includes("bus");
-      return false;
-    });
-  }, [notices, seenNoticeIds]);
+  const noticesForMetric = useMemo(
+    () => (metric: DashboardMetric) => {
+      const label = metric.label.toLowerCase();
+      return notices.filter((notice) => {
+        const subject = notice.subject.toLowerCase();
+        const unread = !notice.readAt;
+        const isNew = unread || !seenNoticeIds.has(notice.id);
+        if (!isNew) return false;
+        if (label.includes("booking"))
+          return subject.includes("booking") && !subject.includes("cancel");
+        if (label.includes("sales"))
+          return (
+            subject.includes("booking") ||
+            subject.includes("payment") ||
+            subject.includes("sale")
+          );
+        if (label.includes("trip"))
+          return subject.includes("trip") || subject.includes("tour");
+        if (label.includes("bus")) return subject.includes("bus");
+        return false;
+      });
+    },
+    [notices, seenNoticeIds],
+  );
 
   const resolveNoticePath = (notice: DashboardNotice) => {
     if (notice.targetPath?.startsWith("/dashboard/")) return notice.targetPath;
-    if (notice.booking?.pnr) return `/dashboard/bookings/${encodeURIComponent(notice.booking.pnr)}`;
+    if (notice.booking?.pnr)
+      return `/dashboard/bookings/${encodeURIComponent(notice.booking.pnr)}`;
     const subject = notice.subject.toLowerCase();
     if (subject.includes("bus")) return "/dashboard/buses";
-    if (subject.includes("trip") || subject.includes("tour")) return "/dashboard/trips";
+    if (subject.includes("trip") || subject.includes("tour"))
+      return "/dashboard/tours";
     if (subject.includes("customer")) return "/dashboard/customers";
-    if (subject.includes("payment") || subject.includes("sale")) return "/dashboard/finance";
+    if (subject.includes("payment") || subject.includes("sale"))
+      return "/dashboard/finance";
     return "/dashboard/bookings";
   };
 
   const closeDialog = useCallback(() => {
     if (openedMetric) {
       const opened = noticesForMetric(openedMetric);
-      setSeenNoticeIds((current) => new Set([...current, ...opened.map((notice) => notice.id)]));
+      setSeenNoticeIds(
+        (current) =>
+          new Set([...current, ...opened.map((notice) => notice.id)]),
+      );
       const unread = opened.filter((notice) => !notice.readAt);
-      setNotices((current) => current.map((notice) =>
-        unread.some((item) => item.id === notice.id)
-          ? { ...notice, readAt: new Date().toISOString() }
-          : notice,
-      ));
-      void Promise.all(unread.map((notice) => markNotificationRead(notice.id))).catch(() => undefined);
+      setNotices((current) =>
+        current.map((notice) =>
+          unread.some((item) => item.id === notice.id)
+            ? { ...notice, readAt: new Date().toISOString() }
+            : notice,
+        ),
+      );
+      void Promise.all(
+        unread.map((notice) => markNotificationRead(notice.id)),
+      ).catch(() => undefined);
     }
     setOpenedMetric(null);
   }, [openedMetric, noticesForMetric]);
@@ -223,7 +259,9 @@ export function DashboardStats({
             return (
               <div className="dashboard-stat-wrap" key={label}>
                 {href ? (
-                  <Link prefetch={false} className="dashboard-stat" href={href}>{content}</Link>
+                  <Link prefetch={false} className="dashboard-stat" href={href}>
+                    {content}
+                  </Link>
                 ) : (
                   <div className="dashboard-stat">{content}</div>
                 )}
@@ -234,7 +272,9 @@ export function DashboardStats({
                     aria-label={`${updates.length} new updates for ${t(label)}`}
                     title={`${updates.length} new updates`}
                     onClick={() => setOpenedMetric(metric)}
-                  ><span /></button>
+                  >
+                    <span />
+                  </button>
                 )}
               </div>
             );
@@ -242,26 +282,75 @@ export function DashboardStats({
         </div>
       )}
       {openedMetric && (
-        <div className="dashboard-update-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
-          <section className="dashboard-update-dialog" role="dialog" aria-modal="true" aria-labelledby="dashboard-update-title">
+        <div
+          className="dashboard-update-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDialog();
+          }}
+        >
+          <section
+            className="dashboard-update-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-update-title"
+          >
             <header>
-              <span className="dashboard-update-bell"><Bell size={18} /></span>
-              <div><strong id="dashboard-update-title">Updates for {t(openedMetric.label.toLowerCase())}</strong><small>{noticesForMetric(openedMetric).length} recent notifications</small></div>
-              <button type="button" className="dashboard-update-close" aria-label="Close" onClick={closeDialog}><X size={18} /></button>
+              <span className="dashboard-update-bell">
+                <Bell size={18} />
+              </span>
+              <div>
+                <strong id="dashboard-update-title">
+                  Updates for {t(openedMetric.label.toLowerCase())}
+                </strong>
+                <small>
+                  {noticesForMetric(openedMetric).length} recent notifications
+                </small>
+              </div>
+              <button
+                type="button"
+                className="dashboard-update-close"
+                aria-label="Close"
+                onClick={closeDialog}
+              >
+                <X size={18} />
+              </button>
             </header>
             <div className="dashboard-update-list">
               {noticesForMetric(openedMetric).map((notice) => (
                 <article key={notice.id}>
                   <span className="dashboard-update-pulse" />
-                  <div><strong>{notice.subject.replaceAll("_", " ")}</strong><p>{notice.message}</p><small>{new Date(notice.createdAt).toLocaleString()}</small></div>
-                  <Link href={resolveNoticePath(notice)} onClick={() => { setSeenNoticeIds((current) => new Set([...current, notice.id])); if (!notice.readAt) void markNotificationRead(notice.id); }}>View this</Link>
+                  <div>
+                    <strong>{notice.subject.replaceAll("_", " ")}</strong>
+                    <p>{notice.message}</p>
+                    <small>{new Date(notice.createdAt).toLocaleString()}</small>
+                  </div>
+                  <Link
+                    href={resolveNoticePath(notice)}
+                    onClick={() => {
+                      setSeenNoticeIds(
+                        (current) => new Set([...current, notice.id]),
+                      );
+                      if (!notice.readAt) void markNotificationRead(notice.id);
+                    }}
+                  >
+                    View this
+                  </Link>
                 </article>
               ))}
-              {!noticesForMetric(openedMetric).length && <p className="dashboard-update-empty">No new updates.</p>}
+              {!noticesForMetric(openedMetric).length && (
+                <p className="dashboard-update-empty">No new updates.</p>
+              )}
             </div>
             <footer>
-              <Link href={openedMetric.href ?? "/dashboard/notifications"} onClick={closeDialog}>View all {t(openedMetric.label.toLowerCase())}</Link>
-              <Link href="/dashboard/notifications" onClick={closeDialog}>All notifications <ArrowUpRight size={15} /></Link>
+              <Link
+                href={openedMetric.href ?? "/dashboard/notifications"}
+                onClick={closeDialog}
+              >
+                View all {t(openedMetric.label.toLowerCase())}
+              </Link>
+              <Link href="/dashboard/notifications" onClick={closeDialog}>
+                All notifications <ArrowUpRight size={15} />
+              </Link>
             </footer>
           </section>
         </div>

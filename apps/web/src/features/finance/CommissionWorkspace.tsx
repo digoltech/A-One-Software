@@ -151,6 +151,9 @@ export function CommissionWorkspace({
   const [selectedSummaryMap, setSelectedSummaryMap] = useState<
     Record<string, OperatorSummaryRow>
   >({});
+  const [selectedBookingMap, setSelectedBookingMap] = useState<
+    Record<string, (typeof pagedBookingRows)[number]>
+  >({});
   const [selectedHistoryMap, setSelectedHistoryMap] = useState<
     Record<string, CommissionSettlement>
   >({});
@@ -557,27 +560,27 @@ export function CommissionWorkspace({
   const selectedIds = useMemo(
     () =>
       viewMode === "summary"
-        ? Object.keys(selectedSummaryMap)
+        ? Object.keys(selectedBookingMap)
         : Object.keys(selectedHistoryMap),
-    [viewMode, selectedSummaryMap, selectedHistoryMap],
+    [viewMode, selectedBookingMap, selectedHistoryMap],
   );
   const visibleIds = useMemo(
     () =>
       viewMode === "summary"
-        ? pagedSummary.map((r) => r.key)
+        ? pagedBookingRows.map((r) => r.id)
         : pagedHistory.map((r) => r.id),
-    [viewMode, pagedSummary, pagedHistory],
+    [viewMode, pagedBookingRows, pagedHistory],
   );
   const allPageSelected =
     visibleIds.length > 0 &&
     visibleIds.every((id) =>
       viewMode === "summary"
-        ? Boolean(selectedSummaryMap[id])
+        ? Boolean(selectedBookingMap[id])
         : Boolean(selectedHistoryMap[id]),
     );
   const somePageSelected = visibleIds.some((id) =>
     viewMode === "summary"
-      ? Boolean(selectedSummaryMap[id])
+      ? Boolean(selectedBookingMap[id])
       : Boolean(selectedHistoryMap[id]),
   );
 
@@ -625,14 +628,25 @@ export function CommissionWorkspace({
     }
   }
 
+  function toggleBookingSelection(row: (typeof pagedBookingRows)[number]) {
+    setSelectedBookingMap((curr) => {
+      if (curr[row.id]) {
+        const next = { ...curr };
+        delete next[row.id];
+        return next;
+      }
+      return { ...curr, [row.id]: row };
+    });
+  }
+
   function toggleAllPage() {
     if (viewMode === "summary") {
-      setSelectedSummaryMap((curr) => {
+      setSelectedBookingMap((curr) => {
         const next = { ...curr };
         if (allPageSelected) {
           for (const k of visibleIds) delete next[k];
         } else {
-          for (const r of pagedSummary) next[r.key] = r;
+          for (const r of pagedBookingRows) next[r.id] = r;
         }
         return next;
       });
@@ -885,10 +899,33 @@ export function CommissionWorkspace({
     setExporting(true);
     try {
       if (viewMode === "summary") {
-        await exportSummary(
+        const list = Object.values(selectedBookingMap);
+        await downloadTable(
           "Finance-Commissions-Selected",
-          Object.values(selectedSummaryMap),
+          [
+            { header: "PNR", values: list.map((r) => r.pnr) },
+            {
+              header: "Date",
+              values: list.map((r) => formatShortDate(r.createdAt, locale)),
+            },
+            { header: "Employee", values: list.map((r) => r.agentName) },
+            { header: "Branch", values: list.map((r) => r.branchName) },
+            {
+              header: "Collected",
+              values: list.map((r) => String(r.collected)),
+            },
+            {
+              header: "Eligible sales",
+              values: list.map((r) => String(r.eligibleBase)),
+            },
+            { header: "Earned", values: list.map((r) => String(r.earned)) },
+            {
+              header: "Remaining",
+              values: list.map((r) => String(r.remaining)),
+            },
+          ],
           format,
+          todayIso(),
         );
       } else {
         await exportHistory(
@@ -1371,6 +1408,7 @@ export function CommissionWorkspace({
         onExportSelected={(fmt) => void handleExportSelected(fmt)}
         onClearSelection={() => {
           setSelectedSummaryMap({});
+          setSelectedBookingMap({});
           setSelectedHistoryMap({});
         }}
       />
@@ -1406,6 +1444,16 @@ export function CommissionWorkspace({
                 <table className="finance-table">
                   <thead>
                     <tr>
+                      <th scope="col" className="finance-checkbox-col">
+                        <input
+                          ref={selectAllRef}
+                          type="checkbox"
+                          className="finance-checkbox"
+                          aria-label="Select all bookings on page"
+                          checked={allPageSelected}
+                          onChange={toggleAllPage}
+                        />
+                      </th>
                       {(
                         [
                           ["pnr", "PNR"],
@@ -1460,7 +1508,23 @@ export function CommissionWorkspace({
                         (row.earned > 0.01 || row.paid > 0.01) &&
                         row.remaining <= 0.01;
                       return (
-                        <tr key={row.id}>
+                        <tr
+                          key={row.id}
+                          className={
+                            selectedBookingMap[row.id]
+                              ? "is-selected-row"
+                              : undefined
+                          }
+                        >
+                          <td className="finance-checkbox-col">
+                            <input
+                              type="checkbox"
+                              className="finance-checkbox"
+                              aria-label={`Select ${row.pnr}`}
+                              checked={Boolean(selectedBookingMap[row.id])}
+                              onChange={() => toggleBookingSelection(row)}
+                            />
+                          </td>
                           <td>
                             <Link
                               prefetch={false}
@@ -1871,7 +1935,8 @@ export function CommissionWorkspace({
       {activeListLength > 0 && (
         <div className="finance-pagination">
           <span className="finance-pagination-summary">
-            {rangeStart}–{rangeEnd} / {activeListLength.toLocaleString(locale)}
+            Showing {rangeStart}–{rangeEnd} of{" "}
+            {activeListLength.toLocaleString(locale)}
           </span>
           <nav className="finance-page-buttons" aria-label="Pagination">
             {totalPages > 1 && (

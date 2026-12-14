@@ -1,7 +1,5 @@
-import { TripPage } from "../../../../src/features/transport/TripPage";
-import { loadInitialTripsPage } from "../../../../src/features/management/dashboard-data";
+import { redirect } from "next/navigation";
 
-export default async function Page() {
-  const result = await loadInitialTripsPage();
-  return <TripPage initialPage={result.page} initialError={result.error} />;
+export default function TripsRedirectPage() {
+  redirect("/dashboard/tours");
 }

@@ -283,8 +283,8 @@
 }
 
 html[data-theme="dark"] .route-detail-back {
-  background: #272120;
-  color: #f4ecea;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .route-detail-title-row h1,
@@ -292,7 +292,7 @@ html[data-theme="dark"] .route-detail-stat-card strong,
 html[data-theme="dark"] .route-detail-card-head h2,
 html[data-theme="dark"] .route-detail-kv strong,
 html[data-theme="dark"] .route-detail-stop-copy strong {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .route-detail-title-copy p,
@@ -306,8 +306,8 @@ html[data-theme="dark"] .route-detail-empty {
 html[data-theme="dark"] .route-detail-stat-card,
 html[data-theme="dark"] .route-detail-card,
 html[data-theme="dark"] .route-detail-stop-item {
-  background: #1c1818;
-  border-color: #322a2a;
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 html[data-theme="dark"] .route-detail-kv {

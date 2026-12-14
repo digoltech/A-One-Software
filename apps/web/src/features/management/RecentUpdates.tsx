@@ -76,14 +76,14 @@ const TAB_CONFIGS: TabConfig[] = [
     id: "trips",
     label: "Tours",
     icon: Bus,
-    viewAllHref: "/dashboard/trips?type=TRANSPORT",
+    viewAllHref: "/dashboard/tours?type=TRANSPORT",
     viewAllText: "View all tours",
   },
   {
     id: "tours",
     label: "Tours",
     icon: Compass,
-    viewAllHref: "/dashboard/trips?type=TOUR",
+    viewAllHref: "/dashboard/tours?type=TOUR",
     viewAllText: "View all tour packages",
   },
 ];
@@ -246,7 +246,7 @@ export function RecentUpdates() {
           ? `₹${Number(t.fare).toLocaleString(locale)}`
           : undefined,
         metadata: travelDateStr ? `Departs ${travelDateStr}` : undefined,
-        href: `/dashboard/trips/${encodeURIComponent(t.id)}`,
+        href: `/dashboard/tours/${encodeURIComponent(t.id)}`,
       };
     });
 
@@ -270,7 +270,7 @@ export function RecentUpdates() {
           ? `₹${Number(tr.fare).toLocaleString(locale)}`
           : undefined,
         metadata: `${tr.durationDays ? `${tr.durationDays}d · ` : ""}${travelDateStr ? `Departs ${travelDateStr}` : ""}`,
-        href: `/dashboard/trips/${encodeURIComponent(tr.id)}`,
+        href: `/dashboard/tours/${encodeURIComponent(tr.id)}`,
       };
     });
 

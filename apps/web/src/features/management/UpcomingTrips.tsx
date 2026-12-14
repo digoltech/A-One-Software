@@ -77,7 +77,7 @@ export function UpcomingTrips({
           <div className="journey-section-actions">
             <Link
               prefetch={false}
-              href="/dashboard/trips"
+              href="/dashboard/tours"
               className="button button-primary journey-view-all"
             >
               <Translate text="View all" /> <ArrowRight size={16} />
@@ -106,7 +106,7 @@ export function UpcomingTrips({
           {trips.map((trip) => (
             <Link
               prefetch={false}
-              href={`/dashboard/trips/${trip.id}`}
+              href={`/dashboard/tours/${trip.id}`}
               className="journey-tile"
               key={trip.id}
             >

@@ -14,6 +14,7 @@ import { Translate } from "../../i18n/Translate";
 import { useFormattingLocale } from "../../i18n/format-client";
 import {
   getFinanceVoucher,
+  resolveAssetUrl,
   type FinanceVoucher,
 } from "../auth/services/api-client";
 import {
@@ -159,7 +160,10 @@ export function FinanceVoucherView({
               <div className="finance-voucher-head">
                 <div className="finance-voucher-brand">
                   <img
-                    src={voucher.agency.logoUrl || "/aone-logo.png"}
+                    src={
+                      resolveAssetUrl(voucher.agency.logoUrl) ||
+                      "/aone-logo.png"
+                    }
                     alt={voucher.agency.name}
                   />
                 </div>

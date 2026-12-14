@@ -755,7 +755,7 @@ export function BookingHistory({
                   <Link
                     prefetch={false}
                     className="text-link"
-                    href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}
+                    href={`/dashboard/tours/${encodeURIComponent(row.trip.id)}`}
                   >
                     <strong>{row.trip.tripCode}</strong>
                   </Link>
@@ -1322,7 +1322,7 @@ export function BookingHistory({
                         <td className="tickets-cell-package">
                           <Link
                             prefetch={false}
-                            href={`/dashboard/trips/${encodeURIComponent(row.trip.id)}`}
+                            href={`/dashboard/tours/${encodeURIComponent(row.trip.id)}`}
                             className="tickets-package-link"
                           >
                             {packageLabel(row)} ·{" "}

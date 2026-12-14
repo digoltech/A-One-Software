@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useCallback,
+  useState,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -12,6 +13,7 @@ import {
   formatLocalizedDate,
   formatLocalizedNumber,
   loadGeneratedTranslations,
+  localizeDigits,
   translate,
   type Locale,
 } from "./dictionaries";
@@ -35,9 +37,10 @@ const textSources = new WeakMap<Text, string>();
 const titleSources = new WeakMap<HTMLTitleElement, string>();
 
 function translatedText(source: string, locale: Locale) {
+  if (locale === "en") return source;
   const key = source.trim().replace(/\s+/g, " ");
   const translated = translate(locale, key);
-  if (translated === key) return source;
+  if (translated === key) return localizeDigits(source, locale);
   const leading = source.match(/^\s*/)?.[0] ?? "";
   const trailing = source.match(/\s*$/)?.[0] ?? "";
   return `${leading}${translated}${trailing}`;
@@ -58,6 +61,16 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
             if (src) el.setAttribute(name, src);
           }
         });
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const textNode = node as Text;
+        const src = textSources.get(textNode);
+        if (src && textNode.nodeValue !== src) textNode.nodeValue = src;
+      }
       return;
     }
 
@@ -218,7 +231,26 @@ export function LocaleProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const activeLocale = pathname === "/" ? "en" : locale;
+  const [override, setOverride] = useState<{
+    base: Locale;
+    next: Locale;
+  } | null>(null);
+
+  useEffect(() => {
+    const onLocaleChange = (event: Event) => {
+      const next = (event as CustomEvent<Locale>).detail;
+      if (next === "en" || next === "hi" || next === "gu") {
+        setOverride({ base: locale, next });
+      }
+    };
+    window.addEventListener("digol-locale-change", onLocaleChange);
+    return () =>
+      window.removeEventListener("digol-locale-change", onLocaleChange);
+  }, [locale]);
+
+  const effectiveLocale =
+    override && override.base === locale ? override.next : locale;
+  const activeLocale = pathname === "/" ? "en" : effectiveLocale;
 
   useEffect(() => {
     document.documentElement.lang = activeLocale;

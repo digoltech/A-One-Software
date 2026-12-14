@@ -13,29 +13,55 @@ export async function notifyAgencyActivity(input: {
       where: {
         status: "ACTIVE",
         deletedAt: null,
-        ...(input.branchId ? { OR: [{ branchId: input.branchId }, { branchId: null }, { role: { code: "ADMIN" } }] } : {}),
+        ...(input.branchId
+          ? {
+              OR: [
+                { branchId: input.branchId },
+                { branchId: null },
+                { role: { code: "ADMIN" } },
+              ],
+            }
+          : {}),
       },
-      select: { id: true, email: true, notificationPreference: { select: { inApp: true } } },
+      select: {
+        id: true,
+        email: true,
+        notificationPreference: { select: { inApp: true } },
+      },
     });
-    const entity = input.entityType === "tour" ? "tour package" : input.entityType;
+    const entity =
+      input.entityType === "tour" ? "tour package" : input.entityType;
     const subject = `New ${entity} added`;
     const message = `${input.label} was added to your workspace.`;
-    const rows = users.filter((user) => user.notificationPreference?.inApp !== false).map((user) => ({
-      branchId: input.branchId ?? null,
-      userId: user.id,
-      channel: "IN_APP" as const,
-      status: "SENT" as const,
-      recipient: user.email,
-      subject,
-      message,
-      eventKey: `activity:${input.entityType}:${input.entityId}:${user.id}`,
-      category: null,
-      targetPath: input.path,
-      visibleInApp: true,
-      sentAt: new Date(),
-    }));
-    if (rows.length) await prisma.notification.createMany({ data: rows, skipDuplicates: true });
+    const category =
+      input.entityType === "tour" || input.entityType === "trip"
+        ? "tourPackages"
+        : input.entityType === "customer"
+          ? "bookings"
+          : null;
+    const rows = users
+      .filter((user) => user.notificationPreference?.inApp !== false)
+      .map((user) => ({
+        branchId: input.branchId ?? null,
+        userId: user.id,
+        channel: "IN_APP" as const,
+        status: "SENT" as const,
+        recipient: user.email,
+        subject,
+        message,
+        eventKey: `activity:${input.entityType}:${input.entityId}:${user.id}`,
+        category,
+        targetPath: input.path,
+        visibleInApp: true,
+        sentAt: new Date(),
+      }));
+    if (rows.length)
+      await prisma.notification.createMany({
+        data: rows,
+        skipDuplicates: true,
+      });
   } catch (error) {
-    if (process.env.NODE_ENV !== "test") console.warn("Unable to create activity notifications", error);
+    if (process.env.NODE_ENV !== "test")
+      console.warn("Unable to create activity notifications", error);
   }
 }

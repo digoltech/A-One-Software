@@ -102,7 +102,8 @@ export default function CustomersPage() {
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const canManage = Boolean(
-    user?.agencyId && user.permissions.includes("booking:create"),
+    user?.role === "SUPER_ADMIN" ||
+    user?.permissions.includes("booking:create"),
   );
 
   useEffect(() => {

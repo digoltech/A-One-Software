@@ -8,6 +8,7 @@ import {
 import * as controller from "../controllers/stage4.controller.js";
 
 export const stage4Router = Router();
+stage4Router.get("/agency/assets/:kind/:fileName", controller.serveAgencyAsset);
 stage4Router.use(
   [
     "/notifications",

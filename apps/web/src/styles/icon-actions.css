@@ -125,3 +125,46 @@
   background: #181414;
   color: #ffffff;
 }
+
+html[data-theme="dark"] .icon-action-btn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .icon-action-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--surface-subtle);
+  border-color: var(--line-strong, var(--line));
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .icon-action-btn.is-view:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .icon-action-btn.is-edit:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+
+html[data-theme="dark"] .icon-action-btn.is-danger {
+  background: rgba(214, 10, 34, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .icon-action-btn.is-danger:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.28);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .icon-action-btn.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}

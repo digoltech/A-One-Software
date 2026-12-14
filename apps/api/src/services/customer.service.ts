@@ -204,6 +204,29 @@ export type CustomerQuery = {
   branch?: string;
   employee?: string;
 };
+function phoneMatchVariants(phone: string): string[] {
+  const raw = phone.trim();
+  const stripped = raw.replace(/[ ()-]/g, "");
+  const digits = raw.replace(/\D/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  return [
+    ...new Set(
+      [
+        raw,
+        stripped,
+        digits,
+        last10,
+        last10 ? `+91${last10}` : "",
+        last10 ? `91${last10}` : "",
+      ].filter(Boolean),
+    ),
+  ];
+}
+
+function phoneKeySql(column: Prisma.Sql) {
+  return Prisma.sql`NULLIF(right(regexp_replace(${column}, '[^0-9]', '', 'g'), 10), '')`;
+}
+
 export async function listCustomers(
   context: AuthContext,
   query: CustomerQuery,
@@ -219,9 +242,14 @@ export async function listCustomers(
     if (query.id.includes(":")) {
       const parts = query.id.split(":");
       if (parts.length === 3) {
-        const [phone, firstName, lastName] = parts;
-        targetPassengerScope = Prisma.sql`AND p.phone = ${phone} AND p."firstName" = ${firstName} AND p."lastName" = ${lastName}`;
-        targetProfileScope = Prisma.sql`AND c.phone = ${phone} AND c."firstName" = ${firstName} AND c."lastName" = ${lastName}`;
+        const [phone] = parts;
+        const phoneDigits = phone.replace(/\D/g, "");
+        const last10 =
+          phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+        targetPassengerScope = last10
+          ? Prisma.sql`AND ${phoneKeySql(Prisma.sql`p.phone`)} = ${last10}`
+          : Prisma.sql`AND p.phone = ${phone}`;
+        targetProfileScope = Prisma.sql`AND FALSE`;
       } else {
         return {
           data: [],
@@ -245,7 +273,12 @@ export async function listCustomers(
           meta: { page, limit, total: 0, totalPages: 1 },
         };
       }
-      targetPassengerScope = Prisma.sql`AND p.phone = ${profile.phone} AND p."firstName" = ${profile.firstName} AND p."lastName" = ${profile.lastName}`;
+      const phoneDigits = profile.phone.replace(/\D/g, "");
+      const last10 =
+        phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
+      targetPassengerScope = last10
+        ? Prisma.sql`AND ${phoneKeySql(Prisma.sql`p.phone`)} = ${last10}`
+        : Prisma.sql`AND p.phone = ${profile.phone}`;
       targetProfileScope = Prisma.sql`AND c.id = ${query.id}`;
     }
   }
@@ -261,46 +294,72 @@ export async function listCustomers(
     SELECT pr."bookingId", COALESCE(SUM(pr.amount), 0) AS paid
     FROM "PaymentRecord" pr
     GROUP BY pr."bookingId"
-  ), distinct_passenger_bookings AS (
-    SELECT DISTINCT ON (b.id, p."firstName", p."lastName", p.phone)
-      p."firstName", p."lastName", p.phone,
-      b.id AS "bookingId", b.status, b."totalAmount",
+  ), booking_phone_keys AS (
+    SELECT DISTINCT
+      b.id AS "bookingId",
+      b.status,
+      b."totalAmount",
       COALESCE(pt.paid, 0) AS paid,
-      b."createdAt"
+      b."createdAt",
+      b.pnr,
+      r.source || ' → ' || r.destination AS route,
+      booking_branch.name AS "branchName",
+      NULLIF(trim(booker."firstName" || ' ' || booker."lastName"), '') AS "addedBy",
+      ${phoneKeySql(Prisma.sql`p.phone`)} AS "phoneKey"
     FROM "BookingPassenger" p
     JOIN "Booking" b ON b.id = p."bookingId"
+    JOIN "Trip" t ON t.id = b."tripId"
+    JOIN "Route" r ON r.id = t."routeId"
     LEFT JOIN payment_totals pt ON pt."bookingId" = b.id
-    WHERE ${bookingScope} ${targetPassengerScope}
-  ), passenger_amounts AS (
-    SELECT dpb."firstName", dpb."lastName", dpb.phone,
-      COALESCE(SUM(CASE WHEN dpb.status <> 'CANCELLED' THEN dpb."totalAmount" ELSE 0 END), 0)::double precision AS "totalSpent",
-      COALESCE(SUM(CASE WHEN dpb.status <> 'CANCELLED' THEN GREATEST(0, dpb."totalAmount" - dpb.paid) ELSE 0 END), 0)::double precision AS "dueAmount",
-      MIN(dpb."createdAt") AS "firstBookingAt"
-    FROM distinct_passenger_bookings dpb
-    GROUP BY dpb."firstName", dpb."lastName", dpb.phone
-  ), passengers AS (
-    SELECT p."firstName", p."lastName", p.phone, COUNT(*)::int AS bookings,
-      (array_agg(p.email ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))[1] AS email,
-      (jsonb_agg(jsonb_build_object('pnr', b.pnr, 'status', b.status, 'createdAt', b."createdAt", 'route', r.source || ' → ' || r.destination, 'branchName', booking_branch.name, 'addedBy', NULLIF(trim(booker."firstName" || ' ' || booker."lastName"), '')) ORDER BY b."createdAt" DESC, b.id DESC, p.id DESC))->0 AS "latestBooking",
-      pa."totalSpent", pa."dueAmount", pa."firstBookingAt"
-    FROM "BookingPassenger" p JOIN "Booking" b ON b.id = p."bookingId"
-    JOIN "Trip" t ON t.id = b."tripId" JOIN "Route" r ON r.id = t."routeId"
     LEFT JOIN "Branch" booking_branch ON booking_branch.id = b."branchId"
     LEFT JOIN "User" booker ON booker.id = b."bookedById"
-    LEFT JOIN passenger_amounts pa ON pa."firstName" = p."firstName" AND pa."lastName" = p."lastName" AND pa.phone = p.phone
-    WHERE ${bookingScope} ${targetPassengerScope} GROUP BY p."firstName", p."lastName", p.phone, pa."totalSpent", pa."dueAmount", pa."firstBookingAt"
+    WHERE ${bookingScope} ${targetPassengerScope}
+  ), phone_stats AS (
+    SELECT
+      bpk."phoneKey",
+      COUNT(*)::int AS bookings,
+      COALESCE(SUM(CASE WHEN bpk.status <> 'CANCELLED' THEN bpk."totalAmount" ELSE 0 END), 0)::double precision AS "totalSpent",
+      COALESCE(SUM(CASE WHEN bpk.status <> 'CANCELLED' THEN GREATEST(0, bpk."totalAmount" - bpk.paid) ELSE 0 END), 0)::double precision AS "dueAmount",
+      MIN(bpk."createdAt") AS "firstBookingAt",
+      (jsonb_agg(jsonb_build_object(
+        'pnr', bpk.pnr,
+        'status', bpk.status,
+        'createdAt', bpk."createdAt",
+        'route', bpk.route,
+        'branchName', bpk."branchName",
+        'addedBy', bpk."addedBy"
+      ) ORDER BY bpk."createdAt" DESC, bpk."bookingId" DESC))->0 AS "latestBooking"
+    FROM booking_phone_keys bpk
+    WHERE bpk."phoneKey" IS NOT NULL
+    GROUP BY bpk."phoneKey"
+  ), legacy_passengers AS (
+    SELECT DISTINCT ON (${phoneKeySql(Prisma.sql`p.phone`)})
+      p."firstName",
+      p."lastName",
+      p.phone,
+      p.email,
+      ${phoneKeySql(Prisma.sql`p.phone`)} AS "phoneKey"
+    FROM "BookingPassenger" p
+    JOIN "Booking" b ON b.id = p."bookingId"
+    WHERE ${bookingScope} ${targetPassengerScope}
+      AND ${phoneKeySql(Prisma.sql`p.phone`)} IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "Customer" c
+        WHERE ${phoneKeySql(Prisma.sql`c.phone`)} = ${phoneKeySql(Prisma.sql`p.phone`)}
+      )
+    ORDER BY ${phoneKeySql(Prisma.sql`p.phone`)}, b."createdAt" ASC, p.id ASC
   ), profiles AS (
-    SELECT c.*, customer_branch.name AS "branchName", creator.name AS "addedBy", CASE WHEN t.id IS NULL THEN NULL ELSE jsonb_build_object('id',t.id,'tripCode',t."tripCode",'route',r.source || ' → ' || r.destination,'travelDate',t."travelDate") END AS trip
+    SELECT c.*, ${phoneKeySql(Prisma.sql`c.phone`)} AS "phoneKey", customer_branch.name AS "branchName", creator.name AS "addedBy", CASE WHEN t.id IS NULL THEN NULL ELSE jsonb_build_object('id',t.id,'tripCode',t."tripCode",'route',r.source || ' → ' || r.destination,'travelDate',t."travelDate") END AS trip
     FROM "Customer" c LEFT JOIN "Trip" t ON t.id = c."tripId" LEFT JOIN "Route" r ON r.id = t."routeId"
     LEFT JOIN "Branch" customer_branch ON customer_branch.id = c."branchId"
     LEFT JOIN LATERAL (SELECT NULLIF(trim(u."firstName" || ' ' || u."lastName"), '') AS name FROM "AuditLog" a JOIN "User" u ON u.id = a."actorId" WHERE a."entityType" = 'Customer' AND a.action = 'CUSTOMER_CREATED' AND a."entityId" = c.id ORDER BY a."createdAt" ASC LIMIT 1) creator ON TRUE
     WHERE ${customerScope} AND c."deletedAt" IS NULL ${targetProfileScope}
   ), combined AS (
-    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, COALESCE(c.email,p.email) AS email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(p.bookings,0)::int AS bookings, COALESCE(p."totalSpent",0)::double precision AS "totalSpent", COALESCE(p."dueAmount",0)::double precision AS "dueAmount", COALESCE(c."createdAt", p."firstBookingAt") AS "createdAt", p."latestBooking", c.trip, COALESCE(c."branchName", p."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", p."latestBooking"->>'addedBy') AS "addedBy", COALESCE(NULLIF(trim(c.address), ''), c."branchName", p."latestBooking"->>'branchName') AS city
-    FROM profiles c LEFT JOIN passengers p ON p."firstName"=c."firstName" AND p."lastName"=c."lastName" AND p.phone=c.phone
+    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, c.email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", COALESCE(c."createdAt", ps."firstBookingAt") AS "createdAt", ps."latestBooking", c.trip, COALESCE(c."branchName", ps."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", ps."latestBooking"->>'addedBy') AS "addedBy", COALESCE(NULLIF(trim(c.address), ''), c."branchName", ps."latestBooking"->>'branchName') AS city
+    FROM profiles c LEFT JOIN phone_stats ps ON ps."phoneKey" = c."phoneKey"
     UNION ALL
-    SELECT p.phone || ':' || p."firstName" || ':' || p."lastName" AS id, NULL AS "profileId", p."firstName", p."lastName", p.phone, p.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, p.bookings, COALESCE(p."totalSpent",0)::double precision AS "totalSpent", COALESCE(p."dueAmount",0)::double precision AS "dueAmount", p."firstBookingAt" AS "createdAt", p."latestBooking", NULL, p."latestBooking"->>'branchName', p."latestBooking"->>'addedBy', (p."latestBooking"->>'branchName') AS city
-    FROM passengers p WHERE NOT EXISTS(SELECT 1 FROM "Customer" c WHERE c."firstName"=p."firstName" AND c."lastName"=p."lastName" AND c.phone=p.phone)
+    SELECT lp.phone || ':' || lp."firstName" || ':' || lp."lastName" AS id, NULL AS "profileId", lp."firstName", lp."lastName", lp.phone, lp.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", ps."firstBookingAt" AS "createdAt", ps."latestBooking", NULL, ps."latestBooking"->>'branchName', ps."latestBooking"->>'addedBy', (ps."latestBooking"->>'branchName') AS city
+    FROM legacy_passengers lp LEFT JOIN phone_stats ps ON ps."phoneKey" = lp."phoneKey"
   )`;
   const conditions = [Prisma.sql`TRUE`];
   if (query.id) conditions.push(Prisma.sql`c.id = ${query.id}`);
@@ -469,9 +528,7 @@ export async function getCustomer(context: AuthContext, id: string) {
         : {}),
       passengers: {
         some: {
-          phone: profile.phone,
-          firstName: profile.firstName,
-          lastName: profile.lastName,
+          phone: { in: phoneMatchVariants(profile.phone) },
         },
       },
     };
@@ -482,9 +539,7 @@ export async function getCustomer(context: AuthContext, id: string) {
         include: {
           passengers: {
             where: {
-              phone: profile.phone,
-              firstName: profile.firstName,
-              lastName: profile.lastName,
+              phone: { in: phoneMatchVariants(profile.phone) },
             },
           },
           trip: { include: { route: true } },
@@ -568,14 +623,14 @@ export async function getCustomer(context: AuthContext, id: string) {
     ...(isBranchScoped(context)
       ? { branchId: context.branchId ?? "__missing__" }
       : {}),
-    passengers: { some: { phone, firstName, lastName } },
+    passengers: { some: { phone: { in: phoneMatchVariants(phone) } } },
   };
   const [booking, count, financials] = await Promise.all([
     prisma.booking.findFirst({
       where,
       orderBy: { createdAt: "desc" },
       include: {
-        passengers: { where: { phone, firstName, lastName } },
+        passengers: { where: { phone: { in: phoneMatchVariants(phone) } } },
         trip: { include: { route: true } },
       },
     }),
@@ -673,9 +728,7 @@ export async function updateCustomer(
       where: {
         passengers: {
           some: {
-            firstName: existing.firstName,
-            lastName: existing.lastName,
-            phone: existing.phone,
+            phone: { in: phoneMatchVariants(existing.phone) },
           },
         },
       },
@@ -837,9 +890,7 @@ async function customerBookingWhere(
       : {}),
     passengers: {
       some: {
-        firstName: customer.firstName,
-        lastName: customer.lastName,
-        phone: customer.phone,
+        phone: { in: phoneMatchVariants(customer.phone) },
       },
     },
   };
@@ -924,6 +975,8 @@ export async function getCustomerBookings(
             id: true,
             firstName: true,
             lastName: true,
+            age: true,
+            gender: true,
             phone: true,
             seatName: true,
           },

@@ -185,27 +185,26 @@ export const agencySettings = (req: Request, res: Response) =>
                 .max(1000)
                 .nullable()
                 .optional(),
-              logoUrl: z
-                .string()
-                .url()
-                .refine(
-                  (value) => value.startsWith("https://"),
-                  "Logo URL must use HTTPS",
-                )
-                .max(1000)
-                .nullable()
-                .optional(),
-              signatureUrl: z
-                .string()
-                .url()
-                .startsWith("https://")
-                .max(1000)
-                .nullable()
-                .optional(),
+              logoUrl: agencyAssetUrlSchema,
+              signatureUrl: agencyAssetUrlSchema,
             })
             .parse(req.body),
         ),
   );
+const LOCAL_AGENCY_ASSET_RE =
+  /^\/api\/agency\/assets\/(logo|signature)\/[a-zA-Z0-9._-]+$/;
+const agencyAssetUrlSchema = z
+  .string()
+  .max(1000)
+  .refine(
+    (value) =>
+      LOCAL_AGENCY_ASSET_RE.test(value) ||
+      (value.startsWith("https://") &&
+        z.string().url().safeParse(value).success),
+    "Asset URL must be a valid HTTPS URL or uploaded asset path",
+  )
+  .nullable()
+  .optional();
 export const agencyAsset = (req: Request, res: Response) =>
   run(res, () =>
     service.uploadAgencyAsset(
@@ -219,6 +218,27 @@ export const agencyAsset = (req: Request, res: Response) =>
         .parse(req.body),
     ),
   );
+export async function serveAgencyAsset(req: Request, res: Response) {
+  try {
+    const asset = await service.findAgencyAsset(
+      String(req.params.kind ?? ""),
+      String(req.params.fileName ?? ""),
+    );
+    if (!asset) {
+      return sendError(res, 404, "NOT_FOUND", "Asset not found");
+    }
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.sendFile(asset.filePath);
+  } catch (error) {
+    const e = error as { statusCode?: number; code?: string };
+    return sendError(
+      res,
+      e.statusCode ?? 500,
+      e.code ?? "INTERNAL_SERVER_ERROR",
+      error instanceof Error ? error.message : "Request failed",
+    );
+  }
+}
 export const testEmailNotification = (req: Request, res: Response) =>
   run(res, () => service.sendTestEmailNotification(req.auth!));
 export const auditLogs = (req: Request, res: Response) =>

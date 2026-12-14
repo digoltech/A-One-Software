@@ -17,6 +17,7 @@ export type AuthUser = {
   walkthroughVersion?: number;
   walkthroughOutcome?: "COMPLETED" | "SKIPPED" | null;
   emailVerified?: boolean;
+  avatarUrl?: string | null;
   billingAccess?:
     | "LEGACY"
     | "PREVIEW"

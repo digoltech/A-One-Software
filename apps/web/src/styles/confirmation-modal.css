@@ -68,7 +68,7 @@
 }
 .confirmation-modal .button {
   min-height: 42px;
-  border-radius: 999px;
+  border-radius: 9px;
   cursor: pointer;
 }
 .confirmation-modal button:focus-visible {

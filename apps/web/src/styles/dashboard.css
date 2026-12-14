@@ -843,6 +843,10 @@ html[data-theme="dark"] .home-table-card {
   background: var(--surface);
   border-color: var(--line);
 }
+html[data-theme="dark"] .home-table tr {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+  border-color: var(--line);
+}
 html[data-theme="dark"] .home-table th,
 html[data-theme="dark"] .home-table td {
   border-bottom-color: var(--line);

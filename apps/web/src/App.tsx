@@ -46,6 +46,7 @@ import { useAuth } from "./features/auth/components/AuthProvider";
 import { WalkthroughController } from "./features/walkthrough/WalkthroughController";
 import {
   getAccessibleBranches,
+  resolveAssetUrl,
   searchWorkspace,
   selectActiveBranch,
   type AccessibleBranch,
@@ -509,6 +510,7 @@ export function Shell({ children }: { children: ReactNode }) {
     buses: "Buses",
     drivers: "Drivers",
     routes: "Routes & Stops",
+    tours: "Tours",
     trips: "Tours",
     "seat-layout": "Seat layouts",
     settings: "Settings",
@@ -890,7 +892,20 @@ export function Shell({ children }: { children: ReactNode }) {
                 onClick={() => setMobileOpen(false)}
               >
                 <span className="sidebar-user-avatar" aria-hidden="true">
-                  {userInitials}
+                  {user?.avatarUrl ? (
+                    <img
+                      src={resolveAssetUrl(user.avatarUrl)}
+                      alt=""
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        borderRadius: "inherit",
+                      }}
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </span>
               </Link>
               <div className="sidebar-user-info">
@@ -975,21 +990,6 @@ export function Shell({ children }: { children: ReactNode }) {
                   style={{ height: 30, width: "auto", display: "block" }}
                 />
               </h1>
-              {pathParts.length > 2 && (
-                <Link
-                  className="mobile-page-back"
-                  href={
-                    pathParts.length > 3
-                      ? `/${pathParts
-                          .slice(0, -1)
-                          .filter((part) => part !== "new")
-                          .join("/")}`
-                      : dashboardPath
-                  }
-                >
-                  ← {t("Back")}
-                </Link>
-              )}
               <nav className={cn("breadcrumb")} aria-label="Breadcrumb">
                 <Link href={dashboardPath}>{t("Home")}</Link>
                 {breadcrumbParts.map((part) => (
@@ -1046,8 +1046,23 @@ export function Shell({ children }: { children: ReactNode }) {
                         className="profile-dropdown-avatar"
                         aria-hidden="true"
                       >
-                        {user.firstName?.[0]}
-                        {user.lastName?.[0]}
+                        {user.avatarUrl ? (
+                          <img
+                            src={resolveAssetUrl(user.avatarUrl)}
+                            alt=""
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              borderRadius: "inherit",
+                            }}
+                          />
+                        ) : (
+                          <>
+                            {user.firstName?.[0]}
+                            {user.lastName?.[0]}
+                          </>
+                        )}
                       </span>
                       <span className="profile-dropdown-eyebrow">
                         <Translate text={"Signed in as"} />

@@ -305,7 +305,7 @@
 .deactivate-modal-actions .button,
 .deactivate-modal-actions button {
   min-height: 42px;
-  border-radius: 999px;
+  border-radius: 9px;
 }
 
 .deactivate-loading-state {
@@ -329,21 +329,21 @@
 }
 
 html[data-theme="dark"] .deactivate-record-dialog {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .deactivate-no-records {
-  background: #241f1e;
-  border-color: #322a2a;
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+  border-color: var(--line);
   color: #b5a7a4;
 }
 
 html[data-theme="dark"] .deactivate-acknowledgement {
   background: rgba(214, 10, 34, 0.14);
   border-color: rgba(239, 68, 68, 0.35);
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .deactivate-modal-actions {

@@ -370,7 +370,7 @@ export function TripInfoModal({
         <footer className="trip-info-modal-footer">
           <Link
             className="button button-secondary"
-            href={`/dashboard/trips/${encodeURIComponent(trip.id)}`}
+            href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
             target="_blank"
             rel="noopener noreferrer"
           >

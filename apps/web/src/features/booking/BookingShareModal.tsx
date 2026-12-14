@@ -12,6 +12,7 @@ import {
 import { createTicketDocument } from "@traos/shared/ticket";
 import { downloadTicketPdf } from "./ticket-export";
 import { useFormattingLocale } from "../../i18n/format-client";
+import { copyToClipboard } from "../../utils/clipboard";
 import "../../styles/share-modal.css";
 
 type BookingShareModalProps = {
@@ -69,23 +70,17 @@ export function BookingShareModal({
   });
 
   const handleCopyText = async () => {
-    try {
-      await navigator.clipboard.writeText(message);
+    if (await copyToClipboard(message)) {
       setCopiedText(true);
       setTimeout(() => setCopiedText(false), 2000);
-    } catch {
-      // Fallback
     }
   };
 
   const handleCopyLink = async () => {
     if (!publicUrl) return;
-    try {
-      await navigator.clipboard.writeText(publicUrl);
+    if (await copyToClipboard(publicUrl)) {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Fallback
     }
   };
 

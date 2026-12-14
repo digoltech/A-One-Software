@@ -410,7 +410,7 @@ html:not([data-theme="dark"]) .app-shell:has(.tickets-page) .dashboard-footer {
   gap: 5px;
   min-width: 0;
 }
-.tickets-advanced-filters label span {
+.tickets-advanced-filters label > span {
   color: #6b7280;
   font-size: 11.5px;
   font-weight: 600;
@@ -819,6 +819,11 @@ html[data-theme="dark"] .tickets-view-btn {
   border-color: var(--line);
   color: var(--ink);
 }
+html[data-theme="dark"] .tickets-view-btn:hover {
+  background: rgba(214, 10, 34, 0.16);
+  border-color: #ef4444;
+  color: #ffffff;
+}
 
 /* Drafts tab controls and info banner */
 .tickets-draft-actions {
@@ -1071,6 +1076,15 @@ html[data-theme="dark"] .tickets-bulk-btn {
   border-color: var(--line);
   color: var(--ink);
 }
+html[data-theme="dark"] .tickets-more-button:hover,
+html[data-theme="dark"] .tickets-more-button.is-active,
+html[data-theme="dark"] .tickets-bulk-btn:hover:not(:disabled),
+html[data-theme="dark"] .tickets-bulk-btn:focus-visible:not(:disabled),
+html[data-theme="dark"] .tickets-bulk-btn[aria-expanded="true"]:not(:disabled) {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.08));
+  border-color: var(--line-strong, var(--line));
+  color: var(--ink);
+}
 html[data-theme="dark"] .tickets-bulk-btn.is-danger {
   background: rgba(214, 10, 34, 0.18);
   border-color: rgba(239, 68, 68, 0.45);
@@ -1147,4 +1161,10 @@ html[data-theme="dark"] .tickets-mobile-card-row {
     font-weight: 600;
     text-align: right;
   }
+}
+
+html[data-theme="dark"] .tickets-mobile-card-row,
+html[data-theme="dark"] .tickets-mobile-card-row:last-child {
+  border-color: var(--line);
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
 }

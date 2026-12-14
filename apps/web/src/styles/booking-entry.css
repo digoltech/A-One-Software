@@ -1249,13 +1249,16 @@ html:not([data-theme="dark"])
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   border-radius: 999px;
   background: #ece7e5;
   color: #525866;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .new-booking-step.is-active {
   color: #141923;
@@ -1421,7 +1424,7 @@ html:not([data-theme="dark"])
   display: grid;
   gap: 5px;
 }
-.new-booking-advanced-filters label span {
+.new-booking-advanced-filters label > span {
   color: #6b7280;
   font-size: 11.5px;
   font-weight: 600;
@@ -1660,9 +1663,10 @@ html:not([data-theme="dark"])
     font-size: 10.5px;
   }
   .new-booking-step-badge {
-    width: 16px;
-    height: 16px;
-    font-size: 9.5px;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+    line-height: 1;
   }
   .new-booking-step:not(:last-child)::after {
     display: none;
@@ -1881,6 +1885,7 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
   top: 20px;
   display: grid;
   gap: 14px;
+  min-width: 0;
   padding: 20px 22px;
   border: 1px solid #ebe4e2;
   border-radius: 16px;
@@ -1896,12 +1901,14 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
 .places-summary-lines {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 .places-summary-line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   font-size: 13px;
 }
 .places-summary-line span {
@@ -1910,7 +1917,10 @@ html[data-theme="dark"] .new-booking-download-menu button:hover {
 .places-summary-line strong {
   color: #141923;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 .places-summary-empty {
@@ -2013,6 +2023,10 @@ html[data-theme="dark"] .places-itinerary-body {
 }
 html[data-theme="dark"] .places-counter-btn.is-minus {
   background: var(--surface-subtle);
+  color: var(--ink);
+}
+html[data-theme="dark"] .places-counter-btn.is-minus:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
   color: var(--ink);
 }
 html[data-theme="dark"] .places-plan-option {
@@ -2126,6 +2140,10 @@ html[data-theme="dark"] .places-plan-check {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 42px;
   padding: 0 13px;
   border: 1px solid #e2dad8;
@@ -2151,8 +2169,10 @@ html[data-theme="dark"] .places-plan-check {
 .app-shell .traveller-phone-box > input:focus,
 .traveller-phone-box > input,
 .traveller-phone-box > input:focus {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
+  max-width: 100%;
   min-height: 38px;
   padding: 0;
   border: 0;
@@ -2305,10 +2325,14 @@ html[data-theme="dark"] .places-back-cta:hover:not(:disabled) {
   border-color: var(--line);
   color: var(--ink);
 }
+html[data-theme="dark"] .traveller-phone-box > input,
+html[data-theme="dark"] .traveller-phone-box > input:focus {
+  background: transparent;
+  color: var(--ink);
+}
 html[data-theme="dark"] .traveller-card-head h2,
 html[data-theme="dark"] .traveller-field-group label,
 html[data-theme="dark"] .traveller-label-text,
-html[data-theme="dark"] .traveller-phone-box > input,
 html[data-theme="dark"] .traveller-summary-head h2 {
   color: var(--ink);
 }
@@ -3623,4 +3647,12 @@ html[data-theme="dark"] .leave-draft-keep-btn {
     color: #6b7280;
     text-align: left;
   }
+}
+
+html[data-theme="dark"] .review-travellers-table tr {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+  border-color: var(--line);
+}
+html[data-theme="dark"] .review-travellers-table td[data-label]::before {
+  color: var(--muted);
 }

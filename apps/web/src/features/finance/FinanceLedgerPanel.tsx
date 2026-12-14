@@ -968,7 +968,7 @@ export function FinanceLedgerPanel({
       {total > 0 && (
         <div className="finance-pagination">
           <span className="finance-pagination-summary">
-            {rangeStart}–{rangeEnd} / {total.toLocaleString(locale)}
+            Showing {rangeStart}–{rangeEnd} of {total.toLocaleString(locale)}
           </span>
           <nav className="finance-page-buttons" aria-label="Pagination">
             {totalPages > 1 && (

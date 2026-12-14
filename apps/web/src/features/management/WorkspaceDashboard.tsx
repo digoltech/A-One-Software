@@ -98,7 +98,7 @@ export function WorkspaceDashboard({
       ? [
           {
             label: "New tour package",
-            href: "/dashboard/trips/new",
+            href: "/dashboard/tours/new",
             icon: Bus,
             tone: "blue" as const,
           },
@@ -201,8 +201,12 @@ export function WorkspaceDashboard({
               <span className="home-kpi-label">
                 <Translate text={card.label} />
               </span>
-              <strong className="home-kpi-value">{card.value}</strong>
-              <span className="home-kpi-subtext">{card.subtext}</span>
+              <strong className="home-kpi-value">
+                <Translate text={card.value} />
+              </strong>
+              <span className="home-kpi-subtext">
+                <Translate text={card.subtext} />
+              </span>
             </>
           );
           if (card.href) {
@@ -259,7 +263,7 @@ export function WorkspaceDashboard({
               <Translate text="Upcoming tour packages" />
             </h2>
             {can("trip:read") && (
-              <Link href="/dashboard/trips" className="home-view-all">
+              <Link href="/dashboard/tours" className="home-view-all">
                 <Translate text="View all" />
               </Link>
             )}
@@ -274,7 +278,7 @@ export function WorkspaceDashboard({
                 <Translate text="No upcoming tour packages scheduled yet." />
               </p>
               {can("trip:create") && (
-                <Link href="/dashboard/trips/new" className="home-empty-link">
+                <Link href="/dashboard/tours/new" className="home-empty-link">
                   <Translate text="Create tour package" />
                 </Link>
               )}
@@ -303,7 +307,7 @@ export function WorkspaceDashboard({
                       <tr key={item.id}>
                         <td>
                           <Link
-                            href={`/dashboard/trips/${item.id}`}
+                            href={`/dashboard/tours/${item.id}`}
                             className="home-row-link"
                           >
                             {item.name}
