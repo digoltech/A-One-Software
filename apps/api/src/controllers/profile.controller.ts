@@ -70,6 +70,7 @@ export async function serveAvatar(request: Request, response: Response) {
       return sendError(response, 404, "NOT_FOUND", "Avatar not found");
     }
     response.setHeader("Cache-Control", "public, max-age=300");
+    response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return response.sendFile(avatar.filePath);
   } catch (error) {
     return handleError(response, error);
@@ -117,7 +118,18 @@ export async function changeEmailRequest(request: Request, response: Response) {
     );
   try {
     const origin = request.get("origin");
-    const webUrl = origin && /^https?:\/\//i.test(origin) ? origin : undefined;
+    const referer = request.get("referer");
+    let refererOrigin: string | undefined;
+    if (referer) {
+      try {
+        refererOrigin = new URL(referer).origin;
+      } catch {
+        /* ignore invalid referer */
+      }
+    }
+    const candidate = origin || refererOrigin;
+    const webUrl =
+      candidate && /^https?:\/\//i.test(candidate) ? candidate : undefined;
     return response.json({
       success: true,
       data: await requestEmailChange(

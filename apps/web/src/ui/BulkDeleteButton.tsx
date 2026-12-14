@@ -32,20 +32,46 @@ export function BulkDeleteButton({
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const open = plans.length > 0;
+  const deletablePlans = plans.filter((plan) => plan.mode !== "blocked");
+  const blockedPlans = plans.filter((plan) => plan.mode === "blocked");
+  const needsAcknowledgement = deletablePlans.some(
+    (plan) => plan.associations.length > 0,
+  );
   useEffect(() => {
     const element = dialog.current;
     if (open && element && !element.open) element.showModal();
     if (!open && element?.open) element.close();
   }, [open]);
   async function prepare() {
+    if (!ids.length) return;
     setBusy(true);
     setError("");
     setAcknowledged(false);
     setShowAll(false);
     try {
-      setPlans(
-        await Promise.all(ids.map((id) => getDeletionPreview(resource, id))),
+      const results = await Promise.allSettled(
+        ids.map((id) => getDeletionPreview(resource, id)),
       );
+      const nextPlans: DeletionPreview[] = [];
+      let firstError = "";
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          nextPlans.push(result.value);
+        } else if (!firstError) {
+          firstError =
+            result.reason instanceof Error
+              ? result.reason.message
+              : "Unable to review selected records";
+        }
+      }
+      if (!nextPlans.length) {
+        setError(firstError || "Unable to review selected records");
+        return;
+      }
+      if (firstError) {
+        setError(firstError);
+      }
+      setPlans(nextPlans);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -57,20 +83,20 @@ export function BulkDeleteButton({
     }
   }
   async function remove() {
-    if (
-      !plans.length ||
-      plans.some((plan) => plan.mode === "blocked") ||
-      (plans.some((plan) => plan.associations.length) && !acknowledged)
-    )
+    if (!deletablePlans.length || (needsAcknowledgement && !acknowledged))
       return;
     setBusy(true);
     setError("");
+    let deletedAny = false;
     try {
-      for (const plan of plans)
+      for (const plan of deletablePlans) {
         await deleteTransportRecord(resource, plan.id, plan.version);
+        deletedAny = true;
+      }
       setPlans([]);
       onComplete();
     } catch (cause) {
+      if (deletedAny) onComplete();
       setError(
         cause instanceof Error
           ? cause.message
@@ -143,7 +169,7 @@ export function BulkDeleteButton({
                 <strong>{plan.name}</strong>
                 <span>
                   {plan.mode === "blocked"
-                    ? "Cannot be deleted"
+                    ? `Cannot be deleted${plan.warnings[0] ? ` — ${plan.warnings[0]}` : ""}`
                     : "Will move to Deleted"}
                 </span>
                 {plan.associations.length > 0 && (
@@ -169,7 +195,7 @@ export function BulkDeleteButton({
                 : `Show all ${plans.length} selected items`}
             </button>
           )}
-          {plans.some((plan) => plan.associations.length > 0) && (
+          {needsAcknowledgement && (
             <label className="delete-record-acknowledgement">
               <input
                 type="checkbox"
@@ -202,13 +228,16 @@ export function BulkDeleteButton({
               className="button button-destructive"
               disabled={
                 busy ||
-                plans.some((plan) => plan.mode === "blocked") ||
-                (plans.some((plan) => plan.associations.length) &&
-                  !acknowledged)
+                deletablePlans.length === 0 ||
+                (needsAcknowledgement && !acknowledged)
               }
               onClick={() => void remove()}
             >
-              {busy ? "Processing…" : "Confirm selected action"}
+              {busy
+                ? "Processing…"
+                : blockedPlans.length > 0 && deletablePlans.length > 0
+                  ? `Delete ${deletablePlans.length} available`
+                  : "Confirm selected action"}
             </button>
           </div>
         </div>

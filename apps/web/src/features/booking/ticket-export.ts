@@ -48,11 +48,18 @@ async function prepare(
       Array.from(doc.images).map(
         (img) =>
           new Promise<void>((resolve) => {
-            if (img.complete) return resolve();
+            const finish = () => {
+              if (typeof img.decode === "function") {
+                void img.decode().then(resolve, resolve);
+              } else {
+                resolve();
+              }
+            };
+            if (img.complete) return finish();
             const timeout = setTimeout(resolve, 5000);
             const done = () => {
               clearTimeout(timeout);
-              resolve();
+              finish();
             };
             img.onload = done;
             img.onerror = done;

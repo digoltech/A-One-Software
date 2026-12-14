@@ -76,7 +76,8 @@ type NormalizedLedgerRow = LedgerEntryRow & {
 type BranchOption = { id: string; name: string };
 type PersonOption = { id: string; firstName: string; lastName: string };
 type DatePreset = "month" | "today" | "week" | "custom";
-type EntryTypeFilter = "" | "PAYMENT" | "REFUND" | "SETTLEMENT";
+type EntryTypeFilter = "" | "PAYMENT" | "REFUND" | "SETTLEMENT" | "COMMISSION";
+type FlowFilter = "" | "CREDIT" | "DEBIT";
 type LedgerSortKey =
   "date" | "type" | "reference" | "name" | "credit" | "debit" | "branch";
 
@@ -148,6 +149,7 @@ export function FinanceLedgerPanel({
 
   const [search, setSearch] = useState("");
   const [entryType, setEntryType] = useState<EntryTypeFilter>("");
+  const [flowFilter, setFlowFilter] = useState<FlowFilter>("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -234,6 +236,15 @@ export function FinanceLedgerPanel({
       if (entryType === "REFUND" && entry.type !== "REFUND") return false;
       if (entryType === "SETTLEMENT" && entry.type !== "SETTLEMENT")
         return false;
+      if (
+        entryType === "COMMISSION" &&
+        entry.type !== "COMMISSION" &&
+        entry.type !== "COMMISSION_ADJUSTMENT" &&
+        entry.type !== "COMMISSION_REVERSAL"
+      )
+        return false;
+      if (flowFilter === "CREDIT" && entry.credit <= 0) return false;
+      if (flowFilter === "DEBIT" && entry.debit <= 0) return false;
       if (q) {
         const hay =
           `${entry.referenceLabel} ${entry.displayName} ${entry.description ?? ""} ${entry.branchName ?? ""}`.toLowerCase();
@@ -274,7 +285,7 @@ export function FinanceLedgerPanel({
       }
       return cmp * factor;
     });
-  }, [normalized, entryType, search, sortKey, sortDir]);
+  }, [normalized, entryType, flowFilter, search, sortKey, sortDir]);
 
   const totals = useMemo(() => {
     let credits = 0;
@@ -514,10 +525,11 @@ export function FinanceLedgerPanel({
             setPage(1);
           }}
         >
-          <option value="">{t("All")}</option>
+          <option value="">{t("All types")}</option>
           <option value="PAYMENT">{t("Payment")}</option>
           <option value="REFUND">{t("Refund")}</option>
           <option value="SETTLEMENT">{t("Settlement")}</option>
+          <option value="COMMISSION">{t("Commission")}</option>
         </CustomSelect>
 
         {branches.length > 0 && (
@@ -541,7 +553,7 @@ export function FinanceLedgerPanel({
 
         <button
           type="button"
-          className={`icon-action-btn is-lg ${filterOpen || agentId || datePreset === "custom" ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || agentId || flowFilter || datePreset === "custom" ? "is-active" : ""}`}
           aria-expanded={filterOpen}
           title="Filter"
           aria-label="Filter"
@@ -584,7 +596,23 @@ export function FinanceLedgerPanel({
           </label>
           <label>
             <span>
-              <Translate text="Staff" />
+              <Translate text="Credit / Debit" />
+            </span>
+            <CustomSelect
+              value={flowFilter}
+              onChange={(event) => {
+                setFlowFilter(event.target.value as FlowFilter);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All amounts")}</option>
+              <option value="CREDIT">{t("Credit only")}</option>
+              <option value="DEBIT">{t("Debit only")}</option>
+            </CustomSelect>
+          </label>
+          <label>
+            <span>
+              <Translate text="Added by" />
             </span>
             <CustomSelect
               value={agentId}

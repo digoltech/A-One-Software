@@ -19,6 +19,7 @@ import {
   apiUrl,
   getAgencySettings,
   getProfile,
+  resolveAssetUrl,
   saveAgencySettings,
   saveProfile,
   uploadAgencyAsset,
@@ -51,6 +52,34 @@ type Tab =
 
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
+async function applyLocaleChange(next: Locale, onRefresh: () => void) {
+  if (next !== "en") {
+    await loadGeneratedTranslations();
+  }
+  document.cookie = `digol_locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  document.documentElement.lang = next;
+  window.dispatchEvent(
+    new CustomEvent("digol-locale-change", { detail: next }),
+  );
+  onRefresh();
+}
+
+function persistDisplayAppearance(fontSize: string, theme: string) {
+  try {
+    localStorage.setItem("digol-font-size", fontSize);
+    localStorage.setItem("digol-theme", theme);
+    document.documentElement.dataset.fontSize = fontSize;
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    document.documentElement.dataset.theme =
+      theme === "system" ? (prefersDark ? "dark" : "light") : theme;
+    window.dispatchEvent(new Event("digol-appearance"));
+  } catch {
+    /* ignore */
+  }
+}
+
 function splitFullName(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length <= 1) {
@@ -67,7 +96,7 @@ export function SettingsWorkspace({
 }: {
   initialTab?: Tab;
 }) {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, patchUser } = useAuth();
   const locale = useLocale();
   const t = useTranslations();
   const router = useRouter();
@@ -278,9 +307,10 @@ export function SettingsWorkspace({
     setProfileBusy(true);
     try {
       const { avatarUrl } = await uploadProfileAvatar(file);
-      const nextUrl = `${apiUrl}${avatarUrl}`;
+      const nextUrl = resolveAssetUrl(avatarUrl);
       setPhotoPreview(nextUrl);
       await refreshUser();
+      patchUser({ avatarUrl });
       setProfileNotice("Profile photo updated.");
       if (userId) {
         try {
@@ -314,6 +344,10 @@ export function SettingsWorkspace({
       });
       setFullName(`${updated.firstName} ${updated.lastName}`.trim());
       setMobile(updated.phone ?? "");
+      patchUser({
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+      });
       await refreshUser();
       setProfileNotice(t("Preferences saved"));
     } catch (cause) {
@@ -325,7 +359,10 @@ export function SettingsWorkspace({
     }
   };
 
-  const handleLogoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleAgencyAssetUpload = async (
+    kind: "logo" | "signature",
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
     if (!file) return;
     if (
@@ -336,7 +373,7 @@ export function SettingsWorkspace({
       event.target.value = "";
       return;
     }
-    setAgencyBusy("logo");
+    setAgencyBusy(kind);
     setAgencyError("");
     setAgencyNotice("");
     try {
@@ -344,14 +381,39 @@ export function SettingsWorkspace({
       let binary = "";
       for (const byte of bytes) binary += String.fromCharCode(byte);
       const uploaded = await uploadAgencyAsset({
-        kind: "logo",
+        kind,
         mimeType: file.type as "image/png" | "image/jpeg" | "image/webp",
         base64: btoa(binary),
       });
-      setLogoUrl(uploaded.url);
+      if (kind === "logo") {
+        setLogoUrl(uploaded.url);
+      } else {
+        setAgencyExtras((prev) => ({ ...prev, signatureUrl: uploaded.url }));
+      }
+      if (agencyName.trim()) {
+        const nextLogoUrl =
+          kind === "logo" ? uploaded.url : logoUrl.trim() || null;
+        const nextSignatureUrl =
+          kind === "signature"
+            ? uploaded.url
+            : agencyExtras.signatureUrl || null;
+        await saveAgencySettings({
+          ...agencyExtras,
+          name: agencyName.trim(),
+          gstNumber: gstNumber.trim().toUpperCase() || null,
+          city: city.trim() || null,
+          phone: helpline.trim() || null,
+          address: address.trim() || null,
+          logoUrl: nextLogoUrl,
+          signatureUrl: nextSignatureUrl,
+        });
+        setAgencyNotice(t("Preferences saved"));
+      }
     } catch (cause) {
       setAgencyError(
-        cause instanceof Error ? cause.message : "Unable to upload logo.",
+        cause instanceof Error
+          ? cause.message
+          : `Unable to upload ${kind === "logo" ? "logo" : "signature"}.`,
       );
     } finally {
       setAgencyBusy("");
@@ -398,28 +460,10 @@ export function SettingsWorkspace({
     }
   };
 
-  const handleSaveDisplay = () => {
-    try {
-      localStorage.setItem("digol-font-size", fontSize);
-      localStorage.setItem("digol-theme", theme);
-      document.documentElement.dataset.fontSize = fontSize;
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-      document.documentElement.dataset.theme =
-        theme === "system" ? (prefersDark ? "dark" : "light") : theme;
-      window.dispatchEvent(new Event("digol-appearance"));
-    } catch {
-      /* ignore */
-    }
+  const handleSaveDisplay = async () => {
+    persistDisplayAppearance(fontSize, theme);
     if (draftLocale !== locale) {
-      if (draftLocale !== "en") void loadGeneratedTranslations();
-      document.cookie = `digol_locale=${draftLocale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
-      document.documentElement.lang = draftLocale;
-      window.dispatchEvent(
-        new CustomEvent("digol-locale-change", { detail: draftLocale }),
-      );
-      router.refresh();
+      await applyLocaleChange(draftLocale, () => router.refresh());
     }
     setDisplayNotice(translate(draftLocale, "Preferences saved"));
   };
@@ -783,6 +827,58 @@ export function SettingsWorkspace({
             </div>
           </div>
 
+          {[
+            {
+              key: "websiteUrl" as const,
+              label: "Website",
+              placeholder: "https://example.com",
+            },
+            {
+              key: "facebookUrl" as const,
+              label: "Facebook",
+              placeholder: "https://facebook.com/...",
+            },
+            {
+              key: "instagramUrl" as const,
+              label: "Instagram",
+              placeholder: "https://instagram.com/...",
+            },
+            {
+              key: "xUrl" as const,
+              label: "X / Twitter",
+              placeholder: "https://x.com/...",
+            },
+            {
+              key: "linkedinUrl" as const,
+              label: "LinkedIn",
+              placeholder: "https://linkedin.com/company/...",
+            },
+          ].map((item) => (
+            <div key={item.key} className="settings-field-group">
+              <label
+                className="settings-field-label"
+                htmlFor={`biz-${item.key}`}
+              >
+                {t(item.label)}
+              </label>
+              <div className="settings-input-shell">
+                <input
+                  id={`biz-${item.key}`}
+                  type="url"
+                  value={agencyExtras[item.key] ?? ""}
+                  disabled={!canEditAgency || !agencyLoaded}
+                  placeholder={item.placeholder}
+                  onChange={(e) =>
+                    setAgencyExtras((prev) => ({
+                      ...prev,
+                      [item.key]: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          ))}
+
           <label className="settings-logo-dropzone">
             {logoUrl ? (
               <div className="settings-logo-preview">
@@ -810,7 +906,38 @@ export function SettingsWorkspace({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               disabled={!canEditAgency || agencyBusy === "logo"}
-              onChange={(e) => void handleLogoUpload(e)}
+              onChange={(e) => void handleAgencyAssetUpload("logo", e)}
+            />
+          </label>
+
+          <label className="settings-logo-dropzone">
+            {agencyExtras.signatureUrl ? (
+              <div className="settings-logo-preview">
+                <img
+                  src={
+                    agencyExtras.signatureUrl.startsWith("/api/")
+                      ? `${apiUrl}${agencyExtras.signatureUrl}`
+                      : agencyExtras.signatureUrl
+                  }
+                  alt={t("Authorized signature")}
+                />
+                <span>{t("Authorized signature")}</span>
+              </div>
+            ) : (
+              <>
+                <Upload size={18} aria-hidden="true" />
+                <span>
+                  {agencyBusy === "signature"
+                    ? t("Saving…")
+                    : t("Upload authorized signature")}
+                </span>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!canEditAgency || agencyBusy === "signature"}
+              onChange={(e) => void handleAgencyAssetUpload("signature", e)}
             />
           </label>
 
@@ -854,6 +981,7 @@ export function SettingsWorkspace({
                   onClick={() => {
                     setDraftLocale(item.code);
                     setDisplayNotice("");
+                    void applyLocaleChange(item.code, () => router.refresh());
                   }}
                 >
                   <div>
@@ -887,6 +1015,7 @@ export function SettingsWorkspace({
                   className={`settings-segment-btn${fontSize === size.value ? " is-selected" : ""}`}
                   onClick={() => {
                     setFontSize(size.value);
+                    persistDisplayAppearance(size.value, theme);
                     setDisplayNotice("");
                   }}
                 >
@@ -928,7 +1057,7 @@ export function SettingsWorkspace({
           <button
             type="button"
             className="settings-primary-full"
-            onClick={handleSaveDisplay}
+            onClick={() => void handleSaveDisplay()}
           >
             <Check size={16} strokeWidth={2.5} aria-hidden="true" />
             <span>{t("Save")}</span>

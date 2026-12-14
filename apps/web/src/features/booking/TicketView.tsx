@@ -26,7 +26,7 @@ export function TicketView({
     try {
       await downloadTicketPdf(
         createTicketDocument(booking),
-        "standard",
+        "receipt",
         locale,
         t,
       );
@@ -75,9 +75,11 @@ export function TicketView({
         dangerouslySetInnerHTML={{
           __html: renderTicketMarkup(
             createTicketDocument(booking),
-            "standard",
+            "receipt",
             locale,
             t,
+            false,
+            true,
           ),
         }}
       />

@@ -14,7 +14,6 @@ import {
   getCurrentUser,
   logout as requestLogout,
 } from "../services/api-client";
-import { adminRequest, AdminRequestError } from "../../platform/admin-client";
 import type { AuthStatus, AuthUser } from "../types";
 import { clearPrivateBrowserData } from "../../../lib/private-browser-data";
 
@@ -24,13 +23,13 @@ type AuthContextValue = {
   error: string | null;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  patchUser: (patch: Partial<AuthUser>) => void;
 };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({
   children,
   initialUser = null,
-  realm = "CUSTOMER",
 }: {
   children: ReactNode;
   initialUser?: AuthUser | null;
@@ -84,9 +83,13 @@ export function AuthProvider({
     router.refresh();
   }, [router, loadUser]);
 
+  const patchUser = useCallback((patch: Partial<AuthUser>) => {
+    setUser((current) => (current ? { ...current, ...patch } : current));
+  }, []);
+
   const value = useMemo(
-    () => ({ user, status, error, logout, refreshUser }),
-    [user, status, error, logout, refreshUser],
+    () => ({ user, status, error, logout, refreshUser, patchUser }),
+    [user, status, error, logout, refreshUser, patchUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -435,7 +435,7 @@ export function completeOnboarding(data: {
   });
 }
 export function getCurrentUser() {
-  return request<AuthUser>("/api/auth/me");
+  return request<AuthUser>("/api/auth/me", { cache: "no-store" });
 }
 export type AccessibleBranch = {
   id: string;

@@ -12,6 +12,7 @@ import { RecordSkeleton } from "../../../ui/Skeleton";
 import {
   getAgencySettings,
   getProfile,
+  resolveAssetUrl,
   type ProfileDetails,
 } from "../services/api-client";
 import { useAuth } from "./AuthProvider";
@@ -27,10 +28,15 @@ function Detail({ label, value }: { label: string; value?: ReactNode }) {
 }
 
 function Asset({ label, url }: { label: string; url?: string | null }) {
+  const resolvedUrl = resolveAssetUrl(url);
   return (
     <div className="profile-overview-asset">
       <strong>{label}</strong>
-      {url ? <img src={url} alt={label} /> : <span>Not uploaded</span>}
+      {resolvedUrl ? (
+        <img src={resolvedUrl} alt={label} />
+      ) : (
+        <span>Not uploaded</span>
+      )}
     </div>
   );
 }

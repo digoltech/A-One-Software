@@ -722,13 +722,20 @@ export function TourBookingFlow({
     const activeDiscounts = matchedCoupon
       ? [matchedCoupon]
       : tripDiscounts.filter((price) => price.audience !== "CUSTOM");
+    const seatFares = fares.filter(
+      (_, index) => passengerSlots[index]?.key !== "infant",
+    );
+    const couplePairs: number[] = [];
+    for (let i = 0; i + 1 < seatFares.length; i += 2) {
+      couplePairs.push(seatFares[i] + seatFares[i + 1]);
+    }
     const rawPkgDiscount =
       Math.round(
         activeDiscounts.reduce((sum, price) => {
           const eligibleFares =
             price.audience === "COUPLE"
-              ? seatQuantity === 2 && gross > 0
-                ? [gross]
+              ? gross > 0
+                ? couplePairs
                 : []
               : price.audience === "CHILD"
                 ? fares.filter((_, index) => {
@@ -2626,7 +2633,11 @@ export function TourBookingFlow({
                   <button
                     type="button"
                     className="review-change-btn"
-                    onClick={returnToPlacesStep}
+                    onClick={() => {
+                      if (hold) void releaseTourHold(hold.holdToken);
+                      setHold(null);
+                      onBack();
+                    }}
                   >
                     Change
                   </button>

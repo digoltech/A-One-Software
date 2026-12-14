@@ -55,6 +55,9 @@ export function RoutesHubView() {
   const [statusFilter, setStatusFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
+  const [stopsFilter, setStopsFilter] = useState("");
+  const [distanceFilter, setDistanceFilter] = useState("");
+  const [durationFilter, setDurationFilter] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [sort, setSort] = useState<{
@@ -102,12 +105,53 @@ export function RoutesHubView() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [downloadMenuOpen, selectedMenuOpen]);
 
+  const hasColumnFilter = Boolean(
+    stopsFilter || distanceFilter || durationFilter,
+  );
+
+  const matchesColumnFilters = useCallback(
+    (route: Route) => {
+      const stopCount = route._count?.stops ?? 0;
+      if (stopsFilter === "direct" && stopCount !== 0) return false;
+      if (stopsFilter === "one" && stopCount !== 1) return false;
+      if (stopsFilter === "multi" && stopCount < 2) return false;
+
+      const meta = parseRouteMeta(route.description);
+      const km = meta.distanceKm ? Number(meta.distanceKm) : NaN;
+      if (distanceFilter === "unset" && Number.isFinite(km)) return false;
+      if (distanceFilter === "short" && (!Number.isFinite(km) || km >= 300))
+        return false;
+      if (
+        distanceFilter === "medium" &&
+        (!Number.isFinite(km) || km < 300 || km > 800)
+      )
+        return false;
+      if (distanceFilter === "long" && (!Number.isFinite(km) || km <= 800))
+        return false;
+
+      const hrs = meta.durationHours ? Number(meta.durationHours) : NaN;
+      if (durationFilter === "unset" && Number.isFinite(hrs)) return false;
+      if (durationFilter === "short" && (!Number.isFinite(hrs) || hrs >= 6))
+        return false;
+      if (
+        durationFilter === "medium" &&
+        (!Number.isFinite(hrs) || hrs < 6 || hrs > 12)
+      )
+        return false;
+      if (durationFilter === "long" && (!Number.isFinite(hrs) || hrs <= 12))
+        return false;
+
+      return true;
+    },
+    [stopsFilter, distanceFilter, durationFilter],
+  );
+
   const loadRoutes = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getRoutes({
-        page: String(page),
-        limit: String(PAGE_SIZE),
+        page: hasColumnFilter ? "1" : String(page),
+        limit: hasColumnFilter ? "200" : String(PAGE_SIZE),
         search: search.trim() || undefined,
         status: statusFilter || undefined,
         branchId: branchFilter || undefined,
@@ -115,9 +159,19 @@ export function RoutesHubView() {
         sortBy: sort.id,
         sortDirection: sort.direction,
       });
-      setRows(res.data);
-      setTotal(res.meta.total);
-      setPages(res.meta.totalPages);
+      if (hasColumnFilter) {
+        const filtered = res.data.filter(matchesColumnFilters);
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        const safePage = Math.min(page, totalPages);
+        const start = (safePage - 1) * PAGE_SIZE;
+        setRows(filtered.slice(start, start + PAGE_SIZE));
+        setTotal(filtered.length);
+        setPages(totalPages);
+      } else {
+        setRows(res.data);
+        setTotal(res.meta.total);
+        setPages(res.meta.totalPages);
+      }
       setError("");
     } catch (cause) {
       setError(
@@ -126,7 +180,16 @@ export function RoutesHubView() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, branchFilter, employeeFilter, sort]);
+  }, [
+    page,
+    search,
+    statusFilter,
+    branchFilter,
+    employeeFilter,
+    sort,
+    hasColumnFilter,
+    matchesColumnFilters,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -151,7 +214,9 @@ export function RoutesHubView() {
     }
   }, [someOnPageSelected]);
 
-  const hasAdvancedFilter = Boolean(employeeFilter);
+  const hasAdvancedFilter = Boolean(
+    employeeFilter || stopsFilter || distanceFilter || durationFilter,
+  );
   const hasAnyFilter = Boolean(
     search.trim() || statusFilter || branchFilter || hasAdvancedFilter,
   );
@@ -199,6 +264,9 @@ export function RoutesHubView() {
     setStatusFilter("");
     setBranchFilter("");
     setEmployeeFilter("");
+    setStopsFilter("");
+    setDistanceFilter("");
+    setDurationFilter("");
     setPage(1);
   }
 
@@ -493,7 +561,57 @@ export function RoutesHubView() {
       {moreOpen && (
         <div className="routes-advanced-filters">
           <label>
-            <span>{t("Staff")}</span>
+            <span>{t("Distance")}</span>
+            <CustomSelect
+              value={distanceFilter}
+              onChange={(event) => {
+                setDistanceFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All distances")}</option>
+              <option value="short">{t("Under 300 km")}</option>
+              <option value="medium">{t("300 – 800 km")}</option>
+              <option value="long">{t("800+ km")}</option>
+              <option value="unset">{t("Not set")}</option>
+            </CustomSelect>
+          </label>
+
+          <label>
+            <span>{t("Duration")}</span>
+            <CustomSelect
+              value={durationFilter}
+              onChange={(event) => {
+                setDurationFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All durations")}</option>
+              <option value="short">{t("Under 6 hours")}</option>
+              <option value="medium">{t("6 – 12 hours")}</option>
+              <option value="long">{t("12+ hours")}</option>
+              <option value="unset">{t("Not set")}</option>
+            </CustomSelect>
+          </label>
+
+          <label>
+            <span>{t("Stops")}</span>
+            <CustomSelect
+              value={stopsFilter}
+              onChange={(event) => {
+                setStopsFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All stops")}</option>
+              <option value="direct">{t("Direct (0 stops)")}</option>
+              <option value="one">{t("1 stop")}</option>
+              <option value="multi">{t("2+ stops")}</option>
+            </CustomSelect>
+          </label>
+
+          <label>
+            <span>{t("Added by")}</span>
             <CustomSelect
               value={employeeFilter}
               onChange={(event) => {

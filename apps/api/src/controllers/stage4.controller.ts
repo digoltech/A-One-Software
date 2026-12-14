@@ -228,6 +228,7 @@ export async function serveAgencyAsset(req: Request, res: Response) {
       return sendError(res, 404, "NOT_FOUND", "Asset not found");
     }
     res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     return res.sendFile(asset.filePath);
   } catch (error) {
     const e = error as { statusCode?: number; code?: string };
