@@ -173,6 +173,22 @@ html[data-theme="dark"] .app-shell :is(input, textarea)::placeholder {
   opacity: 1;
 }
 
+html[data-theme="dark"] .app-shell .header-search input,
+html[data-theme="dark"] .app-shell .header-search:focus-within input {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-theme="dark"] .app-shell .mobile-page-title {
+  background: #ffffff;
+  padding: 4px 10px;
+  border-radius: 8px;
+  width: fit-content;
+}
+
 html[data-theme="dark"]
   .app-shell
   :is(.settings-asset img, .member-document-image img) {
@@ -973,6 +989,25 @@ html[data-theme="dark"]
     .customers-download-menu,
     .fleet-download-menu,
     .notifications-download-menu,
+    .trips-download-menu,
+    .tickets-download-menu
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-download-menu,
+    .operators-download-menu,
+    .team-download-menu,
+    .branches-download-menu,
+    .routes-download-menu,
+    .customers-download-menu,
+    .fleet-download-menu,
+    .notifications-download-menu,
     .trips-download-menu
   )
   button {
@@ -995,6 +1030,46 @@ html[data-theme="dark"]
   button:hover {
   background: rgba(214, 10, 34, 0.16);
   color: #ffffff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-bulk-btn,
+    .operators-bulk-btn,
+    .team-bulk-btn,
+    .branches-bulk-btn,
+    .routes-bulk-btn,
+    .customers-bulk-btn,
+    .fleet-bulk-btn,
+    .notifications-bulk-btn,
+    .trips-bulk-btn,
+    .tickets-bulk-btn
+  ):not(.is-danger) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-bulk-btn,
+    .operators-bulk-btn,
+    .team-bulk-btn,
+    .branches-bulk-btn,
+    .routes-bulk-btn,
+    .customers-bulk-btn,
+    .fleet-bulk-btn,
+    .notifications-bulk-btn,
+    .trips-bulk-btn,
+    .tickets-bulk-btn
+  ):not(.is-danger):is(:hover, :focus-visible, [aria-expanded="true"]):not(
+    :disabled
+  ) {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.08));
+  border-color: var(--line-strong, var(--line));
+  color: var(--ink);
 }
 
 html[data-theme="dark"]
@@ -1031,4 +1106,161 @@ html[data-theme="dark"]
   background: rgba(214, 10, 34, 0.28);
   border-color: #ef4444;
   color: #ffffff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-table tbody tr:hover td,
+    .team-table tbody tr:hover td,
+    .commission-table-scroll tbody tr:hover,
+    .commission-table-scroll tbody tr:hover td,
+    .booking-tour-table tbody tr:hover,
+    .booking-tour-table tbody tr:hover td
+  ) {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .operators-selection-count.has-selection,
+    .team-selection-count.has-selection,
+    .branches-selection-count.has-selection,
+    .routes-selection-count.has-selection,
+    .customers-selection-count.has-selection,
+    .fleet-selection-count.has-selection,
+    .operators-sort-btn:hover,
+    .operators-sort-btn.is-sorted,
+    .team-sort-btn:hover,
+    .team-sort-btn.is-sorted,
+    .branches-sort-btn:hover,
+    .branches-sort-btn.is-sorted,
+    .routes-sort-btn:hover,
+    .routes-sort-btn.is-sorted,
+    .customers-sort-btn:hover,
+    .customers-sort-btn.is-sorted,
+    .fleet-sort-btn:hover,
+    .fleet-sort-btn.is-sorted
+  ) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .operators-table,
+    .team-table,
+    .branches-table,
+    .routes-table,
+    .customers-table,
+    .fleet-table
+  )
+  th {
+  color: var(--muted);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .operators-table,
+    .team-table,
+    .branches-table,
+    .routes-table,
+    .customers-table,
+    .fleet-table,
+    .tickets-table,
+    .trips-table
+  )
+  tbody
+  tr.is-selected-row
+  td {
+  background: rgba(214, 10, 34, 0.16);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-page-btn,
+    .operators-page-btn,
+    .tickets-page-btn,
+    .team-page-btn,
+    .branches-page-btn,
+    .routes-page-btn,
+    .customers-page-btn,
+    .trips-page-btn,
+    .fleet-page-btn,
+    .notifications-page-btn
+  ):not(.is-active) {
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-page-btn,
+    .operators-page-btn,
+    .tickets-page-btn,
+    .team-page-btn,
+    .branches-page-btn,
+    .routes-page-btn,
+    .customers-page-btn,
+    .trips-page-btn,
+    .fleet-page-btn,
+    .notifications-page-btn
+  ):not(.is-active):hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: #ffffff;
+}
+
+html[data-theme="dark"]
+  .app-shell
+  :is(
+    .finance-page-btn,
+    .operators-page-btn,
+    .tickets-page-btn,
+    .team-page-btn,
+    .branches-page-btn,
+    .routes-page-btn,
+    .customers-page-btn,
+    .trips-page-btn,
+    .fleet-page-btn,
+    .notifications-page-btn
+  ).is-active {
+  background: rgba(214, 10, 34, 0.22);
+  color: #fca5a5;
+}
+
+@media (max-width: 760px) {
+  html[data-theme="dark"]
+    .app-shell
+    :is(
+      .tickets-mobile-card,
+      .tickets-mobile-card:last-child,
+      .tickets-mobile-card-row,
+      .tickets-mobile-card-row:last-child,
+      .finance-mobile-card,
+      .finance-mobile-card:last-child,
+      .finance-mobile-card-row,
+      .finance-mobile-card-row:last-child,
+      .operators-mobile-card-row,
+      .operators-mobile-card-row:last-child,
+      .branches-mobile-card-row,
+      .branches-mobile-card-row:last-child,
+      .routes-mobile-card-row,
+      .routes-mobile-card-row:last-child,
+      .customers-mobile-card-row,
+      .customers-mobile-card-row:last-child,
+      .trips-mobile-card,
+      .trips-mobile-card:last-child,
+      .trips-mobile-card-row,
+      .trips-mobile-card-row:last-child,
+      .fleet-mobile-card-row,
+      .fleet-mobile-card-row:last-child
+    ) {
+    background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+    border-color: var(--line);
+    color: var(--ink);
+  }
 }

@@ -186,6 +186,7 @@
 
 .bus-detail-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -300,7 +301,15 @@ html[data-theme="dark"] .bus-detail-card-head h2,
 html[data-theme="dark"] .bus-detail-kv strong,
 html[data-theme="dark"] .bus-detail-amenity-pill,
 html[data-theme="dark"] .fleet-stats-metric-card .value {
-  color: #f4ecea;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .bus-detail-kv a {
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .bus-detail-kv a:hover {
+  color: #ffffff;
 }
 
 html[data-theme="dark"] .bus-detail-title-copy p,
@@ -310,7 +319,7 @@ html[data-theme="dark"] .bus-detail-desc,
 html[data-theme="dark"] .bus-detail-empty,
 html[data-theme="dark"] .fleet-stats-metric-card .label,
 html[data-theme="dark"] .fleet-stats-metric-card .sub {
-  color: #b5a7a4;
+  color: var(--muted);
 }
 
 html[data-theme="dark"] .bus-detail-stat-card,
@@ -319,18 +328,23 @@ html[data-theme="dark"] .bus-detail-secondary-btn,
 html[data-theme="dark"] .bus-detail-amenity-pill,
 html[data-theme="dark"] .fleet-tabs button,
 html[data-theme="dark"] .fleet-stats-metric-card {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .fleet-tabs button:not(.active) span {
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .bus-detail-secondary-btn:hover:not(:disabled) {
-  background: #241f1e;
+  background: var(--surface-subtle);
 }
 
 html[data-theme="dark"] .bus-detail-kv,
 html[data-theme="dark"] .bus-detail-desc {
-  border-color: #2c2524;
+  border-color: var(--line);
 }
 
 .bus-detail-card-full {
@@ -458,16 +472,19 @@ html[data-theme="dark"] .bus-detail-desc {
 .bus-layout-save-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
+  flex-shrink: 0;
   min-height: 38px;
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 999px;
   background: #d60a22;
   color: #ffffff;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -485,10 +502,13 @@ html[data-theme="dark"] .bus-detail-desc {
 .bus-seatmap-deck {
   display: grid;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   padding: 16px;
   border: 1px solid #ece5e2;
   border-radius: 16px;
   background: #fcfaf9;
+  overflow: hidden;
 }
 
 .bus-seatmap-deck-head {
@@ -512,6 +532,9 @@ html[data-theme="dark"] .bus-detail-desc {
 .bus-seatmap-rows {
   display: grid;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .bus-seatmap-row {
@@ -564,6 +587,37 @@ html[data-theme="dark"] .bus-detail-desc {
   font-size: 12px;
   font-weight: 600;
   color: #6b7280;
+}
+
+@media (max-width: 640px) {
+  .bus-seatmap-decks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bus-seatmap-deck {
+    padding: 12px;
+  }
+  .bus-seatmap-deck-head {
+    flex-wrap: wrap;
+  }
+  .bus-seatmap-row {
+    gap: 6px;
+  }
+  .bus-seatmap-side {
+    gap: 4px;
+  }
+  .bus-seatmap-aisle {
+    min-width: 6px;
+  }
+  .bus-seatmap-tile {
+    min-width: 38px;
+    height: 40px;
+    padding: 3px 4px;
+    font-size: 10px;
+  }
+  .bus-seatmap-tile.is-sleeper {
+    min-width: 42px;
+    height: 46px;
+  }
 }
 
 .bus-seatmap-legend-item {

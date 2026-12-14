@@ -990,21 +990,6 @@ export function Shell({ children }: { children: ReactNode }) {
                   style={{ height: 30, width: "auto", display: "block" }}
                 />
               </h1>
-              {pathParts.length > 2 && (
-                <Link
-                  className="mobile-page-back"
-                  href={
-                    pathParts.length > 3
-                      ? `/${pathParts
-                          .slice(0, -1)
-                          .filter((part) => part !== "new")
-                          .join("/")}`
-                      : dashboardPath
-                  }
-                >
-                  ← {t("Back")}
-                </Link>
-              )}
               <nav className={cn("breadcrumb")} aria-label="Breadcrumb">
                 <Link href={dashboardPath}>{t("Home")}</Link>
                 {breadcrumbParts.map((part) => (

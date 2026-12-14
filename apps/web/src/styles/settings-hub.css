@@ -693,6 +693,23 @@
 }
 
 @media (max-width: 720px) {
+  .settings-pill-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .settings-pill-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-pill-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .settings-form-grid,
   .settings-option-grid,
   .settings-method-grid {
@@ -702,4 +719,103 @@
   .settings-card {
     padding: 18px 16px;
   }
+}
+
+html[data-theme="dark"] .app-shell .settings-hub-header h1,
+html[data-theme="dark"] .app-shell .settings-card-title,
+html[data-theme="dark"] .app-shell .settings-lang-card strong,
+html[data-theme="dark"] .app-shell .settings-row-copy strong,
+html[data-theme="dark"] .app-shell .settings-pill-tab:hover:not(.is-active),
+html[data-theme="dark"] .app-shell .settings-segment-btn.is-selected {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .settings-hub-subtitle,
+html[data-theme="dark"] .app-shell .settings-field-label,
+html[data-theme="dark"] .app-shell .settings-field-hint,
+html[data-theme="dark"] .app-shell .settings-input-prefix,
+html[data-theme="dark"] .app-shell .settings-input-icon,
+html[data-theme="dark"] .app-shell .settings-lang-card small,
+html[data-theme="dark"] .app-shell .settings-row-copy small,
+html[data-theme="dark"] .app-shell .settings-row-arrow,
+html[data-theme="dark"] .app-shell .settings-helper-center,
+html[data-theme="dark"] .app-shell .settings-pill-tab {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .settings-pill-tabs,
+html[data-theme="dark"] .app-shell .settings-back-btn,
+html[data-theme="dark"] .app-shell .settings-card,
+html[data-theme="dark"] .app-shell .settings-list-card,
+html[data-theme="dark"] .app-shell .settings-input-wrap,
+html[data-theme="dark"] .app-shell .settings-textarea-wrap,
+html[data-theme="dark"] .app-shell .settings-lang-card,
+html[data-theme="dark"] .app-shell .settings-segment-btn,
+html[data-theme="dark"] .app-shell .settings-cancel-pill,
+html[data-theme="dark"] .app-shell .settings-devices-remove,
+html[data-theme="dark"] .app-shell .settings-qr-box,
+html[data-theme="dark"] .app-shell .settings-otp-box,
+html[data-theme="dark"] .app-shell .settings-logo-dropzone {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .settings-input-wrap.is-readonly {
+  background: var(--surface-subtle);
+}
+
+html[data-theme="dark"] .app-shell .settings-input,
+html[data-theme="dark"] .app-shell .settings-select,
+html[data-theme="dark"] .app-shell .settings-textarea {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+}
+
+html[data-theme="dark"] .app-shell .settings-select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .settings-pill-tab.is-active {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+html[data-theme="dark"] .app-shell .settings-back-btn:hover,
+html[data-theme="dark"] .app-shell .settings-cancel-pill:hover,
+html[data-theme="dark"]
+  .app-shell
+  .settings-devices-remove:hover:not(:disabled),
+html[data-theme="dark"] .app-shell .settings-nav-row:hover {
+  background: var(--surface-subtle);
+}
+
+html[data-theme="dark"] .app-shell .settings-nav-row {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .settings-row-icon {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .settings-lang-card.is-selected,
+html[data-theme="dark"] .app-shell .settings-segment-btn.is-selected {
+  background: rgba(214, 10, 34, 0.16);
+  border-color: #ef4444;
+}
+
+html[data-theme="dark"] .app-shell .settings-info-banner {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #dbeafe;
+}
+
+html[data-theme="dark"] .app-shell .settings-logo-preview img {
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 10px;
 }

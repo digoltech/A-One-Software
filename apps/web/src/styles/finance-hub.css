@@ -1233,8 +1233,8 @@
 .finance-commission-field {
   display: grid;
   gap: 5px;
-  min-width: 140px;
-  flex: 1 1 140px;
+  min-width: 0;
+  flex: 1 1 155px;
 }
 
 .finance-commission-field > span {
@@ -1244,6 +1244,10 @@
 }
 
 .finance-commission-field input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 38px;
   padding: 0 11px;
   border-radius: 10px;
@@ -1263,6 +1267,9 @@
 @media (max-width: 560px) {
   .finance-commission-kpi-grid {
     grid-template-columns: 1fr;
+  }
+  .finance-commission-field {
+    flex: 1 1 100%;
   }
 }
 
@@ -1468,19 +1475,19 @@ html[data-theme="dark"] .app-shell .finance-dropdown,
 html[data-theme="dark"] .app-shell .finance-more-button,
 html[data-theme="dark"] .app-shell .finance-selection-bar,
 html[data-theme="dark"] .app-shell .finance-bulk-btn {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .finance-selection-count,
 html[data-theme="dark"] .app-shell .finance-sort-btn:hover,
 html[data-theme="dark"] .app-shell .finance-sort-btn.is-active {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .finance-table tbody tr.is-selected-row td {
-  background: #2b1d1e;
+  background: rgba(214, 10, 34, 0.16);
 }
 
 @media print {
@@ -1507,7 +1514,66 @@ html[data-theme="dark"] .app-shell .finance-table td,
 html[data-theme="dark"] .app-shell .finance-modal-head h2,
 html[data-theme="dark"] .app-shell .finance-voucher-field dd,
 html[data-theme="dark"] .app-shell .finance-success-screen h2 {
-  color: #f4ecea;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .finance-hub-subtitle,
+html[data-theme="dark"] .app-shell .finance-kpi-label,
+html[data-theme="dark"] .app-shell .finance-kpi-subtext,
+html[data-theme="dark"] .app-shell .finance-nav-card span,
+html[data-theme="dark"] .app-shell .finance-ledger-banner-left span,
+html[data-theme="dark"] .app-shell .finance-ledger-sum-card span,
+html[data-theme="dark"] .app-shell .finance-table th {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-table td {
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-voucher-field dt,
+html[data-theme="dark"] .app-shell .finance-commission-kpi-card span,
+html[data-theme="dark"] .app-shell .finance-commission-field > span,
+html[data-theme="dark"] .app-shell .finance-voucher-code-box span,
+html[data-theme="dark"] .app-shell .finance-voucher-footer-note,
+html[data-theme="dark"] .app-shell .finance-modal-head p,
+html[data-theme="dark"] .app-shell .finance-modal-field {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .finance-voucher-footer-note {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-voucher-brand img {
+  background: #ffffff;
+  padding: 6px 12px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme="dark"] .app-shell .finance-method-pill {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .finance-method-pill.is-active {
+  background: var(--brand, #d71921);
+  border-color: var(--brand, #d71921);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .app-shell .finance-table tbody tr:hover td {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+}
+
+html[data-theme="dark"] .app-shell .finance-kpi-card.is-dark {
+  background: linear-gradient(145deg, #1b2d36 0%, #142126 100%);
+  border-color: var(--line-strong, #354d58);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .finance-kpi-card:not(.is-dark),
@@ -1516,6 +1582,7 @@ html[data-theme="dark"] .app-shell .finance-ledger-banner,
 html[data-theme="dark"] .app-shell .finance-table-card,
 html[data-theme="dark"] .app-shell .finance-ledger-sum-card,
 html[data-theme="dark"] .app-shell .finance-filter-drawer,
+html[data-theme="dark"] .app-shell .finance-download-menu,
 html[data-theme="dark"] .app-shell .finance-modal-card,
 html[data-theme="dark"] .app-shell .finance-voucher-card,
 html[data-theme="dark"] .app-shell .finance-voucher-actions-card,
@@ -1524,21 +1591,29 @@ html[data-theme="dark"] .app-shell .finance-filter-btn,
 html[data-theme="dark"] .app-shell .finance-chip,
 html[data-theme="dark"] .app-shell .finance-back-circle,
 html[data-theme="dark"] .app-shell .finance-secondary-pill {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .finance-segmented-nav {
-  background: #241f1f;
-  border-color: #362e2e;
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-seg-tab {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .finance-seg-tab:hover:not(.is-active) {
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .finance-seg-tab.is-active,
 html[data-theme="dark"] .app-shell .finance-chip.is-active {
-  background: #f4ecea;
-  border-color: #f4ecea;
-  color: #181414;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
 }
 
 @media (max-width: 767px) {
@@ -1677,4 +1752,22 @@ html[data-theme="dark"] .app-shell .finance-chip.is-active {
     background: #f3efee;
     color: #141923;
   }
+}
+
+html[data-theme="dark"] .app-shell .finance-mobile-card,
+html[data-theme="dark"] .app-shell .finance-mobile-card:last-child {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .finance-mobile-pill.is-voucher {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .finance-mobile-pill.is-collect {
+  background: rgba(22, 101, 52, 0.25);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #86efac;
 }

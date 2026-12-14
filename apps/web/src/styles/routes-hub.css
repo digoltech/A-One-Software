@@ -275,7 +275,7 @@
   flex: 1 1 170px;
 }
 
-.routes-advanced-filters label span {
+.routes-advanced-filters label > span {
   font-size: 12px;
   font-weight: 700;
   color: #6f615f;
@@ -858,7 +858,7 @@ html[data-theme="dark"] .app-shell .routes-table td,
 html[data-theme="dark"] .app-shell .routes-empty strong,
 html[data-theme="dark"] .app-shell .routes-field-caption,
 html[data-theme="dark"] .app-shell .routes-delete-dialog h3 {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .routes-search-input,
@@ -876,24 +876,24 @@ html[data-theme="dark"] .app-shell .routes-cancel-pill,
 html[data-theme="dark"] .app-shell .routes-delete-dialog,
 html[data-theme="dark"] .app-shell .routes-delete-keep-btn,
 html[data-theme="dark"] .app-shell .routes-download-menu {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .routes-back-circle {
-  background: #272120;
-  color: #f4ecea;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .routes-table tbody tr:hover td {
-  background: #241f1e;
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
 }
 
 html[data-theme="dark"] .app-shell .routes-input-shell input,
 html[data-theme="dark"] .app-shell .routes-editor-textarea,
 html[data-theme="dark"] .app-shell .routes-editor-select {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 /* Route detail page (/dashboard/routes/[id]) */
@@ -1139,7 +1139,7 @@ html[data-theme="dark"] .app-shell .route-detail-stat-card strong,
 html[data-theme="dark"] .app-shell .route-detail-card-head h2,
 html[data-theme="dark"] .app-shell .route-detail-kv strong,
 html[data-theme="dark"] .app-shell .route-detail-stop-copy strong {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .route-detail-title-copy p,
@@ -1153,10 +1153,38 @@ html[data-theme="dark"] .app-shell .route-detail-empty {
 html[data-theme="dark"] .app-shell .route-detail-stat-card,
 html[data-theme="dark"] .app-shell .route-detail-card,
 html[data-theme="dark"] .app-shell .route-detail-stop-item {
-  background: #1c1818;
-  border-color: #322a2a;
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 html[data-theme="dark"] .app-shell .route-detail-kv {
-  border-bottom-color: #2c2524;
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .routes-mobile-card-meta {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .routes-status-pill.is-active {
+  background: rgba(21, 128, 61, 0.22);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .app-shell .routes-status-pill.is-inactive {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  html[data-theme="dark"] .app-shell .routes-mobile-list {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  html[data-theme="dark"] .app-shell .routes-mobile-card-row,
+  html[data-theme="dark"] .app-shell .routes-mobile-card-row:last-child {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
 }

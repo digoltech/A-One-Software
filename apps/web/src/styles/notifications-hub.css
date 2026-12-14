@@ -598,6 +598,9 @@ a.notice-card-title:hover {
 .notice-unread-dot {
   width: 8px;
   height: 8px;
+  min-width: 8px;
+  min-height: 8px;
+  flex: none;
   border-radius: 999px;
   border: 0;
   padding: 0;
@@ -1083,4 +1086,108 @@ a.notice-card-title:hover {
     grid-template-columns: minmax(0, 1fr) 56px 56px;
     padding: 14px;
   }
+}
+
+html[data-theme="dark"] .app-shell .notifications-title-group h1,
+html[data-theme="dark"] .app-shell .notice-card-title,
+html[data-theme="dark"] .app-shell .notice-empty-card strong,
+html[data-theme="dark"] .app-shell .notice-prefs-header h1,
+html[data-theme="dark"] .app-shell .notice-prefs-banner-text strong,
+html[data-theme="dark"] .app-shell .notice-prefs-row-label strong,
+html[data-theme="dark"] .app-shell .notice-prefs-matrix-head span {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell a.notice-card-title:hover {
+  color: #f87171;
+}
+
+html[data-theme="dark"] .app-shell .notifications-subtitle,
+html[data-theme="dark"] .app-shell .notice-card-message,
+html[data-theme="dark"] .app-shell .notice-card-time,
+html[data-theme="dark"] .app-shell .notifications-range-text,
+html[data-theme="dark"] .app-shell .notice-prefs-header p,
+html[data-theme="dark"] .app-shell .notice-prefs-banner-text small,
+html[data-theme="dark"] .app-shell .notice-prefs-row-label small {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .notifications-settings-pill,
+html[data-theme="dark"] .app-shell .notifications-search-input,
+html[data-theme="dark"] .app-shell .notifications-toolbar-btn,
+html[data-theme="dark"] .app-shell .notifications-pill-btn,
+html[data-theme="dark"] .app-shell .notifications-select,
+html[data-theme="dark"] .app-shell .notifications-clear-btn,
+html[data-theme="dark"] .app-shell .notifications-bulk-bar,
+html[data-theme="dark"] .app-shell .notifications-filter-panel,
+html[data-theme="dark"] .app-shell .notice-card,
+html[data-theme="dark"] .app-shell .notice-empty-card,
+html[data-theme="dark"] .app-shell .notice-trash-btn,
+html[data-theme="dark"] .app-shell .notice-prefs-card,
+html[data-theme="dark"] .app-shell .notice-prefs-banner,
+html[data-theme="dark"] .app-shell .notice-prefs-matrix,
+html[data-theme="dark"] .app-shell .notice-prefs-back,
+html[data-theme="dark"] .app-shell .notice-prefs-checkbox:not(.is-checked) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .notice-prefs-matrix-head,
+html[data-theme="dark"] .app-shell .notice-prefs-row {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .notice-prefs-back:hover {
+  background: var(--surface-subtle);
+}
+
+html[data-theme="dark"] .app-shell .notifications-pill-btn:hover,
+html[data-theme="dark"] .app-shell .notifications-toolbar-btn:hover,
+html[data-theme="dark"] .app-shell .notifications-toolbar-btn.is-active,
+html[data-theme="dark"] .app-shell .notifications-settings-pill:hover,
+html[data-theme="dark"] .app-shell .notifications-clear-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--line-strong, var(--line));
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .notifications-pill-btn.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+html[data-theme="dark"] .app-shell .notifications-pill-count {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+html[data-theme="dark"]
+  .app-shell
+  .notifications-pill-btn.is-active
+  .notifications-pill-count {
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--bg);
+}
+
+html[data-theme="dark"] .app-shell .notice-card.is-unread {
+  background: var(--surface);
+  border-color: #e11d48;
+}
+
+html[data-theme="dark"] .app-shell .notice-card.is-selected {
+  background: rgba(214, 10, 34, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .notice-icon-tile.is-team,
+html[data-theme="dark"] .app-shell .notice-icon-tile.is-general {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .app-shell .notice-trash-btn:hover:not(:disabled) {
+  background: rgba(214, 10, 34, 0.22);
+  border-color: #ef4444;
+  color: #fca5a5;
 }

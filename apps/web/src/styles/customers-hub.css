@@ -69,15 +69,15 @@
 /* Search + Toolbar */
 .customers-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 10px;
 }
 
 .customers-search-box {
   position: relative;
-  flex: 1 1 280px;
-  min-width: 220px;
+  flex: 1 1 0%;
+  min-width: 0;
   display: flex;
   align-items: center;
 }
@@ -271,7 +271,7 @@
   flex: 1 1 170px;
 }
 
-.customers-advanced-filters label span {
+.customers-advanced-filters label > span {
   font-size: 12px;
   font-weight: 700;
   color: #6f615f;
@@ -1420,24 +1420,50 @@ html[data-theme="dark"] .app-shell .customer-cancel-pill,
 html[data-theme="dark"] .app-shell .customer-delete-dialog,
 html[data-theme="dark"] .app-shell .customer-delete-keep-btn,
 html[data-theme="dark"] .app-shell .customers-download-menu {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .customers-back-circle,
 html[data-theme="dark"] .app-shell .customer-icon-circle,
 html[data-theme="dark"] .app-shell .customer-small-download {
-  background: #272120;
-  border-color: #352c2b;
-  color: #f4ecea;
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .customers-table tbody tr:hover td {
-  background: #241f1e;
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
 }
 
 html[data-theme="dark"] .app-shell .customer-input-shell input,
+html[data-theme="dark"] .app-shell .customer-input-shell input:focus,
 html[data-theme="dark"] .app-shell .customer-editor-select {
-  color: #f4ecea;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .customer-past-table th {
+  color: var(--muted);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .customer-past-table td {
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+
+html[data-theme="dark"] .app-shell .customer-pnr-link {
+  color: #f87171;
+}
+
+@media (max-width: 720px) {
+  html[data-theme="dark"] .app-shell .customer-past-table tr {
+    background: var(--surface-soft, rgba(255, 255, 255, 0.04));
+    border-color: var(--line);
+  }
 }

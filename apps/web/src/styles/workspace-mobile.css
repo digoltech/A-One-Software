@@ -1028,4 +1028,33 @@ html[data-motion="reduced"] .app-shell > .sidebar {
     padding: 0;
     margin: 0;
   }
+
+  .app-shell
+    :is(
+      .customers-toolbar,
+      .operators-toolbar,
+      .team-toolbar,
+      .branches-toolbar,
+      .routes-toolbar,
+      .fleet-toolbar,
+      .notifications-toolbar
+    ) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .app-shell
+    :is(
+      .customers-search-box,
+      .operators-search-box,
+      .team-search-box,
+      .branches-search-box,
+      .routes-search-box,
+      .fleet-search-box,
+      .notifications-search-box
+    ) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
 }

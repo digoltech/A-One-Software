@@ -309,7 +309,7 @@
   flex: 1 1 170px;
 }
 
-.fleet-advanced-filters label span {
+.fleet-advanced-filters label > span {
   font-size: 12px;
   font-weight: 700;
   color: #6f615f;
@@ -981,7 +981,7 @@ html[data-theme="dark"] .app-shell .fleet-table td,
 html[data-theme="dark"] .app-shell .fleet-empty strong,
 html[data-theme="dark"] .app-shell .fleet-field-caption,
 html[data-theme="dark"] .app-shell .fleet-delete-dialog h3 {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .fleet-outline-pill,
@@ -1000,23 +1000,28 @@ html[data-theme="dark"] .app-shell .fleet-delete-dialog,
 html[data-theme="dark"] .app-shell .fleet-delete-keep-btn,
 html[data-theme="dark"] .app-shell .fleet-download-menu,
 html[data-theme="dark"] .app-shell .fleet-upload-zone {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .fleet-back-circle {
-  background: #272120;
-  color: #f4ecea;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .fleet-table tbody tr:hover td {
-  background: #241f1e;
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
 }
 
 html[data-theme="dark"] .app-shell .fleet-input-shell input,
+html[data-theme="dark"] .app-shell .fleet-input-shell input:focus,
 html[data-theme="dark"] .app-shell .fleet-editor-select {
-  color: #f4ecea;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink);
 }
 
 /* Driver Details Layout & What's Next Card */
@@ -1140,13 +1145,13 @@ a.fleet-detail-value:hover {
 
 html[data-theme="dark"] .app-shell .fleet-detail-card,
 html[data-theme="dark"] .app-shell .fleet-next-card {
-  background: #1c1818;
-  border-color: #322a2a;
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 html[data-theme="dark"] .app-shell .fleet-detail-value,
 html[data-theme="dark"] .app-shell .fleet-next-card h2 {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .fleet-detail-label {
@@ -1154,9 +1159,9 @@ html[data-theme="dark"] .app-shell .fleet-detail-label {
 }
 
 html[data-theme="dark"] .app-shell .fleet-next-btn {
-  background: #241f1e;
+  background: var(--surface-soft, rgba(255, 255, 255, 0.04));
   border-color: #3b3231;
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .app-shell .fleet-next-btn:hover:not(:disabled) {

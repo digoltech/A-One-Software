@@ -520,9 +520,9 @@
 html[data-theme="dark"] .record-hero,
 html[data-theme="dark"] .record-section,
 html[data-theme="dark"] .record-summary > div {
-  background: #1c1818;
-  border-color: #322a2a;
-  color: #f4ecea;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .record-hero-icon {
@@ -534,7 +534,7 @@ html[data-theme="dark"] .record-hero h1,
 html[data-theme="dark"] .record-section-heading h2,
 html[data-theme="dark"] .record-summary dd,
 html[data-theme="dark"] .record-fields dd {
-  color: #f4ecea;
+  color: var(--ink);
 }
 
 html[data-theme="dark"] .record-hero p:not(.eyebrow),

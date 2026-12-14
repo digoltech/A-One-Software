@@ -1279,6 +1279,7 @@
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1291,10 +1292,12 @@
   height: 44px;
 }
 
-.booking-seat-btn:hover:not(:disabled) {
-  border-color: #d60a22;
-  background: #fff5f5;
-  color: #b9091e;
+@media (hover: hover) and (pointer: fine) {
+  .booking-seat-btn:hover:not(:disabled) {
+    border-color: #d60a22;
+    background: #fff5f5;
+    color: #b9091e;
+  }
 }
 
 .booking-seat-btn.is-selected {
@@ -1325,4 +1328,51 @@
 .booking-seat-count-pill.is-complete {
   background: #e8f6ed;
   color: #15803d;
+}
+
+html[data-theme="dark"] .booking-seat-legend {
+  color: var(--ink);
+}
+html[data-theme="dark"] .booking-seat-swatch {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .booking-seat-swatch.is-booked {
+  background: #334155;
+  border-color: #475569;
+}
+html[data-theme="dark"] .booking-seat-deck {
+  background: var(--surface-soft, rgba(255, 255, 255, 0.03));
+  border-color: var(--line);
+}
+html[data-theme="dark"] .booking-seat-deck-head {
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+html[data-theme="dark"] .booking-seat-driver {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+html[data-theme="dark"] .booking-seat-btn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="dark"] .booking-seat-btn:hover:not(:disabled) {
+    border-color: #ef4444;
+    background: rgba(214, 10, 34, 0.16);
+    color: #ffffff;
+  }
+}
+html[data-theme="dark"] .booking-seat-btn.is-selected {
+  border-color: #d60a22;
+  background: #d60a22;
+  color: #ffffff;
+}
+html[data-theme="dark"] .booking-seat-btn.is-booked,
+html[data-theme="dark"] .booking-seat-btn:disabled {
+  background: #1e293b;
+  border-color: #334155;
+  color: #64748b;
 }

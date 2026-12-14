@@ -691,7 +691,7 @@ export function SettingsSecurityPanel({
                       paddingLeft: "18px",
                       fontSize: "13px",
                       lineHeight: 1.75,
-                      color: "#2f2624",
+                      color: "var(--ink)",
                       fontWeight: 600,
                     }}
                   >

@@ -188,7 +188,7 @@ html[data-theme="dark"] .trip-branches-dropdown[open] > summary svg {
 }
 
 html[data-theme="dark"] .trip-branch-options {
-  background: #1c1818;
+  background: var(--surface);
   border-color: #3a3130;
   box-shadow:
     0 18px 44px rgba(0, 0, 0, 0.52),
