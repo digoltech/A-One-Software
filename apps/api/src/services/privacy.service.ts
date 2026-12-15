@@ -45,6 +45,7 @@ export function canReviewPrivacyRequest(
   context: AuthContext,
   _agencyId?: string | null,
 ) {
+  void _agencyId;
   return (
     context.role === "SUPER_ADMIN" ||
     context.role === "ADMIN" ||
@@ -119,8 +120,7 @@ export async function reviewRequest(
 ) {
   const item = await prisma.privacyRequest.findUnique({ where: { id } });
   if (!item) fail(404, "Request not found");
-  if (!canReviewPrivacyRequest(context))
-    fail(403, "Access denied");
+  if (!canReviewPrivacyRequest(context)) fail(403, "Access denied");
   if (action === "VERIFY" && item.status !== "PENDING")
     fail(409, "Request was already reviewed");
   if (action === "REJECT" && !["PENDING", "VERIFIED"].includes(item.status))
@@ -199,8 +199,7 @@ export async function reviewRequest(
         ledgerEntries: true,
       },
     });
-    if (!booking)
-      fail(404, "Booking not found");
+    if (!booking) fail(404, "Booking not found");
     if (booking.trip.status !== "COMPLETED" && booking.status !== "CANCELLED")
       fail(409, "Travel is still active; retain the request until completion");
     if (
@@ -307,8 +306,7 @@ export async function exportRequest(context: AuthContext, id: string) {
     where: { pnr: item.bookingPnr },
     include: { passengers: true },
   });
-  if (!booking)
-    fail(404, "Booking not found");
+  if (!booking) fail(404, "Booking not found");
   const passengers = booking.passengers.filter((passenger) =>
     passengerMatches(passenger, item),
   );

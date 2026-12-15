@@ -17,12 +17,8 @@ type QRProps = {
 function generateQRMatrix(text: string): boolean[][] {
   const length = text.length;
   // Choose version (2 = 25x25 up to 32 bytes, 3 = 29x29 up to 55 bytes, 4 = 33x33 up to 80 bytes, 5 = 37x37 up to 108 bytes, 6 = 41x41 up to 136 bytes)
-  let version = 3;
-  if (length > 100) version = 6;
-  else if (length > 70) version = 5;
-  else if (length > 45) version = 4;
-  else if (length > 28) version = 3;
-  else version = 2;
+  const version =
+    length > 100 ? 6 : length > 70 ? 5 : length > 45 ? 4 : length > 28 ? 3 : 2;
 
   const size = 17 + version * 4;
   const matrix: (boolean | null)[][] = Array.from({ length: size }, () =>
@@ -63,11 +59,24 @@ function generateQRMatrix(text: string): boolean[][] {
 
   // Alignment pattern for version >= 2
   if (version >= 2) {
-    const alignPos = version === 2 ? 18 : version === 3 ? 22 : version === 4 ? 26 : version === 5 ? 30 : 34;
+    const alignPos =
+      version === 2
+        ? 18
+        : version === 3
+          ? 22
+          : version === 4
+            ? 26
+            : version === 5
+              ? 30
+              : 34;
     const placeAlign = (r: number, c: number) => {
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
-          if (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)) {
+          if (
+            Math.abs(dr) === 2 ||
+            Math.abs(dc) === 2 ||
+            (dr === 0 && dc === 0)
+          ) {
             if (matrix[r + dr][c + dc] === null) matrix[r + dr][c + dc] = true;
           } else {
             if (matrix[r + dr][c + dc] === null) matrix[r + dr][c + dc] = false;

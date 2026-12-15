@@ -59,7 +59,9 @@ export function recipientCanReceive(
 function active(user: Recipient) {
   return (
     user.status === "ACTIVE" &&
-    !user.deletedAt && !user.role.deletedAt && !user.branch?.deletedAt &&
+    !user.deletedAt &&
+    !user.role.deletedAt &&
+    !user.branch?.deletedAt &&
     user.emailVerifiedAt !== null &&
     user.branch?.status !== "INACTIVE"
   );
@@ -258,6 +260,8 @@ export async function dispatchBillingNotice(
   _job: { id: string; key: string },
   _payload: Record<string, string>,
 ) {
+  void _job;
+  void _payload;
   // Standalone single-tenant mode: billing notices disabled
 }
 

@@ -2180,7 +2180,13 @@ export function CommissionWorkspace({
                       <span>Settlement amount</span>
                       <strong>
                         {periodReport
-                          ? formatInr(periodReport.totals.remaining)
+                          ? formatInr(
+                              Math.max(
+                                0,
+                                periodReport.totals.earned -
+                                  periodReport.totals.paid,
+                              ),
+                            )
                           : "—"}
                       </strong>
                     </div>

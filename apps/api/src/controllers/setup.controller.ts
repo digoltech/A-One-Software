@@ -27,8 +27,13 @@ export async function getStatus(_request: Request, response: Response) {
   try {
     const status = await getSetupStatus();
     return response.json({ success: true, data: status });
-  } catch (error) {
-    return sendError(response, 500, "INTERNAL_ERROR", "Failed to check setup status");
+  } catch {
+    return sendError(
+      response,
+      500,
+      "INTERNAL_ERROR",
+      "Failed to check setup status",
+    );
   }
 }
 
@@ -36,13 +41,20 @@ export async function initialize(request: Request, response: Response) {
   try {
     const parsed = setupSchema.safeParse(request.body);
     if (!parsed.success) {
-      return sendError(response, 400, "VALIDATION_FAILED", parsed.error.issues[0]?.message || "Invalid input");
+      return sendError(
+        response,
+        400,
+        "VALIDATION_FAILED",
+        parsed.error.issues[0]?.message || "Invalid input",
+      );
     }
 
     const { profile, branch, adminUser } = await initializeSetup(parsed.data);
 
     // Create session and set cookie for seamless login
-    const authCtx = toAuthContext(adminUser as any);
+    const authCtx = toAuthContext(
+      adminUser as unknown as Parameters<typeof toAuthContext>[0],
+    );
     const sessionToken = await createSession(authCtx, false);
     setAuthCookie(response, sessionToken, authCtx.role);
 
@@ -59,10 +71,21 @@ export async function initialize(request: Request, response: Response) {
         },
       },
     });
-  } catch (error: any) {
-    if (error.code === "ALREADY_INITIALIZED") {
-      return sendError(response, 400, "ALREADY_INITIALIZED", "Application is already initialized");
+  } catch (error: unknown) {
+    const err = error as { code?: string; message?: string };
+    if (err?.code === "ALREADY_INITIALIZED") {
+      return sendError(
+        response,
+        400,
+        "ALREADY_INITIALIZED",
+        "Application is already initialized",
+      );
     }
-    return sendError(response, 500, "INITIALIZATION_FAILED", error.message || "Failed to initialize setup");
+    return sendError(
+      response,
+      500,
+      "INITIALIZATION_FAILED",
+      err?.message || "Failed to initialize setup",
+    );
   }
 }
