@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  Accessibility,
   AlertTriangle,
   Armchair,
   ArrowLeft,
   ArrowRight,
+  Ban,
   BedDouble,
   Check,
   Clock,
@@ -16,9 +18,11 @@ import {
   Trash2,
   Upload,
   Users,
+  Venus,
   Wallet,
   X,
 } from "lucide-react";
+import { parseBusSeatConfig } from "../transport/fleet-formatters";
 import { FormError } from "../../ui/FormError";
 import { ValidatedForm } from "../../ui/ValidatedForm";
 import { useStepFocus } from "../../ui/useStepFocus";
@@ -620,6 +624,44 @@ export function TourBookingFlow({
       );
       return;
     }
+    if (seatSelectionActive) {
+      let seatedCursor = 0;
+      for (let i = 0; i < passengers.length; i += 1) {
+        const slot = passengerSlots[i] ?? AGE_GROUPS[0];
+        if (slot.key === "infant") continue;
+        const seatCode = selectedSeats[seatedCursor++];
+        if (!seatCode) continue;
+        const rule = seatConfig.seatRules[seatCode] ?? "ALL";
+        if (rule === "DISABLED") {
+          setError(
+            `Seat ${seatCode} is unavailable. Go back and select another seat.`,
+          );
+          return;
+        }
+        if (
+          rule === "FEMALE" &&
+          (passengers[i]?.gender ?? "").trim().toLowerCase() !== "female"
+        ) {
+          setError(
+            `Seat ${seatCode} is reserved for Female passengers only. Update Traveller ${i + 1}'s gender or choose another seat.`,
+          );
+          return;
+        }
+        if (rule === "SENIOR") {
+          const pAge = passengers[i]?.age;
+          const effectiveAge =
+            typeof pAge === "number" && Number.isInteger(pAge)
+              ? pAge
+              : slot.defaultAge;
+          if (effectiveAge < 60) {
+            setError(
+              `Seat ${seatCode} is reserved for Senior citizens (60+ yrs). Update Traveller ${i + 1}'s age or choose another seat.`,
+            );
+            return;
+          }
+        }
+      }
+    }
     setError("");
     goToStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -687,17 +729,30 @@ export function TourBookingFlow({
     seatLayoutTotal > 0 && (isSleeperLayout || isMixedLayout)
       ? seatLayoutTotal - lowerSeatCount
       : 0;
+  const { seatConfig } = parseBusSeatConfig(assignedBus?.description);
+  const [seatLeftStr, seatRightStr] = seatConfig.pattern.split("+");
+  const seatLeftCols = Number(seatLeftStr) || 2;
+  const seatRightCols = Number(seatRightStr) || 2;
+  const hasFemaleRuleSeats = Object.values(seatConfig.seatRules).includes(
+    "FEMALE",
+  );
+  const hasSeniorRuleSeats = Object.values(seatConfig.seatRules).includes(
+    "SENIOR",
+  );
+  const hasDisabledRuleSeats = Object.values(seatConfig.seatRules).includes(
+    "DISABLED",
+  );
   const lowerSeatRows = lowerSeatCount
     ? buildDeckRows(
         lowerSeatCount,
-        2,
-        2,
+        seatLeftCols,
+        seatRightCols,
         isSleeperLayout ? "L" : "S",
         isSleeperLayout,
       )
     : [];
   const upperSeatRows = upperSeatCount
-    ? buildDeckRows(upperSeatCount, 2, 2, "U", true)
+    ? buildDeckRows(upperSeatCount, seatLeftCols, seatRightCols, "U", true)
     : [];
   const seatSelectionActive = seatLayoutTotal > 0 && seatQuantity > 0;
   const tripDiscounts = (
@@ -1971,6 +2026,33 @@ export function TourBookingFlow({
                       />
                       Booked
                     </span>
+                    {hasFemaleRuleSeats && (
+                      <span className="booking-seat-legend-item">
+                        <span
+                          className="booking-seat-swatch is-female"
+                          aria-hidden="true"
+                        />
+                        Female only
+                      </span>
+                    )}
+                    {hasSeniorRuleSeats && (
+                      <span className="booking-seat-legend-item">
+                        <span
+                          className="booking-seat-swatch is-senior"
+                          aria-hidden="true"
+                        />
+                        Senior citizen
+                      </span>
+                    )}
+                    {hasDisabledRuleSeats && (
+                      <span className="booking-seat-legend-item">
+                        <span
+                          className="booking-seat-swatch is-unavailable"
+                          aria-hidden="true"
+                        />
+                        Unavailable
+                      </span>
+                    )}
                   </div>
 
                   <div className="booking-seat-decks">
@@ -2005,6 +2087,11 @@ export function TourBookingFlow({
                               <div className="booking-seat-side">
                                 {row.left.map((slot) => {
                                   const isBooked = bookedSeatSet.has(slot.code);
+                                  const rule =
+                                    seatConfig.seatRules[slot.code] ?? "ALL";
+                                  const isUnavailable = rule === "DISABLED";
+                                  const isFemaleOnly = rule === "FEMALE";
+                                  const isSeniorOnly = rule === "SENIOR";
                                   const isSelected = selectedSeats.includes(
                                     slot.code,
                                   );
@@ -2012,12 +2099,34 @@ export function TourBookingFlow({
                                     <button
                                       key={slot.code}
                                       type="button"
-                                      disabled={isBooked || busy}
+                                      disabled={
+                                        isBooked || isUnavailable || busy
+                                      }
+                                      title={
+                                        isBooked
+                                          ? `${slot.code} · Booked`
+                                          : isUnavailable
+                                            ? `${slot.code} · Unavailable`
+                                            : isFemaleOnly
+                                              ? `${slot.code} · Female only`
+                                              : isSeniorOnly
+                                                ? `${slot.code} · Senior citizen`
+                                                : slot.code
+                                      }
                                       className={cn(
                                         "booking-seat-btn",
                                         slot.sleeper && "is-sleeper",
+                                        isFemaleOnly &&
+                                          !isSelected &&
+                                          !isBooked &&
+                                          "is-female",
+                                        isSeniorOnly &&
+                                          !isSelected &&
+                                          !isBooked &&
+                                          "is-senior",
                                         isSelected && "is-selected",
                                         isBooked && "is-booked",
+                                        isUnavailable && "is-unavailable",
                                       )}
                                       aria-pressed={isSelected}
                                       onClick={() =>
@@ -2037,7 +2146,16 @@ export function TourBookingFlow({
                                         })
                                       }
                                     >
-                                      {slot.sleeper ? (
+                                      {isUnavailable ? (
+                                        <Ban size={13} aria-hidden="true" />
+                                      ) : isFemaleOnly ? (
+                                        <Venus size={13} aria-hidden="true" />
+                                      ) : isSeniorOnly ? (
+                                        <Accessibility
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      ) : slot.sleeper ? (
                                         <BedDouble
                                           size={13}
                                           aria-hidden="true"
@@ -2056,6 +2174,11 @@ export function TourBookingFlow({
                               <div className="booking-seat-side">
                                 {row.right.map((slot) => {
                                   const isBooked = bookedSeatSet.has(slot.code);
+                                  const rule =
+                                    seatConfig.seatRules[slot.code] ?? "ALL";
+                                  const isUnavailable = rule === "DISABLED";
+                                  const isFemaleOnly = rule === "FEMALE";
+                                  const isSeniorOnly = rule === "SENIOR";
                                   const isSelected = selectedSeats.includes(
                                     slot.code,
                                   );
@@ -2063,12 +2186,34 @@ export function TourBookingFlow({
                                     <button
                                       key={slot.code}
                                       type="button"
-                                      disabled={isBooked || busy}
+                                      disabled={
+                                        isBooked || isUnavailable || busy
+                                      }
+                                      title={
+                                        isBooked
+                                          ? `${slot.code} · Booked`
+                                          : isUnavailable
+                                            ? `${slot.code} · Unavailable`
+                                            : isFemaleOnly
+                                              ? `${slot.code} · Female only`
+                                              : isSeniorOnly
+                                                ? `${slot.code} · Senior citizen`
+                                                : slot.code
+                                      }
                                       className={cn(
                                         "booking-seat-btn",
                                         slot.sleeper && "is-sleeper",
+                                        isFemaleOnly &&
+                                          !isSelected &&
+                                          !isBooked &&
+                                          "is-female",
+                                        isSeniorOnly &&
+                                          !isSelected &&
+                                          !isBooked &&
+                                          "is-senior",
                                         isSelected && "is-selected",
                                         isBooked && "is-booked",
+                                        isUnavailable && "is-unavailable",
                                       )}
                                       aria-pressed={isSelected}
                                       onClick={() =>
@@ -2088,7 +2233,16 @@ export function TourBookingFlow({
                                         })
                                       }
                                     >
-                                      {slot.sleeper ? (
+                                      {isUnavailable ? (
+                                        <Ban size={13} aria-hidden="true" />
+                                      ) : isFemaleOnly ? (
+                                        <Venus size={13} aria-hidden="true" />
+                                      ) : isSeniorOnly ? (
+                                        <Accessibility
+                                          size={13}
+                                          aria-hidden="true"
+                                        />
+                                      ) : slot.sleeper ? (
                                         <BedDouble
                                           size={13}
                                           aria-hidden="true"

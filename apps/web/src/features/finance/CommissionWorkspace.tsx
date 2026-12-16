@@ -209,8 +209,7 @@ export function CommissionWorkspace({
   const previewRequestRef = useRef(0);
 
   const canSettle =
-    (["ADMIN", "AGENCY_ADMIN", "BRANCH_ADMIN"].includes(user?.role ?? "") &&
-      Boolean(user?.permissions.includes("finance:settlement"))) ||
+    Boolean(user?.permissions.includes("finance:settlement")) ||
     user?.role === "SUPER_ADMIN";
   const selfOnly =
     user?.role === "AGENT" ||
@@ -1109,13 +1108,8 @@ export function CommissionWorkspace({
           </button>
         </div>
         {canSettle &&
-          filteredBookingRows.some(
-            (row) =>
-              !(
-                (row.earned > 0.01 || row.paid > 0.01) &&
-                row.remaining <= 0.01
-              ),
-          ) && (
+          (filteredSummary.length > 0 ||
+            Boolean(agentFilterId || scopeAgents[0]?.id)) && (
             <button
               type="button"
               className="finance-primary-pill"
@@ -1566,53 +1560,49 @@ export function CommissionWorkspace({
                           </td>
                           {canSettle && (
                             <td className="is-right">
-                              {isSettled ? (
-                                <span className="finance-status-pill is-done">
-                                  <Translate text="Settled" />
+                              <button
+                                type="button"
+                                className="commission-action"
+                                title={isSettled ? "Adjust" : "Settle"}
+                                aria-label={`${isSettled ? "Adjust" : "Settle"} commission for ${row.pnr}`}
+                                onClick={() => {
+                                  const bookingDate = row.createdAt.slice(
+                                    0,
+                                    10,
+                                  );
+                                  void beginSettlement({
+                                    key: row.id,
+                                    agentId: row.agentId,
+                                    agentName: row.agentName,
+                                    branchId: row.branchId,
+                                    branchName: row.branchName,
+                                    bookingId: row.id,
+                                    pnr: row.pnr,
+                                    monthKey: row.createdAt.slice(0, 7),
+                                    monthLabel: formatMonthYear(
+                                      row.createdAt,
+                                      locale,
+                                    ),
+                                    from: bookingDate,
+                                    to: bookingDate,
+                                    earned: row.earned,
+                                    paid: row.paid,
+                                    remaining: row.remaining,
+                                    statusKey:
+                                      row.remaining > 0.01
+                                        ? "PENDING"
+                                        : "SETTLED",
+                                    bookingCount: 1,
+                                  });
+                                }}
+                              >
+                                <Wallet size={14} aria-hidden="true" />
+                                <span>
+                                  <Translate
+                                    text={isSettled ? "Adjust" : "Settle"}
+                                  />
                                 </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="commission-action"
-                                  title="Commission"
-                                  aria-label={`Commission for ${row.pnr}`}
-                                  onClick={() => {
-                                    const bookingDate = row.createdAt.slice(
-                                      0,
-                                      10,
-                                    );
-                                    void beginSettlement({
-                                      key: row.id,
-                                      agentId: row.agentId,
-                                      agentName: row.agentName,
-                                      branchId: row.branchId,
-                                      branchName: row.branchName,
-                                      bookingId: row.id,
-                                      pnr: row.pnr,
-                                      monthKey: row.createdAt.slice(0, 7),
-                                      monthLabel: formatMonthYear(
-                                        row.createdAt,
-                                        locale,
-                                      ),
-                                      from: bookingDate,
-                                      to: bookingDate,
-                                      earned: row.earned,
-                                      paid: row.paid,
-                                      remaining: row.remaining,
-                                      statusKey:
-                                        row.remaining > 0.01
-                                          ? "PENDING"
-                                          : "SETTLED",
-                                      bookingCount: 1,
-                                    });
-                                  }}
-                                >
-                                  <Wallet size={14} aria-hidden="true" />
-                                  <span>
-                                    <Translate text="Commission" />
-                                  </span>
-                                </button>
-                              )}
+                              </button>
                             </td>
                           )}
                         </tr>

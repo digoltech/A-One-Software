@@ -574,6 +574,9 @@ export function TripWizard({
             const rawSnapshot = sessionStorage.getItem(
               "aone_trip_wizard_snapshot",
             );
+            const createdRouteId = sessionStorage.getItem(
+              "aone_trip_wizard_created_route",
+            );
             const createdBusId = sessionStorage.getItem(
               "aone_trip_wizard_created_bus",
             );
@@ -597,6 +600,9 @@ export function TripWizard({
               };
               if (parsed.key === (tripId || "new")) {
                 if (parsed.draft) {
+                  const createdRoute = createdRouteId
+                    ? routePage.data.find((r) => r.id === createdRouteId)
+                    : undefined;
                   const createdBus = createdBusId
                     ? busPage.data.find((b) => b.id === createdBusId)
                     : undefined;
@@ -606,6 +612,15 @@ export function TripWizard({
                   setDraft((current) => ({
                     ...current,
                     ...parsed.draft,
+                    ...(createdRoute
+                      ? {
+                          routeMode: "existing" as const,
+                          routeId: createdRoute.id,
+                          routeName: createdRoute.name,
+                          source: createdRoute.source,
+                          destination: createdRoute.destination,
+                        }
+                      : {}),
                     busId: createdBusId || parsed.draft?.busId || current.busId,
                     driverId:
                       createdDriverId ||
@@ -643,6 +658,7 @@ export function TripWizard({
               }
             }
             sessionStorage.removeItem("aone_trip_wizard_snapshot");
+            sessionStorage.removeItem("aone_trip_wizard_created_route");
             sessionStorage.removeItem("aone_trip_wizard_created_bus");
             sessionStorage.removeItem("aone_trip_wizard_created_driver");
           } catch {
@@ -1573,6 +1589,14 @@ export function TripWizard({
                 className={`twiz-control ${issueFor("routeId") ? "is-invalid" : ""}`}
                 value={draft.routeId}
                 onChange={(e) => {
+                  if (e.target.value === "__add_new__") {
+                    saveWizardSnapshot();
+                    const returnTo = encodeURIComponent(
+                      `${window.location.pathname}${window.location.search}`,
+                    );
+                    router.push(`/dashboard/routes/new?returnTo=${returnTo}`);
+                    return;
+                  }
                   setIssues((prev) =>
                     prev.filter((item) => item.key !== "routeId"),
                   );
@@ -1585,6 +1609,7 @@ export function TripWizard({
                     {r.source} → {r.destination || r.name} ({r.code})
                   </option>
                 ))}
+                <option value="__add_new__">+ Add new route</option>
               </CustomSelect>
               {selectedRoute && (
                 <span

@@ -18,10 +18,14 @@ import {
   BUS_TYPE_PRESETS,
   busPresetFromRecord,
   packBusComplianceDates,
+  packBusSeatConfig,
   parseBusComplianceDates,
+  parseBusSeatConfig,
   payloadFromBusPreset,
+  type BusSeatConfig,
   type BusTypePreset,
 } from "./fleet-formatters";
+import { BusSeatLayoutSection } from "./BusSeatLayoutSection";
 import "../../styles/fleet-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
@@ -55,6 +59,11 @@ export function FleetBusForm({
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [existingNotes, setExistingNotes] = useState("");
   const [branchId, setBranchId] = useState("");
+  const [seatConfig, setSeatConfig] = useState<BusSeatConfig>({
+    pattern: "2+2",
+    seatRules: {},
+  });
+  const [showLayoutEditor, setShowLayoutEditor] = useState(false);
 
   const [operators, setOperators] = useState<Operator[]>([]);
   const [busy, setBusy] = useState(false);
@@ -145,9 +154,19 @@ export function FleetBusForm({
         setColor(bus.color ?? "");
         setAmenitiesInput((bus.amenities ?? []).join(", "));
         const compliance = parseBusComplianceDates(bus.description);
+        const { seatConfig: parsedSeatConfig } = parseBusSeatConfig(
+          bus.description,
+        );
         setInsuranceExpiry(compliance.insuranceExpiry);
         setPermitExpiry(compliance.permitExpiry);
         setExistingNotes(compliance.notes);
+        setSeatConfig(parsedSeatConfig);
+        if (
+          parsedSeatConfig.pattern !== "2+2" ||
+          Object.keys(parsedSeatConfig.seatRules).length > 0
+        ) {
+          setShowLayoutEditor(true);
+        }
         setOperatorId(bus.operatorId ?? "");
         setStatus(bus.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
         setBranchId(bus.branchId ?? bus.branch?.id ?? "");
@@ -204,10 +223,9 @@ export function FleetBusForm({
       .map((item) => item.trim())
       .filter(Boolean)
       .slice(0, 30);
-    const description = packBusComplianceDates(
-      existingNotes,
-      insuranceExpiry,
-      permitExpiry,
+    const description = packBusSeatConfig(
+      packBusComplianceDates(existingNotes, insuranceExpiry, permitExpiry),
+      seatConfig,
     );
 
     setBusy(true);
@@ -527,6 +545,48 @@ export function FleetBusForm({
               </CustomSelect>
             </label>
           )}
+
+          <div className="fleet-editor-field is-full">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+                marginBottom: showLayoutEditor ? 12 : 0,
+              }}
+            >
+              <div>
+                <span className="fleet-field-caption">
+                  {t("Seat layout & female seats")} ({t("optional")})
+                </span>
+                <p
+                  className="muted"
+                  style={{ margin: "2px 0 0", fontSize: 12 }}
+                >
+                  {t(
+                    "Set row arrangement and mark seats for female passengers, seniors, or unavailable.",
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="bus-layout-pill"
+                onClick={() => setShowLayoutEditor((open) => !open)}
+              >
+                {showLayoutEditor ? t("Hide layout") : t("Modify layout")}
+              </button>
+            </div>
+            {showLayoutEditor && (
+              <BusSeatLayoutSection
+                busType={payloadFromBusPreset(preset).busType}
+                totalSeats={Number.parseInt(totalSeats, 10) || 40}
+                value={seatConfig}
+                onChange={setSeatConfig}
+              />
+            )}
+          </div>
         </div>
 
         <div className="fleet-editor-actions">
