@@ -3500,6 +3500,7 @@ export const translations = {
   "Pending balance": { hi: "बकाया राशि", gu: "બાકી રકમ" },
   "New tour package": { hi: "नया टूर पैकेज", gu: "નવું ટૂર પેકેજ" },
   Tickets: { hi: "टिकट", gu: "ટિકિટ" },
+  All: { hi: "सभी", gu: "બધુ" },
   Change: { hi: "बदलें", gu: "બદલો" },
   "All amounts": { hi: "सभी राशियाँ", gu: "બધી રકમ" },
   "All distances": { hi: "सभी दूरियाँ", gu: "બધું અંતર" },
@@ -3669,6 +3670,65 @@ export const translations = {
     hi: "ऑनलाइन साइनअप अस्थायी रूप से अनुपलब्ध है। डेमो के लिए हमसे संपर्क करें।",
     gu: "ઓનલાઇન સાઇનઅપ અસ્થાયી રૂપે અનુપલબ્ધ છે. ડેમો માટે અમારો સંપર્ક કરો.",
   },
+  "New bus added": { hi: "नई बस जोड़ी गई", gu: "નવી બસ ઉમેરાઈ" },
+  "New trip added": { hi: "नई यात्रा जोड़ी गई", gu: "નવી મુસાફરી ઉમેરાઈ" },
+  "New tour package added": {
+    hi: "नया टूर पैकेज जोड़ा गया",
+    gu: "નવું ટૂર પેકેજ ઉમેરાયું",
+  },
+  "New customer added": {
+    hi: "नया ग्राहक जोड़ा गया",
+    gu: "નવો ગ્રાહક ઉમેરાયો",
+  },
+  "Booking confirmed": {
+    hi: "बुकिंग की पुष्टि हुई",
+    gu: "બુકિંગ કન્ફર્મ થયું",
+  },
+  "Booking cancellation confirmed": {
+    hi: "बुकिंग रद्दीकरण की पुष्टि हुई",
+    gu: "બુકિંગ રદ કરવાની પુષ્ટિ થઈ",
+  },
+  "Cancellation request needs your review": {
+    hi: "रद्दीकरण अनुरोध की समीक्षा आवश्यक है",
+    gu: "રદ કરવાની વિનંતીની સમીક્ષા જરૂરી છે",
+  },
+  "Cancellation request declined": {
+    hi: "रद्दीकरण अनुरोध अस्वीकार किया गया",
+    gu: "રદ કરવાની વિનંતી નામંજૂર થઈ",
+  },
+  "You're all caught up.": {
+    hi: "आपने सभी सूचनाएँ देख ली हैं।",
+    gu: "તમે બધી સૂચનાઓ જોઈ લીધી છે.",
+  },
+  "It will move to": { hi: "यह यहाँ जाएगा:", gu: "તે અહીં જશે:" },
+  "Unable to export notifications.": {
+    hi: "सूचनाएँ निर्यात करने में असमर्थ।",
+    gu: "સૂચનાઓ એક્સપોર્ટ કરવામાં અસમર્થ.",
+  },
+  "Unable to mark all notifications as read.": {
+    hi: "सभी सूचनाओं को पढ़ा हुआ चिह्नित करने में असमर्थ।",
+    gu: "બધી સૂચનાઓને વાંચેલી ચિહ્નિત કરવામાં અસમર્થ.",
+  },
+  "Unable to mark notifications as read.": {
+    hi: "सूचनाओं को पढ़ा हुआ चिह्नित करने में असमर्थ।",
+    gu: "સૂચનાઓને વાંચેલી ચિહ્નિત કરવામાં અસમર્થ.",
+  },
+  "Unable to mark selected notifications read.": {
+    hi: "चयनित सूचनाओं को पढ़ा हुआ चिह्नित करने में असमर्थ।",
+    gu: "પસંદ કરેલી સૂચનાઓને વાંચેલી ચિહ્નિત કરવામાં અસમર્થ.",
+  },
+  "Unable to remove notification.": {
+    hi: "सूचना हटाने में असमर्थ।",
+    gu: "સૂચના કાઢી નાખવામાં અસમર્થ.",
+  },
+  "Unable to restore notification.": {
+    hi: "सूचना पुनर्स्थापित करने में असमर्थ।",
+    gu: "સૂચના પુનઃસ્થાપિત કરવામાં અસમર્થ.",
+  },
+  "Unable to restore selected notifications.": {
+    hi: "चयनित सूचनाओं को पुनर्स्थापित करने में असमर्थ।",
+    gu: "પસંદ કરેલી સૂચનાઓને પુનઃસ્થાપિત કરવામાં અસમર્થ.",
+  },
 } as const satisfies Record<string, { hi: string; gu: string }>;
 
 export type TranslationKey = keyof typeof translations;
@@ -3699,6 +3759,58 @@ const DYNAMIC_UNIT_WORDS =
 function translateDynamicSegment(locale: Locale, segment: string): string {
   const exact = lookupExact(locale, segment);
   if (exact) return exact;
+
+  // "<label> was added to your workspace."
+  const addedToWorkspace = segment.match(
+    /^(.+?)\s+was added to your workspace\.$/i,
+  );
+  if (addedToWorkspace) {
+    return locale === "hi"
+      ? `${addedToWorkspace[1]} आपके कार्यक्षेत्र में जोड़ा गया।`
+      : `${addedToWorkspace[1]} તમારા વર્કસ્પેસમાં ઉમેરવામાં આવ્યું છે.`;
+  }
+
+  // "Booking confirmed for <PNR>."
+  const bookingConfirmedFor = segment.match(
+    /^Booking confirmed for\s+(.+?)\.$/i,
+  );
+  if (bookingConfirmedFor) {
+    return locale === "hi"
+      ? `${bookingConfirmedFor[1]} के लिए बुकिंग की पुष्टि हो गई।`
+      : `${bookingConfirmedFor[1]} માટે બુકિંગ કન્ફર્મ થઈ ગયું છે.`;
+  }
+
+  // "Booking cancellation confirmed for <PNR>." (+ optional refund note)
+  const bookingCancelledFor = segment.match(
+    /^Booking cancellation confirmed for\s+([^.]+)\.(.*)$/i,
+  );
+  if (bookingCancelledFor) {
+    const hasNote = bookingCancelledFor[2]?.trim().length > 0;
+    if (locale === "hi") {
+      return `${bookingCancelledFor[1]} के लिए बुकिंग रद्दीकरण की पुष्टि हो गई।${hasNote ? " रिफंड रिकॉर्ड के लिए बुकिंग खोलें; रिफंड रिकॉर्ड से ट्रांसफ़र शुरू नहीं होता।" : ""}`;
+    }
+    return `${bookingCancelledFor[1]} માટે બુકિંગ રદ કરવાની પુષ્ટિ થઈ ગઈ છે.${hasNote ? " રિફંડ રેકોર્ડ્સ માટે બુકિંગ ખોલો; રિફંડ રેકોર્ડથી ટ્રાન્સફર શરૂ થતું નથી." : ""}`;
+  }
+
+  // "Cancellation request declined for <PNR>."
+  const cancelDeclinedFor = segment.match(
+    /^Cancellation request declined for\s+(.+?)\.$/i,
+  );
+  if (cancelDeclinedFor) {
+    return locale === "hi"
+      ? `${cancelDeclinedFor[1]} के लिए रद्दीकरण अनुरोध अस्वीकार किया गया।`
+      : `${cancelDeclinedFor[1]} માટે રદ કરવાની વિનંતી નામંજૂર થઈ છે.`;
+  }
+
+  // "A cancellation was requested for booking <PNR>. Open the booking to review it."
+  const cancelRequestedFor = segment.match(
+    /^A cancellation was requested for booking\s+([^.]+)\..*$/i,
+  );
+  if (cancelRequestedFor) {
+    return locale === "hi"
+      ? `बुकिंग ${cancelRequestedFor[1]} के लिए रद्दीकरण का अनुरोध किया गया है। समीक्षा करने के लिए बुकिंग खोलें।`
+      : `બુકિંગ ${cancelRequestedFor[1]} માટે રદ કરવાની વિનંતી કરવામાં આવી છે. સમીક્ષા કરવા માટે બુકિંગ ખોલો.`;
+  }
 
   // "Added by Rahul" -> "<Added by> Rahul"
   const addedBy = segment.match(/^Added by\s+(.+)$/i);

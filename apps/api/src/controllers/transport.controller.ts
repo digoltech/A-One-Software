@@ -155,8 +155,14 @@ const list = z.object({
   sortDirection: z.enum(["asc", "desc"]).optional(),
   climate: z.enum(["AC", "NON_AC"]).optional(),
   routeId: z.string().optional(),
-  busId: z.string().nullish(),
-  driverId: z.string().nullish(),
+  busId: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  driverId: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   travelDate: z.string().optional(),
   period: z.enum(["week", "month", "upcoming"]).optional(),
   departureAfter: z.string().datetime().optional(),

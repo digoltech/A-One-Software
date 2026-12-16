@@ -5,5 +5,10 @@ export function LaunchAnalytics() {
 }
 
 export function trackLaunchEvent(
-  _name: "Registration Completed" | "Subscription Authorized" | "Demo Inquiry Submitted",
-) {}
+  name:
+    | "Registration Completed"
+    | "Subscription Authorized"
+    | "Demo Inquiry Submitted",
+) {
+  void name;
+}

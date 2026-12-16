@@ -35,6 +35,10 @@ const excludedTextParents = new Set([
 ]);
 const textSources = new WeakMap<Text, string>();
 const titleSources = new WeakMap<HTMLTitleElement, string>();
+const attrSources = new WeakMap<
+  Element,
+  Partial<Record<(typeof localizedAttributes)[number], string>>
+>();
 
 function translatedText(source: string, locale: Locale) {
   if (locale === "en") return source;
@@ -50,16 +54,17 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (locale === "en") {
       document.body
-        .querySelectorAll(
-          "[data-i18n-source-arialabel], [data-i18n-source-title], [data-i18n-source-placeholder], [data-i18n-source-alt]",
-        )
+        .querySelectorAll("[aria-label], [title], [placeholder], [alt]")
         .forEach((el) => {
+          const sources = attrSources.get(el);
+          if (!sources) return;
           for (const name of localizedAttributes) {
-            const src = el.getAttribute(
-              `data-i18n-source-${name.replaceAll("-", "")}`,
-            );
-            if (src) el.setAttribute(name, src);
+            const src = sources[name];
+            if (src && el.getAttribute(name) !== src) {
+              el.setAttribute(name, src);
+            }
           }
+          attrSources.delete(el);
         });
       const title = document.querySelector<HTMLTitleElement>("head title");
       if (title) {
@@ -145,11 +150,11 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
         }
       }
       function localize(element: Element) {
+        const sources = attrSources.get(element) ?? {};
         for (const name of localizedAttributes) {
           const value = element.getAttribute(name);
           if (!value) continue;
-          const sourceAttribute = `data-i18n-source-${name.replaceAll("-", "")}`;
-          let source = element.getAttribute(sourceAttribute);
+          let source = sources[name];
           if (!source && locale === "en") continue;
           if (
             !source ||
@@ -158,7 +163,8 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
             )
           ) {
             source = value;
-            element.setAttribute(sourceAttribute, source);
+            sources[name] = source;
+            attrSources.set(element, sources);
           }
           const translated = translate(locale, source);
           if (translated !== value) element.setAttribute(name, translated);

@@ -19,6 +19,7 @@ import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { LocationInput } from "../../ui/LocationInput";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { useConfirmation } from "../../ui/ConfirmationModal";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { randomUuid } from "../../ui/random-id";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -236,6 +237,7 @@ export function TripWizard({
 }) {
   const router = useRouter();
   const { user } = useAuth();
+  const confirm = useConfirmation();
   const formRef = useRef<HTMLFormElement>(null);
   const saveInFlight = useRef(false);
 
@@ -1086,9 +1088,12 @@ export function TripWizard({
     if (
       tripId &&
       bookingCount > 0 &&
-      !window.confirm(
-        "This tour package already has bookings. Changes may affect existing travellers. Save changes?",
-      )
+      !(await confirm({
+        title: "Save tour changes?",
+        description:
+          "This tour package already has bookings. Changes may affect existing travellers. Save changes?",
+        confirmLabel: "Save changes",
+      }))
     ) {
       return;
     }

@@ -1038,7 +1038,6 @@ export async function listAuditLogs(
     },
     include: {
       actor: { select: { id: true, firstName: true, lastName: true } },
-      agency: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 500,

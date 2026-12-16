@@ -1,5 +1,4 @@
 import type { Request, Response } from "express";
-import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { sendError } from "../utils/api-response.js";
