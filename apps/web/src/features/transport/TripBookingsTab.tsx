@@ -123,7 +123,7 @@ export function TripBookingsTab({ trip }: { trip: Trip }) {
       const booking = await getBookingByPnr(row.pnr);
       await downloadTicketPdf(
         createTicketDocument(booking),
-        "standard",
+        "receipt",
         locale,
         t,
       );

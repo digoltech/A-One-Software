@@ -151,7 +151,7 @@ export default function PublicTicketSharePage({
     setDownloading(true);
     try {
       const ticket = createTicketDocument(booking);
-      await downloadTicketPdf(ticket, "standard", locale, (k: string) => k);
+      await downloadTicketPdf(ticket, "receipt", locale, (k: string) => k);
     } catch {
       // Fallback
     } finally {

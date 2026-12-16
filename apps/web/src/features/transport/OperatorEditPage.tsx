@@ -21,6 +21,7 @@ export function OperatorEditPage({ id }: { id: string }) {
   const t = useTranslations();
 
   const [name, setName] = useState("");
+  const [contactPerson, setContactPerson] = useState("");
   const [phone, setPhone] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
   const [email, setEmail] = useState("");
@@ -46,6 +47,7 @@ export function OperatorEditPage({ id }: { id: string }) {
       .then((row) => {
         if (!active) return;
         setName(row.name);
+        setContactPerson(row.contactPerson ?? "");
         setPhone(stripOperatorIndiaPrefix(row.contactPhone));
         setAlternatePhone(
           row.alternatePhone
@@ -110,6 +112,7 @@ export function OperatorEditPage({ id }: { id: string }) {
       });
       await updateOperator(id, {
         name: name.trim(),
+        contactPerson: contactPerson.trim(),
         contactPhone: formattedPhone,
         alternatePhone: formattedAltPhone,
         email: email.trim(),
@@ -185,6 +188,21 @@ export function OperatorEditPage({ id }: { id: string }) {
                       aria-hidden="true"
                     />
                   )}
+                </div>
+              </label>
+
+              <label className="operators-editor-field">
+                <span className="operators-field-caption">
+                  {t("Contact person")} ({t("optional")})
+                </span>
+                <div className="operators-input-shell">
+                  <input
+                    type="text"
+                    value={contactPerson}
+                    onChange={(event) => setContactPerson(event.target.value)}
+                    maxLength={120}
+                    placeholder="Ramesh Patel"
+                  />
                 </div>
               </label>
 

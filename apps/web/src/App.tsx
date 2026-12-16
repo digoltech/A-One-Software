@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
@@ -313,7 +314,14 @@ function HeaderSearch({ user }: { user: AuthUser | null }) {
   );
 }
 
+const subscribeNoop = () => () => {};
+
 export function Shell({ children }: { children: ReactNode }) {
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
   const t = useTranslations();
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -334,6 +342,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, refreshUser } = useAuth();
+  const resolvedAvatarUrl =
+    isClient && user?.avatarUrl ? resolveAssetUrl(user.avatarUrl) : "";
   const navigation = getWorkspaceNavigation(user);
   const primaryItems = mobilePrimaryPaths.flatMap((path) =>
     navigation
@@ -421,10 +431,13 @@ export function Shell({ children }: { children: ReactNode }) {
           localStorage.getItem("digol-motion") ?? "standard";
         document.documentElement.dataset.focus =
           localStorage.getItem("digol-focus") ?? "standard";
+        const storedFontSize = localStorage.getItem("digol-font-size");
         document.documentElement.dataset.fontSize =
-          localStorage.getItem("digol-font-size") === "large"
-            ? "large"
-            : "standard";
+          storedFontSize === "largest"
+            ? "largest"
+            : storedFontSize === "large"
+              ? "large"
+              : "standard";
         document.documentElement.dataset.contrast =
           localStorage.getItem("digol-contrast") === "high"
             ? "high"
@@ -892,9 +905,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 onClick={() => setMobileOpen(false)}
               >
                 <span className="sidebar-user-avatar" aria-hidden="true">
-                  {user?.avatarUrl ? (
+                  {resolvedAvatarUrl ? (
                     <img
-                      src={resolveAssetUrl(user.avatarUrl)}
+                      src={resolvedAvatarUrl}
                       alt=""
                       style={{
                         width: "100%",
@@ -1046,9 +1059,9 @@ export function Shell({ children }: { children: ReactNode }) {
                         className="profile-dropdown-avatar"
                         aria-hidden="true"
                       >
-                        {user.avatarUrl ? (
+                        {resolvedAvatarUrl ? (
                           <img
-                            src={resolveAssetUrl(user.avatarUrl)}
+                            src={resolvedAvatarUrl}
                             alt=""
                             style={{
                               width: "100%",

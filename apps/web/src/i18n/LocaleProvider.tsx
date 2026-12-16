@@ -61,6 +61,14 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
             if (src) el.setAttribute(name, src);
           }
         });
+      const title = document.querySelector<HTMLTitleElement>("head title");
+      if (title) {
+        const titleSrc = titleSources.get(title);
+        if (titleSrc && title.textContent !== titleSrc) {
+          title.textContent = titleSrc;
+        }
+        titleSources.delete(title);
+      }
       const walker = document.createTreeWalker(
         document.body,
         NodeFilter.SHOW_TEXT,
@@ -69,7 +77,17 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
       while ((node = walker.nextNode())) {
         const textNode = node as Text;
         const src = textSources.get(textNode);
-        if (src && textNode.nodeValue !== src) textNode.nodeValue = src;
+        if (
+          src &&
+          textNode.nodeValue !== src &&
+          (["hi", "gu"] as const).some(
+            (candidate) =>
+              translatedText(src, candidate) === textNode.nodeValue,
+          )
+        ) {
+          textNode.nodeValue = src;
+        }
+        if (src) textSources.delete(textNode);
       }
       return;
     }
@@ -119,10 +137,12 @@ function LocalizedAttributes({ locale }: { locale: Locale }) {
           )
         ) {
           source = value;
-          textSources.set(node, source);
         }
         const next = translatedText(source, locale);
-        if (next !== value) node.nodeValue = next;
+        if (next !== value) {
+          textSources.set(node, source);
+          node.nodeValue = next;
+        }
       }
       function localize(element: Element) {
         for (const name of localizedAttributes) {

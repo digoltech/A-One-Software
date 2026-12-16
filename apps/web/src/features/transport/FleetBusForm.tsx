@@ -334,7 +334,7 @@ export function FleetBusForm({
               <input
                 type="number"
                 min={1}
-                max={200}
+                max={100}
                 value={totalSeats}
                 onChange={(event) => setTotalSeats(event.target.value)}
                 required

@@ -523,10 +523,11 @@
     justify-content: center;
     width: 26px;
     height: 26px;
+    min-height: 26px;
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: #f3efec;
+    background: transparent;
     color: #4b5563;
   }
 
@@ -633,8 +634,31 @@
     max-width: 100%;
   }
 
-  .app-shell :is(button, .button, summary) {
+  .app-shell :is(button:not(.notice-unread-dot), .button, summary) {
     min-height: 44px;
+  }
+
+  .app-shell
+    :is(
+      .header-search-clear,
+      .routes-search-clear,
+      .fleet-search-clear,
+      .finance-search-clear,
+      .operators-search-clear,
+      .tickets-search-clear,
+      .team-search-clear,
+      .branches-search-clear,
+      .customers-search-clear,
+      .trips-search-clear,
+      .notifications-search-clear,
+      .new-booking-search-clear,
+      .booking-view-search-clear
+    ) {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    background: transparent;
   }
 
   .app-shell :is(.icon-button, .route-stop-row-actions button) {

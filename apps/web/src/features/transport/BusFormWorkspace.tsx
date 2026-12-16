@@ -473,7 +473,7 @@ export function BusFormWorkspace({
     if (
       Number(form.totalSeats) < 1 ||
       !Number.isInteger(Number(form.totalSeats)) ||
-      Number(form.totalSeats) > 200
+      Number(form.totalSeats) > 100
     ) {
       setError(localizeText("Enter a valid seat count."));
       return false;
@@ -968,11 +968,18 @@ export function BusFormWorkspace({
                             className={inputClass}
                             type="number"
                             min="1"
-                            max="200"
+                            max="100"
                             value={form.totalSeats}
-                            onChange={(event) =>
-                              setField("totalSeats", event.target.value)
-                            }
+                            onChange={(event) => {
+                              const raw = event.target.value;
+                              const num = Number.parseInt(raw, 10);
+                              setField(
+                                "totalSeats",
+                                raw !== "" && Number.isFinite(num) && num > 100
+                                  ? "100"
+                                  : raw,
+                              );
+                            }}
                           />
                         </label>
                       </div>

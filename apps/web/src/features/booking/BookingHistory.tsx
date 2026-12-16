@@ -206,7 +206,7 @@ export function BookingHistory({
       const booking = await getBookingByPnr(row.pnr);
       await downloadTicketPdf(
         createTicketDocument(booking),
-        "standard",
+        "receipt",
         locale,
         t,
       );

@@ -589,19 +589,22 @@ export function OperatorProfile({ name }: { name: string }) {
               );
               return (
                 <div className="fleet-shell">
-                  <div className="fleet-search-row">
-                    <label className="fleet-search-box">
+                  <div className="fleet-toolbar">
+                    <div className="fleet-search-box">
                       <Search size={16} aria-hidden="true" />
                       <input
                         type="search"
                         className="fleet-search-input"
                         value={busSearch}
                         onChange={(e) => setBusSearch(e.target.value)}
+                        aria-label={t(
+                          "Search bus number, registration or branch",
+                        )}
                         placeholder={t(
                           "Search bus number, registration or branch",
                         )}
                       />
-                    </label>
+                    </div>
                   </div>
                   <div className="fleet-dropdown-row">
                     <CustomSelect
@@ -766,67 +769,81 @@ export function OperatorProfile({ name }: { name: string }) {
                             return (
                               <article
                                 key={bus.id}
-                                className="fleet-mobile-card"
+                                className="fleet-mobile-card-row"
                               >
-                                <div className="fleet-mobile-card-head">
-                                  <button
-                                    type="button"
-                                    className="fleet-primary-link"
-                                    style={{
-                                      background: "none",
-                                      border: 0,
-                                      padding: 0,
-                                      cursor: "pointer",
-                                      font: "inherit",
-                                    }}
-                                    onClick={() =>
-                                      setQuickView({ kind: "bus", id: bus.id })
-                                    }
-                                  >
-                                    {bus.busNumber}
-                                  </button>
-                                  <span
-                                    className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
-                                  >
-                                    {t(bus.status)}
-                                  </span>
-                                </div>
-                                <div className="fleet-mobile-meta">
-                                  <span>
-                                    {bus.busType.replaceAll("_", " ")} ·{" "}
-                                    {bus.totalSeats} {t("seats")}
-                                  </span>
-                                  <span>{bus.registrationNumber || "—"}</span>
-                                  <span>{bus.branch?.name}</span>
-                                </div>
-                                <div className="fleet-mobile-actions">
-                                  <Link
-                                    href={`/dashboard/buses/${encodeURIComponent(bus.id)}`}
-                                    className="icon-action-btn is-view"
-                                    title={t("View")}
-                                  >
-                                    <Eye size={15} aria-hidden="true" />
-                                  </Link>
-                                  {isActive &&
-                                    (user?.role === "SUPER_ADMIN" ||
-                                      user?.permissions.includes(
-                                        "bus:update",
-                                      )) && (
-                                      <button
-                                        type="button"
-                                        className="icon-action-btn is-danger"
-                                        disabled={savingId === bus.id}
-                                        title={t("Deactivate")}
-                                        onClick={() =>
-                                          void deactivateFleetRecord(
-                                            "bus",
-                                            bus.id,
-                                          )
-                                        }
-                                      >
-                                        <Power size={15} aria-hidden="true" />
-                                      </button>
-                                    )}
+                                <div className="fleet-mobile-card-body">
+                                  <div className="fleet-mobile-card-top">
+                                    <button
+                                      type="button"
+                                      className="fleet-primary-link"
+                                      style={{
+                                        background: "none",
+                                        border: 0,
+                                        padding: 0,
+                                        cursor: "pointer",
+                                        font: "inherit",
+                                      }}
+                                      onClick={() =>
+                                        setQuickView({
+                                          kind: "bus",
+                                          id: bus.id,
+                                        })
+                                      }
+                                    >
+                                      {bus.busNumber}
+                                    </button>
+                                    <span
+                                      className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
+                                    >
+                                      {t(bus.status)}
+                                    </span>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Type & seats")}</span>
+                                    <strong>
+                                      {bus.busType.replaceAll("_", " ")} ·{" "}
+                                      {bus.totalSeats} {t("seats")}
+                                    </strong>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Registration")}</span>
+                                    <strong>
+                                      {bus.registrationNumber || "—"}
+                                    </strong>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Branch")}</span>
+                                    <strong>{bus.branch?.name || "—"}</strong>
+                                  </div>
+                                  <div className="icon-actions-group">
+                                    <Link
+                                      href={`/dashboard/buses/${encodeURIComponent(bus.id)}`}
+                                      className="icon-action-btn is-view"
+                                      title={t("View")}
+                                    >
+                                      <Eye size={15} aria-hidden="true" />
+                                    </Link>
+                                    {isActive &&
+                                      (user?.role === "SUPER_ADMIN" ||
+                                        user?.permissions.includes(
+                                          "bus:update",
+                                        )) && (
+                                        <button
+                                          type="button"
+                                          className="icon-action-btn is-danger"
+                                          disabled={savingId === bus.id}
+                                          title={t("Deactivate")}
+                                          onClick={() =>
+                                            void deactivateFleetRecord(
+                                              "bus",
+                                              bus.id,
+                                            )
+                                          }
+                                        >
+                                          <Power size={15} aria-hidden="true" />
+                                        </button>
+                                      )}
+                                  </div>
                                 </div>
                               </article>
                             );
@@ -865,19 +882,22 @@ export function OperatorProfile({ name }: { name: string }) {
               );
               return (
                 <div className="fleet-shell">
-                  <div className="fleet-search-row">
-                    <label className="fleet-search-box">
+                  <div className="fleet-toolbar">
+                    <div className="fleet-search-box">
                       <Search size={16} aria-hidden="true" />
                       <input
                         type="search"
                         className="fleet-search-input"
                         value={driverSearch}
                         onChange={(e) => setDriverSearch(e.target.value)}
+                        aria-label={t(
+                          "Search driver, licence, phone or branch",
+                        )}
                         placeholder={t(
                           "Search driver, licence, phone or branch",
                         )}
                       />
-                    </label>
+                    </div>
                   </div>
                   <div className="fleet-dropdown-row">
                     <CustomSelect
@@ -1042,47 +1062,60 @@ export function OperatorProfile({ name }: { name: string }) {
                             return (
                               <article
                                 key={driver.id}
-                                className="fleet-mobile-card"
+                                className="fleet-mobile-card-row"
                               >
-                                <div className="fleet-mobile-card-head">
-                                  <button
-                                    type="button"
-                                    className="fleet-primary-link"
-                                    style={{
-                                      background: "none",
-                                      border: 0,
-                                      padding: 0,
-                                      cursor: "pointer",
-                                      font: "inherit",
-                                    }}
-                                    onClick={() =>
-                                      setQuickView({
-                                        kind: "driver",
-                                        id: driver.id,
-                                      })
-                                    }
-                                  >
-                                    {driver.firstName} {driver.lastName}
-                                  </button>
-                                  <span
-                                    className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
-                                  >
-                                    {t(driver.status)}
-                                  </span>
-                                </div>
-                                <div className="fleet-mobile-meta">
-                                  <span>{driver.phone}</span>
-                                  <span>{driver.licenseNumber || "—"}</span>
-                                  <span>{driver.branch?.name}</span>
-                                </div>
-                                <div className="fleet-mobile-actions">
-                                  <Link
-                                    href={`/dashboard/drivers/${encodeURIComponent(driver.id)}`}
-                                    className="icon-action-btn is-view"
-                                    title={t("View")}
-                                  >
-                                    <Eye size={15} aria-hidden="true" />
-                                  </Link>
+                                <div className="fleet-mobile-card-body">
+                                  <div className="fleet-mobile-card-top">
+                                    <button
+                                      type="button"
+                                      className="fleet-primary-link"
+                                      style={{
+                                        background: "none",
+                                        border: 0,
+                                        padding: 0,
+                                        cursor: "pointer",
+                                        font: "inherit",
+                                      }}
+                                      onClick={() =>
+                                        setQuickView({
+                                          kind: "driver",
+                                          id: driver.id,
+                                        })
+                                      }
+                                    >
+                                      {driver.firstName} {driver.lastName}
+                                    </button>
+                                    <span
+                                      className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
+                                    >
+                                      {t(driver.status)}
+                                    </span>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Phone")}</span>
+                                    <strong>{driver.phone}</strong>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Licence")}</span>
+                                    <strong>
+                                      {driver.licenseNumber || "—"}
+                                    </strong>
+                                  </div>
+                                  <div className="fleet-mobile-kv">
+                                    <span>{t("Branch")}</span>
+                                    <strong>
+                                      {driver.branch?.name || "—"}
+                                    </strong>
+                                  </div>
+                                  <div className="icon-actions-group">
+                                    <Link
+                                      href={`/dashboard/drivers/${encodeURIComponent(driver.id)}`}
+                                      className="icon-action-btn is-view"
+                                      title={t("View")}
+                                    >
+                                      <Eye size={15} aria-hidden="true" />
+                                    </Link>
+                                  </div>
                                 </div>
                               </article>
                             );
@@ -1640,8 +1673,8 @@ export function BusProfile({ id }: { id: string }) {
   async function handleSaveSeatLayout() {
     if (!bus) return;
     const parsedSeats = Number.parseInt(layoutTotalSeats, 10);
-    if (!Number.isFinite(parsedSeats) || parsedSeats < 1 || parsedSeats > 200) {
-      setError("Enter total seats between 1 and 200.");
+    if (!Number.isFinite(parsedSeats) || parsedSeats < 1 || parsedSeats > 100) {
+      setError("Enter total seats between 1 and 100.");
       return;
     }
     setLayoutSaving(true);
@@ -2054,7 +2087,7 @@ export function BusProfile({ id }: { id: string }) {
             {tab === "seat-layout" &&
               (() => {
                 const totalCount = Math.min(
-                  200,
+                  100,
                   Math.max(
                     1,
                     Number.parseInt(layoutTotalSeats, 10) ||
@@ -2177,12 +2210,18 @@ export function BusProfile({ id }: { id: string }) {
                           <input
                             type="number"
                             min="1"
-                            max="200"
+                            max="100"
                             disabled={!canEdit}
                             className="bus-layout-seats-input"
                             value={layoutTotalSeats}
                             onChange={(e) => {
-                              setLayoutTotalSeats(e.target.value);
+                              const raw = e.target.value;
+                              const num = Number.parseInt(raw, 10);
+                              setLayoutTotalSeats(
+                                raw !== "" && Number.isFinite(num) && num > 100
+                                  ? "100"
+                                  : raw,
+                              );
                               setLayoutSaved(false);
                             }}
                           />

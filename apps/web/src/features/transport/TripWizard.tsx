@@ -2100,14 +2100,14 @@ export function TripWizard({
                       className={`twiz-repeat-option ${repeatChoice === "ONCE" ? "is-active" : ""}`}
                       onClick={() => setRepeatChoice("ONCE")}
                     >
-                      Once
+                      Once (single tour)
                     </button>
                     <button
                       type="button"
                       className={`twiz-repeat-option ${repeatChoice === "REPEAT" ? "is-active" : ""}`}
                       onClick={() => setRepeatChoice("REPEAT")}
                     >
-                      Repeat
+                      Repeat (multiple tours)
                     </button>
                   </div>
                 </div>

@@ -103,6 +103,11 @@ export function CancellationRequests({
   const [statusChip, setStatusChip] = useState<StatusChip>("ALL");
   const [dateChip, setDateChip] = useState<DateChip>("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [packageFilter, setPackageFilter] = useState("");
+  const [refundFilter, setRefundFilter] = useState<
+    "" | "with_refund" | "no_refund"
+  >("");
+  const [addedByFilter, setAddedByFilter] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -343,6 +348,23 @@ export function CancellationRequests({
     );
   }, [activity, requests]);
 
+  const packageOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(rows.map((r) => r.packageName).filter(Boolean)),
+      ).sort(),
+    [rows],
+  );
+  const addedByOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          rows.map((r) => r.addedBy).filter((v): v is string => Boolean(v)),
+        ),
+      ).sort(),
+    [rows],
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const cutoffIso =
@@ -355,6 +377,12 @@ export function CancellationRequests({
     const matched = rows.filter((row) => {
       if (statusChip !== "ALL" && row.statusKey !== statusChip) return false;
       if (branchFilter && row.branchName !== branchFilter) return false;
+      if (packageFilter && row.packageName !== packageFilter) return false;
+      if (addedByFilter && row.addedBy !== addedByFilter) return false;
+      if (refundFilter === "with_refund" && (row.refundAmount ?? 0) <= 0)
+        return false;
+      if (refundFilter === "no_refund" && (row.refundAmount ?? 0) > 0)
+        return false;
       if (cutoffIso && row.date.slice(0, 10) < cutoffIso) return false;
       if (q) {
         const hay =
@@ -392,7 +420,18 @@ export function CancellationRequests({
       }
       return cmp * factor;
     });
-  }, [rows, search, statusChip, branchFilter, dateChip, sortKey, sortDir]);
+  }, [
+    rows,
+    search,
+    statusChip,
+    branchFilter,
+    packageFilter,
+    refundFilter,
+    addedByFilter,
+    dateChip,
+    sortKey,
+    sortDir,
+  ]);
 
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -720,7 +759,7 @@ export function CancellationRequests({
 
         <button
           type="button"
-          className={`icon-action-btn is-lg ${filterOpen || branchFilter || statusChip !== "ALL" || dateChip ? "is-active" : ""}`}
+          className={`icon-action-btn is-lg ${filterOpen || packageFilter || refundFilter || addedByFilter ? "is-active" : ""}`}
           aria-expanded={filterOpen}
           title="Filter"
           aria-label="Filter"
@@ -733,19 +772,86 @@ export function CancellationRequests({
 
       {filterOpen && (
         <div className="finance-filter-drawer">
-          <button
-            type="button"
-            className="finance-secondary-pill"
-            onClick={() => {
-              setSearch("");
-              setStatusChip("ALL");
-              setDateChip("");
-              setBranchFilter("");
-              setPage(1);
-            }}
-          >
-            <Translate text="Clear filters" />
-          </button>
+          <label>
+            <span>
+              <Translate text="Tour package" />
+            </span>
+            <CustomSelect
+              value={packageFilter}
+              onChange={(event) => {
+                setPackageFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All packages")}</option>
+              {packageOptions.map((pkg) => (
+                <option key={pkg} value={pkg}>
+                  {pkg}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+          <label>
+            <span>
+              <Translate text="Refund" />
+            </span>
+            <CustomSelect
+              value={refundFilter}
+              onChange={(event) => {
+                setRefundFilter(
+                  event.target.value as "" | "with_refund" | "no_refund",
+                );
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All amounts")}</option>
+              <option value="with_refund">{t("With refund")}</option>
+              <option value="no_refund">{t("No refund")}</option>
+            </CustomSelect>
+          </label>
+          <label>
+            <span>
+              <Translate text="Added by" />
+            </span>
+            <CustomSelect
+              value={addedByFilter}
+              onChange={(event) => {
+                setAddedByFilter(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("All staff")}</option>
+              {addedByOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+          {(search.trim() ||
+            statusChip !== "ALL" ||
+            dateChip ||
+            branchFilter ||
+            packageFilter ||
+            refundFilter ||
+            addedByFilter) && (
+            <button
+              type="button"
+              className="finance-secondary-pill"
+              onClick={() => {
+                setSearch("");
+                setStatusChip("ALL");
+                setDateChip("");
+                setBranchFilter("");
+                setPackageFilter("");
+                setRefundFilter("");
+                setAddedByFilter("");
+                setPage(1);
+              }}
+            >
+              <Translate text="Clear filters" />
+            </button>
+          )}
         </div>
       )}
 

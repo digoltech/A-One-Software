@@ -6,8 +6,14 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, FileCheck2, Upload } from "lucide-react";
 import {
   createDriver,
+  getBuses,
   getDriver,
+  getTrips,
+  updateBus,
   updateDriver,
+  updateTrip,
+  type Bus,
+  type Trip,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
@@ -44,6 +50,12 @@ export function FleetDriverForm({
   const [branchId, setBranchId] = useState("");
   const [operatorId, setOperatorId] = useState(initialOperatorId ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [buses, setBuses] = useState<Bus[]>([]);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [initialBusId, setInitialBusId] = useState("");
+  const [selectedBusId, setSelectedBusId] = useState("");
+  const [initialTripId, setInitialTripId] = useState("");
+  const [selectedTripId, setSelectedTripId] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,8 +63,15 @@ export function FleetDriverForm({
   useEffect(() => {
     if (!driverId) return;
     let active = true;
-    void getDriver(driverId)
-      .then((driver) => {
+    void Promise.all([
+      getDriver(driverId),
+      getBuses({ limit: "100", status: "ACTIVE" }).catch(() => ({
+        data: [] as Bus[],
+      })),
+      getTrips({ limit: "100" }).catch(() => ({ data: [] as Trip[] })),
+      getTrips({ driverId, limit: "5" }).catch(() => ({ data: [] as Trip[] })),
+    ])
+      .then(([driver, busRes, tripRes, assignedTripRes]) => {
         if (!active) return;
         setName(driverFullName(driver));
         setPhone(stripFleetIndiaPrefix(driver.phone));
@@ -63,6 +82,18 @@ export function FleetDriverForm({
         setBranchId(driver.branch?.id ?? "");
         setOperatorId(driver.operatorId ?? "");
         setStatus(driver.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
+        setBuses(busRes.data);
+        setTrips(tripRes.data.filter((item) => item.status !== "CANCELLED"));
+        const currentBusId = driver.assignedBus?.id ?? "";
+        setInitialBusId(currentBusId);
+        setSelectedBusId(currentBusId);
+        const currentTrip =
+          assignedTripRes.data.find((item) => item.status !== "CANCELLED") ??
+          assignedTripRes.data[0] ??
+          null;
+        const currentTripId = currentTrip?.id ?? "";
+        setInitialTripId(currentTripId);
+        setSelectedTripId(currentTripId);
       })
       .catch((cause) => {
         if (active) {
@@ -126,6 +157,25 @@ export function FleetDriverForm({
       const saved = driverId
         ? await updateDriver(driverId, payload)
         : await createDriver(payload);
+
+      if (driverId) {
+        if (selectedBusId !== initialBusId) {
+          if (initialBusId) {
+            await updateBus(initialBusId, { driverId: null });
+          }
+          if (selectedBusId) {
+            await updateBus(selectedBusId, { driverId: saved.id });
+          }
+        }
+        if (selectedTripId !== initialTripId) {
+          if (initialTripId) {
+            await updateTrip(initialTripId, { driverId: null });
+          }
+          if (selectedTripId) {
+            await updateTrip(selectedTripId, { driverId: saved.id });
+          }
+        }
+      }
 
       if (safeReturnTo) {
         try {
@@ -252,19 +302,56 @@ export function FleetDriverForm({
           </label>
 
           {driverId && (
-            <label className="fleet-editor-field is-full">
-              <span className="fleet-field-caption">{t("Status")}</span>
-              <CustomSelect
-                className="fleet-editor-select"
-                value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as "ACTIVE" | "INACTIVE")
-                }
-              >
-                <option value="ACTIVE">{t("Active")}</option>
-                <option value="INACTIVE">{t("On leave")}</option>
-              </CustomSelect>
-            </label>
+            <>
+              <label className="fleet-editor-field">
+                <span className="fleet-field-caption">{t("Bus")}</span>
+                <CustomSelect
+                  className="fleet-editor-select"
+                  value={selectedBusId}
+                  onChange={(event) => setSelectedBusId(event.target.value)}
+                >
+                  <option value="">{t("No bus assigned")}</option>
+                  {buses.map((bus) => (
+                    <option key={bus.id} value={bus.id}>
+                      {bus.busNumber}
+                      {bus.model ? ` · ${bus.model}` : ""}
+                    </option>
+                  ))}
+                </CustomSelect>
+              </label>
+
+              <label className="fleet-editor-field">
+                <span className="fleet-field-caption">
+                  {t("Today's tour package")}
+                </span>
+                <CustomSelect
+                  className="fleet-editor-select"
+                  value={selectedTripId}
+                  onChange={(event) => setSelectedTripId(event.target.value)}
+                >
+                  <option value="">{t("No tour package assigned")}</option>
+                  {trips.map((trip) => (
+                    <option key={trip.id} value={trip.id}>
+                      {trip.route?.name ?? trip.tripCode}
+                    </option>
+                  ))}
+                </CustomSelect>
+              </label>
+
+              <label className="fleet-editor-field is-full">
+                <span className="fleet-field-caption">{t("Status")}</span>
+                <CustomSelect
+                  className="fleet-editor-select"
+                  value={status}
+                  onChange={(event) =>
+                    setStatus(event.target.value as "ACTIVE" | "INACTIVE")
+                  }
+                >
+                  <option value="ACTIVE">{t("Active")}</option>
+                  <option value="INACTIVE">{t("On leave")}</option>
+                </CustomSelect>
+              </label>
+            </>
           )}
 
           <div className="fleet-editor-field is-full">

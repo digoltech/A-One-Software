@@ -133,7 +133,7 @@ export function TicketReadyView({
     try {
       await downloadTicketPdf(
         createTicketDocument(booking),
-        "standard",
+        "receipt",
         locale,
         t,
       );
@@ -195,7 +195,7 @@ export function TicketReadyView({
     setBusyAction("print");
     setActionError("");
     try {
-      await printTicket(createTicketDocument(booking), "standard", locale, t);
+      await printTicket(createTicketDocument(booking), "receipt", locale, t);
     } catch (cause) {
       setActionError(
         cause instanceof Error ? cause.message : "Unable to print ticket",

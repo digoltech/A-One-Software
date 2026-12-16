@@ -600,6 +600,8 @@ a.notice-card-title:hover {
   height: 8px;
   min-width: 8px;
   min-height: 8px;
+  max-width: 8px;
+  max-height: 8px;
   flex: none;
   border-radius: 999px;
   border: 0;

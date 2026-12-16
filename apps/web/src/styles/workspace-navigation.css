@@ -683,6 +683,8 @@ html[data-motion="reduced"] .app-shell > .sidebar {
   width: 34px;
   height: 34px;
   border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
   background: #141923;
   color: #ffffff;
   font-size: 12px;

@@ -228,7 +228,7 @@ const busPayload = z.object({
   operatorId: z.string().min(1).nullable().optional(),
   busType: z.enum(["SEATER", "SLEEPER", "SEATER_SLEEPER"]),
   climate: z.enum(["AC", "NON_AC"]).optional(),
-  totalSeats: z.coerce.number().int().min(0).max(1000),
+  totalSeats: z.coerce.number().int().min(0).max(100),
   make: z.string().max(80).optional().nullable(),
   model: z.string().max(80).optional().nullable(),
   year: z.coerce.number().int().min(1950).max(2100).optional().nullable(),

@@ -1394,8 +1394,11 @@ export function TripPage({
 
               <BulkDeleteButton
                 resource="trips"
-                ids={selectedIds}
-                disabled={selectedIds.length === 0 || !can("cancel")}
+                ids={selectedIds.filter((id) => !selectedMap[id]?.deletedAt)}
+                disabled={
+                  selectedIds.filter((id) => !selectedMap[id]?.deletedAt)
+                    .length === 0 || !can("cancel")
+                }
                 className="trips-bulk-btn is-danger"
                 onComplete={() => {
                   clearSelection();
@@ -1502,25 +1505,6 @@ export function TripPage({
                           >
                             <span>Package</span>
                             {renderSortIcon("package")}
-                          </button>
-                        </th>
-                        <th
-                          scope="col"
-                          aria-sort={
-                            sortKey === "route"
-                              ? sortDir === "asc"
-                                ? "ascending"
-                                : "descending"
-                              : "none"
-                          }
-                        >
-                          <button
-                            type="button"
-                            className={`trips-sort-btn ${sortKey === "route" ? "is-active" : ""}`}
-                            onClick={() => toggleSort("route")}
-                          >
-                            <span>Route</span>
-                            {renderSortIcon("route")}
                           </button>
                         </th>
                         <th
@@ -1641,16 +1625,25 @@ export function TripPage({
                               )}
                             </td>
                             <td className="trips-cell-package">
-                              {tripPackageName(trip)}
-                            </td>
-                            <td className="trips-cell-route">
-                              {tripRouteLabel(trip)}
+                              <div>{tripPackageName(trip)}</div>
+                              {trip.route.name?.trim() &&
+                                trip.route.name.trim().toLowerCase() !==
+                                  tripRouteLabel(trip).toLowerCase() && (
+                                  <small className="trips-cell-sub">
+                                    {tripRouteLabel(trip)}
+                                  </small>
+                                )}
                             </td>
                             <td className="trips-cell-date">
                               {formatTripShortDate(
                                 trip.travelDate,
                                 formattingLocale,
                               )}
+                              {trip.returnDate &&
+                              trip.returnDate.slice(0, 10) !==
+                                trip.travelDate.slice(0, 10)
+                                ? ` – ${formatTripShortDate(trip.returnDate, formattingLocale)}`
+                                : ""}
                             </td>
                             <td className="trips-cell-places">
                               {tripPlacesLabel(trip)}
