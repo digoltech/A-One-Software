@@ -52,7 +52,6 @@ import "../src/index.css";
 import "../src/styles/custom-select.css";
 import { LocaleProvider } from "../src/i18n/LocaleProvider";
 import { AppearanceSettings } from "../src/ui/AppearanceSettings";
-import { PublicSiteFrame } from "../src/ui/PublicSiteFrame";
 import { getLocale } from "../src/i18n/server";
 import { indexingEnabled, siteDescription, siteOrigin } from "../src/lib/seo";
 import { LaunchAnalytics } from "../src/lib/launch-analytics";
@@ -87,7 +86,7 @@ export default async function RootLayout({
         <LaunchAnalytics />
         <LocaleProvider locale={locale}>
           <AppearanceSettings />
-          <PublicSiteFrame>{children}</PublicSiteFrame>
+          {children}
         </LocaleProvider>
       </body>
     </html>

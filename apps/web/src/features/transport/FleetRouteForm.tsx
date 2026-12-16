@@ -19,7 +19,13 @@ import "../../styles/routes-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RequiredMark } from "../../ui/RequiredMark";
 
-export function FleetRouteForm({ routeId }: { routeId?: string }) {
+export function FleetRouteForm({
+  routeId,
+  returnTo,
+}: {
+  routeId?: string;
+  returnTo?: string;
+}) {
   const router = useRouter();
   const t = useTranslations();
   const { user } = useAuth();
@@ -84,9 +90,15 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
     };
   }, [routeId]);
 
-  const backHref = routeId
-    ? `/dashboard/routes/${encodeURIComponent(routeId)}`
-    : "/dashboard/routes";
+  const safeReturnTo =
+    returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
+      ? returnTo
+      : "";
+  const backHref =
+    safeReturnTo ||
+    (routeId
+      ? `/dashboard/routes/${encodeURIComponent(routeId)}`
+      : "/dashboard/routes");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,7 +163,19 @@ export function FleetRouteForm({ routeId }: { routeId?: string }) {
             category: "STOP",
           })),
         });
-        router.push(`/dashboard/routes/${encodeURIComponent(created.id)}`);
+        if (safeReturnTo) {
+          try {
+            sessionStorage.setItem(
+              "aone_trip_wizard_created_route",
+              created.id,
+            );
+          } catch {
+            // Ignore storage errors
+          }
+          router.push(safeReturnTo);
+        } else {
+          router.push(`/dashboard/routes/${encodeURIComponent(created.id)}`);
+        }
       }
       router.refresh();
     } catch (cause) {

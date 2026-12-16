@@ -1,6 +1,7 @@
 import type { jsPDF } from "jspdf";
 import type { PreviewStop } from "./itinerary-preview";
 import type { TripPrice } from "../auth/services/api-client";
+import { sanitizePdfText } from "../../ui/table-export";
 
 export type TripBrochureData = {
   type?: "TOUR";
@@ -53,8 +54,13 @@ function displayTime(value: string) {
 export async function createTripBrochurePdf(
   data: TripBrochureData,
 ): Promise<jsPDF> {
-  const { jsPDF: JsPDF } = await import("jspdf");
+  const [{ jsPDF: JsPDF }, { loadAoneLogoDataUrl }] = await Promise.all([
+    import("jspdf"),
+    import("../../ui/pdf-logo"),
+  ]);
+  const logoDataUrl = await loadAoneLogoDataUrl();
   const pdf = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  pdf.setCharSpace(0);
   const width = pdf.internal.pageSize.getWidth();
   const height = pdf.internal.pageSize.getHeight();
   const margin = 17;
@@ -64,23 +70,38 @@ export async function createTripBrochurePdf(
 
   const textLines = (text: string, size: number, maxWidth = contentWidth) => {
     pdf.setFontSize(size);
-    return pdf.splitTextToSize(text, maxWidth) as string[];
+    return pdf.splitTextToSize(sanitizePdfText(text), maxWidth) as string[];
   };
   const pageHeader = (continued = false) => {
     pdf.setFillColor(...navy);
     pdf.rect(0, 0, width, continued ? 35 : 76, "F");
     pdf.setFillColor(...red);
     pdf.rect(0, 0, 5, continued ? 35 : 76, "F");
+    if (logoDataUrl) {
+      pdf.setFillColor(255, 255, 255);
+      pdf.roundedRect(width - margin - 28, 7, 28, 12, 2, 2, "F");
+      pdf.addImage(logoDataUrl, "PNG", width - margin - 26, 8, 24, 10.5);
+    }
     pdf.setTextColor(255, 255, 255);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
-    pdf.text(data.agencyName.toUpperCase().slice(0, 70), margin, 14);
+    pdf.text(
+      sanitizePdfText(data.agencyName).toUpperCase().slice(0, 70),
+      margin,
+      14,
+    );
     if (continued) {
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(10);
-      pdf.text(`${data.routeName} · ${data.tripCode} · CONTINUED`, margin, 26, {
-        maxWidth: contentWidth,
-      });
+      pdf.text(
+        textLines(
+          `${data.routeName} | ${data.tripCode} | CONTINUED`,
+          10,
+          contentWidth,
+        ),
+        margin,
+        26,
+      );
       y = 47;
       return;
     }
@@ -96,15 +117,20 @@ export async function createTripBrochurePdf(
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(11);
     pdf.text(
-      `${data.source || "Starting location"}  >  ${data.destination || "Multiple destinations"}`,
+      textLines(
+        `${data.source || "Starting location"} -> ${data.destination || "Multiple destinations"}`,
+        11,
+        contentWidth,
+      ).slice(0, 1),
       margin,
       Math.min(routeY + 2, 57),
-      { maxWidth: contentWidth },
     );
     pdf.setTextColor(219, 229, 232);
     pdf.setFontSize(8);
     pdf.text(
-      `${data.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"} ${data.tripCode}`,
+      sanitizePdfText(
+        `${data.type === "TOUR" ? "TOUR PACKAGE" : "NORMAL TRIP"} ${data.tripCode}`,
+      ),
       margin,
       68,
     );
@@ -144,7 +170,7 @@ export async function createTripBrochurePdf(
   const dateRange =
     [displayDate(data.travelDate), displayDate(data.returnDate)]
       .filter(Boolean)
-      .join(" – ") || "Date to be confirmed";
+      .join(" - ") || "Date to be confirmed";
   const cards = [
     ["TRAVEL DATES", dateRange],
     ...(data.durationDays ? [["DURATION", `${data.durationDays} days`]] : []),
@@ -191,7 +217,7 @@ export async function createTripBrochurePdf(
         stop.overnight ? `Stay: ${stop.overnight}` : "",
       ]
         .filter(Boolean)
-        .join("  ·  ");
+        .join("  |  ");
       const titleLines = textLines(title, 10, contentWidth - 22);
       const detailLines = details
         ? textLines(details, 8, contentWidth - 22)
@@ -262,7 +288,9 @@ export async function createTripBrochurePdf(
       const basisLabel = price.basis
         ? String(price.basis).replaceAll("_", " ")
         : "Per person";
-      const subtitle = `${price.kind === "DISCOUNT" ? "Special offer" : basisLabel} · ${price.audience || "All travellers"}`;
+      const subtitle = sanitizePdfText(
+        `${price.kind === "DISCOUNT" ? "Special offer" : basisLabel} | ${price.audience || "All travellers"}`,
+      );
       const details = price.details
         ? textLines(price.details, 8, contentWidth - 12)
         : [];
@@ -273,7 +301,7 @@ export async function createTripBrochurePdf(
       pdf.setTextColor(...ink);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.text(price.label, margin + 5, y + 6);
+      pdf.text(sanitizePdfText(price.label), margin + 5, y + 6);
       pdf.setTextColor(...red);
       pdf.setFontSize(10);
       pdf.text(amount, width - margin - 5, y + 6, { align: "right" });
@@ -300,12 +328,15 @@ export async function createTripBrochurePdf(
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(7.5);
     pdf.text(
-      contactLines.length
-        ? contactLines.join("  ·  ")
-        : `Prepared by ${data.agencyName}`,
+      textLines(
+        contactLines.length
+          ? contactLines.join(" | ")
+          : `Prepared by ${data.agencyName}`,
+        7.5,
+        contentWidth - 25,
+      ).slice(0, 1),
       margin,
       footerY,
-      { maxWidth: contentWidth - 25 },
     );
     pdf.setFont("helvetica", "bold");
     pdf.text(`${page} / ${pageCount}`, width - margin, footerY, {

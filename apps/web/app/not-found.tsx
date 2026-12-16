@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { Brand } from "../src/ui/Brand";
 import { Translate } from "../src/i18n/Translate";
 import { NotFoundRedirect } from "../src/ui/NotFoundRedirect";
 import "../src/styles/not-found.css";
@@ -16,7 +16,17 @@ export default function NotFound() {
     <main className="route-404">
       <div className="route-404-shell">
         <header className="route-404-header">
-          <Brand />
+          <Link href="/" className="digol-brand" aria-label="A-One home">
+            <Image
+              src="/aone-logo.png"
+              width={160}
+              height={40}
+              alt="A-One"
+              unoptimized
+              priority
+              style={{ height: 40, width: "auto", objectFit: "contain" }}
+            />
+          </Link>
           <Link href="/contact">
             <Translate text="Contact support" />{" "}
             <ArrowUpRight size={16} aria-hidden="true" />
@@ -32,7 +42,7 @@ export default function NotFound() {
               <Translate text="This stop isn't on the map." />
             </h2>
             <p>
-              <Translate text="The page may have moved, or the address may be incorrect. Let's get you back to the Traos home page." />
+              <Translate text="The page may have moved, or the address may be incorrect. Taking you back to the main page." />
             </p>
             <div className="route-404-actions">
               <Link className="route-404-home" href="/">
@@ -43,7 +53,9 @@ export default function NotFound() {
             </div>
           </div>
           <div className="route-404-map" aria-hidden="true">
-            <span className="route-404-map-label"><Translate text="Route not found" /></span>
+            <span className="route-404-map-label">
+              <Translate text="Route not found" />
+            </span>
             <svg viewBox="0 0 440 420" fill="none" role="presentation">
               <path
                 d="M58 350V256C58 229 80 207 107 207H235C262 207 284 185 284 158V79"

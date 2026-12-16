@@ -15,6 +15,7 @@ import {
   type Trip,
 } from "../auth/services/api-client";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
+import { parseBusComplianceDates } from "./fleet-formatters";
 
 type Kind = "bus" | "driver" | "branch";
 type BranchDetails = Branch &
@@ -216,7 +217,11 @@ export function TripResourceDetailsModal({
               <Fields
                 fields={[
                   { label: "Amenities", value: bus.amenities?.join(", ") },
-                  { label: "Description", value: bus.description },
+                  {
+                    label: "Description",
+                    value:
+                      parseBusComplianceDates(bus.description).notes || null,
+                  },
                 ]}
               />
             </section>

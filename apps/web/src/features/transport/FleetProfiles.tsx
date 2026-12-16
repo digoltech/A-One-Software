@@ -63,6 +63,13 @@ import { DeactivateRecordModal } from "../management/DeactivateRecordModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
+import {
+  packBusSeatConfig,
+  parseBusComplianceDates,
+  parseBusSeatConfig,
+  type BusSeatConfig,
+} from "./fleet-formatters";
+import { BusSeatLayoutSection } from "./BusSeatLayoutSection";
 import { packOperatorMeta, parseOperatorMeta } from "./operator-formatters";
 
 export function OperatorProfile({ name }: { name: string }) {
@@ -1478,36 +1485,6 @@ const VALID_BUS_TABS = ["info", "seat-layout", "journeys", "stats"] as const;
 type BusTabKey = (typeof VALID_BUS_TABS)[number];
 type SeatArrangement = "2+2" | "2+1" | "1+1" | "3+2";
 
-function buildDeckRows(
-  count: number,
-  leftCols: number,
-  rightCols: number,
-  prefix: string,
-  sleeper: boolean,
-) {
-  const perRow = leftCols + rightCols;
-  const rowCount = Math.ceil(count / perRow);
-  const rows: Array<{
-    left: Array<{ code: string; sleeper: boolean }>;
-    right: Array<{ code: string; sleeper: boolean }>;
-  }> = [];
-  let cursor = 1;
-  for (let r = 0; r < rowCount; r += 1) {
-    const left: Array<{ code: string; sleeper: boolean }> = [];
-    const right: Array<{ code: string; sleeper: boolean }> = [];
-    for (let c = 0; c < leftCols && cursor <= count; c += 1) {
-      left.push({ code: `${prefix}${cursor}`, sleeper });
-      cursor += 1;
-    }
-    for (let c = 0; c < rightCols && cursor <= count; c += 1) {
-      right.push({ code: `${prefix}${cursor}`, sleeper });
-      cursor += 1;
-    }
-    rows.push({ left, right });
-  }
-  return rows;
-}
-
 export function BusProfile({ id }: { id: string }) {
   const t = useTranslations();
   const locale = useFormattingLocale();
@@ -1558,6 +1535,7 @@ export function BusProfile({ id }: { id: string }) {
     "SEATER" | "SLEEPER" | "SEATER_SLEEPER"
   >("SEATER");
   const [layoutPattern, setLayoutPattern] = useState<SeatArrangement>("2+2");
+  const [seatRules, setSeatRules] = useState<BusSeatConfig["seatRules"]>({});
   const [layoutTotalSeats, setLayoutTotalSeats] = useState("40");
   const [layoutSaving, setLayoutSaving] = useState(false);
   const [layoutSaved, setLayoutSaved] = useState(false);
@@ -1585,14 +1563,21 @@ export function BusProfile({ id }: { id: string }) {
             : loaded.busType === "SEATER_SLEEPER"
               ? "SEATER_SLEEPER"
               : "SEATER";
+        const { seatConfig } = parseBusSeatConfig(loaded.description);
+        const hasSavedConfig =
+          Boolean(loaded.description?.includes("[SEATCFG:")) ||
+          Object.keys(seatConfig.seatRules).length > 0;
         setLayoutBusType(normalizedType);
         setLayoutPattern(
-          normalizedType === "SLEEPER"
-            ? "1+1"
-            : normalizedType === "SEATER_SLEEPER"
-              ? "2+1"
-              : "2+2",
+          hasSavedConfig
+            ? seatConfig.pattern
+            : normalizedType === "SLEEPER"
+              ? "1+1"
+              : normalizedType === "SEATER_SLEEPER"
+                ? "2+1"
+                : "2+2",
         );
+        setSeatRules(seatConfig.seatRules);
         setLayoutTotalSeats(String(loaded.totalSeats || 40));
       } else
         setError(
@@ -1681,9 +1666,14 @@ export function BusProfile({ id }: { id: string }) {
     setLayoutSaved(false);
     setError("");
     try {
+      const nextDescription = packBusSeatConfig(bus.description ?? "", {
+        pattern: layoutPattern,
+        seatRules,
+      });
       const updated = await updateBus(bus.id, {
         busType: layoutBusType,
         totalSeats: parsedSeats,
+        description: nextDescription || null,
       });
       setBus((prev) =>
         prev
@@ -1691,6 +1681,7 @@ export function BusProfile({ id }: { id: string }) {
               ...prev,
               busType: updated.busType ?? layoutBusType,
               totalSeats: updated.totalSeats ?? parsedSeats,
+              description: updated.description ?? (nextDescription || null),
             }
           : prev,
       );
@@ -1931,8 +1922,10 @@ export function BusProfile({ id }: { id: string }) {
                       <strong>{bus.branch.name}</strong>
                     </div>
                   </div>
-                  {bus.description && (
-                    <p className="bus-detail-desc">{bus.description}</p>
+                  {parseBusComplianceDates(bus.description).notes && (
+                    <p className="bus-detail-desc">
+                      {parseBusComplianceDates(bus.description).notes}
+                    </p>
                   )}
                 </article>
 
@@ -2095,25 +2088,6 @@ export function BusProfile({ id }: { id: string }) {
                       1,
                   ),
                 );
-                const [leftStr, rightStr] = layoutPattern.split("+");
-                const leftCols = Number(leftStr) || 2;
-                const rightCols = Number(rightStr) || 2;
-                const isMixed = layoutBusType === "SEATER_SLEEPER";
-                const isSleeper = layoutBusType === "SLEEPER";
-                const lowerCount =
-                  isMixed || isSleeper ? Math.ceil(totalCount / 2) : totalCount;
-                const upperCount =
-                  isMixed || isSleeper ? totalCount - lowerCount : 0;
-                const lowerRows = buildDeckRows(
-                  lowerCount,
-                  leftCols,
-                  rightCols,
-                  isSleeper ? "L" : "S",
-                  isSleeper,
-                );
-                const upperRows = upperCount
-                  ? buildDeckRows(upperCount, leftCols, rightCols, "U", true)
-                  : [];
 
                 return (
                   <div className="fleet-seat-layout-tab">
@@ -2228,105 +2202,18 @@ export function BusProfile({ id }: { id: string }) {
                         </label>
                       </div>
 
-                      <div className="bus-seatmap-decks">
-                        <div className="bus-seatmap-deck">
-                          <div className="bus-seatmap-deck-head">
-                            <strong>
-                              {isSleeper || isMixed
-                                ? t("Lower deck")
-                                : t("Main deck")}
-                            </strong>
-                            <span>
-                              {lowerCount}{" "}
-                              {isSleeper ? t("berths") : t("seats")} ·{" "}
-                              {t("Front / Driver")}
-                            </span>
-                          </div>
-                          <div className="bus-seatmap-rows">
-                            {lowerRows.map((row, rowIndex) => (
-                              <div
-                                key={`lower-${rowIndex}`}
-                                className="bus-seatmap-row"
-                              >
-                                <div className="bus-seatmap-side">
-                                  {row.left.map((seat) => (
-                                    <span
-                                      key={seat.code}
-                                      className={`bus-seatmap-tile ${seat.sleeper ? "is-sleeper" : ""}`}
-                                    >
-                                      {seat.sleeper ? (
-                                        <BedDouble size={13} />
-                                      ) : (
-                                        <Armchair size={13} />
-                                      )}
-                                      <span>{seat.code}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                                <span className="bus-seatmap-aisle" />
-                                <div className="bus-seatmap-side">
-                                  {row.right.map((seat) => (
-                                    <span
-                                      key={seat.code}
-                                      className={`bus-seatmap-tile ${seat.sleeper ? "is-sleeper" : ""}`}
-                                    >
-                                      {seat.sleeper ? (
-                                        <BedDouble size={13} />
-                                      ) : (
-                                        <Armchair size={13} />
-                                      )}
-                                      <span>{seat.code}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {upperRows.length > 0 && (
-                          <div className="bus-seatmap-deck">
-                            <div className="bus-seatmap-deck-head">
-                              <strong>{t("Upper deck")}</strong>
-                              <span>
-                                {upperCount} {t("berths")}
-                              </span>
-                            </div>
-                            <div className="bus-seatmap-rows">
-                              {upperRows.map((row, rowIndex) => (
-                                <div
-                                  key={`upper-${rowIndex}`}
-                                  className="bus-seatmap-row"
-                                >
-                                  <div className="bus-seatmap-side">
-                                    {row.left.map((seat) => (
-                                      <span
-                                        key={seat.code}
-                                        className="bus-seatmap-tile is-sleeper"
-                                      >
-                                        <BedDouble size={13} />
-                                        <span>{seat.code}</span>
-                                      </span>
-                                    ))}
-                                  </div>
-                                  <span className="bus-seatmap-aisle" />
-                                  <div className="bus-seatmap-side">
-                                    {row.right.map((seat) => (
-                                      <span
-                                        key={seat.code}
-                                        className="bus-seatmap-tile is-sleeper"
-                                      >
-                                        <BedDouble size={13} />
-                                        <span>{seat.code}</span>
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                      <BusSeatLayoutSection
+                        busType={layoutBusType}
+                        totalSeats={totalCount}
+                        value={{ pattern: layoutPattern, seatRules }}
+                        onChange={(next) => {
+                          setLayoutPattern(next.pattern);
+                          setSeatRules(next.seatRules);
+                          setLayoutSaved(false);
+                        }}
+                        disabled={!canEdit}
+                        showPatternControls={false}
+                      />
 
                       <div className="bus-seatmap-legend">
                         <span className="bus-seatmap-legend-item">

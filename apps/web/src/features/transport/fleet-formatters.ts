@@ -49,6 +49,74 @@ export function busTypeLabel(bus: Pick<Bus, "busType" | "model">): string {
   return "Seater";
 }
 
+export type BusSeatPattern = "2+2" | "2+1" | "1+1" | "3+2";
+export type BusSeatRule = "ALL" | "FEMALE" | "SENIOR" | "DISABLED";
+export type BusSeatConfig = {
+  pattern: BusSeatPattern;
+  seatRules: Record<string, BusSeatRule>;
+};
+
+const VALID_PATTERNS: BusSeatPattern[] = ["2+2", "2+1", "1+1", "3+2"];
+
+export function parseBusSeatConfig(description?: string | null): {
+  cleanNotes: string;
+  seatConfig: BusSeatConfig;
+} {
+  const raw = description ?? "";
+  const match = raw.match(/\[SEATCFG:(\{[\s\S]*?\})\]/i);
+  const cleanNotes = raw.replace(/\[SEATCFG:\{[\s\S]*?\}\]/gi, "").trim();
+  const fallback: BusSeatConfig = { pattern: "2+2", seatRules: {} };
+  if (!match?.[1]) return { cleanNotes, seatConfig: fallback };
+  try {
+    const parsed = JSON.parse(match[1]) as {
+      pattern?: string;
+      femaleSeats?: string[];
+      seniorSeats?: string[];
+      disabledSeats?: string[];
+    };
+    const pattern = VALID_PATTERNS.includes(parsed.pattern as BusSeatPattern)
+      ? (parsed.pattern as BusSeatPattern)
+      : "2+2";
+    const seatRules: Record<string, BusSeatRule> = {};
+    for (const code of parsed.femaleSeats ?? []) seatRules[code] = "FEMALE";
+    for (const code of parsed.seniorSeats ?? []) seatRules[code] = "SENIOR";
+    for (const code of parsed.disabledSeats ?? []) seatRules[code] = "DISABLED";
+    return { cleanNotes, seatConfig: { pattern, seatRules } };
+  } catch {
+    return { cleanNotes, seatConfig: fallback };
+  }
+}
+
+export function packBusSeatConfig(
+  notes: string,
+  seatConfig: BusSeatConfig,
+): string {
+  const cleaned = (notes ?? "")
+    .replace(/\[SEATCFG:\{[\s\S]*?\}\]/gi, "")
+    .trim();
+  const femaleSeats = Object.entries(seatConfig.seatRules)
+    .filter(([, rule]) => rule === "FEMALE")
+    .map(([code]) => code);
+  const seniorSeats = Object.entries(seatConfig.seatRules)
+    .filter(([, rule]) => rule === "SENIOR")
+    .map(([code]) => code);
+  const disabledSeats = Object.entries(seatConfig.seatRules)
+    .filter(([, rule]) => rule === "DISABLED")
+    .map(([code]) => code);
+  const hasCustom =
+    seatConfig.pattern !== "2+2" ||
+    femaleSeats.length > 0 ||
+    seniorSeats.length > 0 ||
+    disabledSeats.length > 0;
+  if (!hasCustom) return cleaned.slice(0, 2000);
+  const payload: Record<string, unknown> = { pattern: seatConfig.pattern };
+  if (femaleSeats.length) payload.femaleSeats = femaleSeats;
+  if (seniorSeats.length) payload.seniorSeats = seniorSeats;
+  if (disabledSeats.length) payload.disabledSeats = disabledSeats;
+  const tag = `[SEATCFG:${JSON.stringify(payload)}]`;
+  return (cleaned ? `${cleaned} ${tag}` : tag).slice(0, 2000);
+}
+
 export function parseBusComplianceDates(description?: string | null): {
   insuranceExpiry: string;
   permitExpiry: string;
@@ -60,6 +128,7 @@ export function parseBusComplianceDates(description?: string | null): {
   const notes = raw
     .replace(/\[INS:\d{4}-\d{2}-\d{2}\]/gi, "")
     .replace(/\[PERMIT:\d{4}-\d{2}-\d{2}\]/gi, "")
+    .replace(/\[SEATCFG:\{[\s\S]*?\}\]/gi, "")
     .trim();
   return {
     insuranceExpiry: insMatch?.[1] ?? "",
@@ -73,13 +142,16 @@ export function packBusComplianceDates(
   insuranceExpiry: string,
   permitExpiry: string,
 ): string {
+  const seatCfgMatch = (notes ?? "").match(/\[SEATCFG:\{[\s\S]*?\}\]/i);
   const cleaned = (notes ?? "")
     .replace(/\[INS:\d{4}-\d{2}-\d{2}\]/gi, "")
     .replace(/\[PERMIT:\d{4}-\d{2}-\d{2}\]/gi, "")
+    .replace(/\[SEATCFG:\{[\s\S]*?\}\]/gi, "")
     .trim();
   const tags: string[] = [];
   if (insuranceExpiry.trim()) tags.push(`[INS:${insuranceExpiry.trim()}]`);
   if (permitExpiry.trim()) tags.push(`[PERMIT:${permitExpiry.trim()}]`);
+  if (seatCfgMatch?.[0]) tags.push(seatCfgMatch[0]);
   if (cleaned) tags.push(cleaned);
   return tags.join(" ").slice(0, 2000);
 }

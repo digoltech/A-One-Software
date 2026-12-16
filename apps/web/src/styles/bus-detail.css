@@ -579,6 +579,109 @@ html[data-theme="dark"] .bus-detail-desc {
   color: #b91c22;
 }
 
+button.bus-seatmap-tile {
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    transform 0.12s ease,
+    border-color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+button.bus-seatmap-tile:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #d60a22;
+}
+
+button.bus-seatmap-tile:disabled {
+  cursor: default;
+}
+
+.bus-seatmap-tile.is-female {
+  border-color: #ec4899 !important;
+  background: #fdf2f8 !important;
+  color: #be185d !important;
+}
+
+.bus-seatmap-tile.is-senior {
+  border-color: #f59e0b !important;
+  background: #fffbeb !important;
+  color: #b45309 !important;
+}
+
+.bus-seatmap-tile.is-disabled {
+  border-style: dashed !important;
+  border-color: #cbd5e1 !important;
+  background: #f3f4f6 !important;
+  color: #9ca3af !important;
+  text-decoration: line-through;
+}
+
+.bus-seat-brush-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e5dfdd;
+  border-radius: 12px;
+  background: #faf6f5;
+  margin-bottom: 12px;
+}
+
+.bus-seat-brush-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bus-seat-brush-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  margin-right: 4px;
+}
+
+.bus-seat-rule-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+html[data-theme="dark"] .bus-seat-brush-bar {
+  background: #171414;
+  border-color: #322a2a;
+}
+
+html[data-theme="dark"] .bus-seatmap-tile.is-female {
+  border-color: #f472b6 !important;
+  background: rgba(236, 72, 153, 0.18) !important;
+  color: #fbcfe8 !important;
+}
+
+html[data-theme="dark"] .bus-seatmap-tile.is-senior {
+  border-color: #fbbf24 !important;
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .bus-seatmap-tile.is-disabled {
+  border-color: #4b5563 !important;
+  background: #1f242d !important;
+  color: #6b7280 !important;
+}
+
+html[data-theme="dark"] .bus-seat-rule-summary {
+  color: #d1d5db;
+}
+
 .bus-seatmap-legend {
   display: flex;
   flex-wrap: wrap;

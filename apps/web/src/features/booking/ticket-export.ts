@@ -128,6 +128,71 @@ export async function downloadTicketPdf(
   const prepared = await prepare(ticket, format, locale, translate);
   const { frame, element, spec, heightMm } = prepared;
   try {
+    const pageHeight = Math.min(heightMm, 1000);
+    const width = spec.widthMm - spec.marginMm * 2;
+    const maxContentHeight = pageHeight - spec.marginMm * 2 - 5;
+    const pdf = new jsPDF({
+      compress: true,
+      orientation: spec.widthMm > pageHeight ? "landscape" : "portrait",
+      unit: "mm",
+      format: [spec.widthMm, pageHeight],
+    });
+    pdf.setProperties({
+      title: `Bus ticket ${ticket.pnr}`,
+      author: ticket.agency.name,
+      subject: `${ticket.journey.source} to ${ticket.journey.destination}`,
+    });
+
+    const explicitPages = Array.from(
+      element.querySelectorAll<HTMLElement>("[data-ticket-page]"),
+    );
+    if (explicitPages.length > 0) {
+      for (let index = 0; index < explicitPages.length; index += 1) {
+        if (index > 0) {
+          pdf.addPage(
+            [spec.widthMm, pageHeight],
+            spec.widthMm > pageHeight ? "landscape" : "portrait",
+          );
+        }
+        const pageCanvas = await html2canvas(explicitPages[index]!, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        });
+        const naturalHeightMm = (pageCanvas.height * width) / pageCanvas.width;
+        const scale =
+          naturalHeightMm > maxContentHeight
+            ? maxContentHeight / naturalHeightMm
+            : 1;
+        const drawWidth = width * scale;
+        const drawHeight = naturalHeightMm * scale;
+        const offsetX = spec.marginMm + (width - drawWidth) / 2;
+        pdf.addImage(
+          pageCanvas.toDataURL("image/png"),
+          "PNG",
+          offsetX,
+          spec.marginMm,
+          drawWidth,
+          drawHeight,
+          undefined,
+          "FAST",
+        );
+        pdf.setFontSize(7);
+        pdf.setTextColor(100);
+        pdf.text(
+          `${ticket.pnr} | ${index + 1} / ${explicitPages.length}`,
+          spec.marginMm,
+          pageHeight - spec.marginMm,
+        );
+      }
+      saveBlob(
+        pdf.output("blob"),
+        `Ticket-${ticket.pnr.replace(/[^a-z0-9_-]/gi, "_")}-${format}.pdf`,
+      );
+      return;
+    }
+
     const rect = element.getBoundingClientRect();
     const canvas = await html2canvas(element, {
       scale: 2,
@@ -135,10 +200,8 @@ export async function downloadTicketPdf(
       backgroundColor: "#ffffff",
       logging: false,
     });
-    const width = spec.widthMm - spec.marginMm * 2;
     const mmPerPixel = width / canvas.width;
-    const pageHeight = Math.min(heightMm, 1000);
-    const capacity = (pageHeight - spec.marginMm * 2 - 5) / mmPerPixel;
+    const capacity = maxContentHeight / mmPerPixel;
     const boundaries = Array.from(
       element.querySelectorAll<HTMLElement>("[data-ticket-block]"),
     )
@@ -162,17 +225,6 @@ export async function downloadTicketPdf(
       slices.push({ start, end });
       start = end;
     }
-    const pdf = new jsPDF({
-      compress: true,
-      orientation: spec.widthMm > pageHeight ? "landscape" : "portrait",
-      unit: "mm",
-      format: [spec.widthMm, pageHeight],
-    });
-    pdf.setProperties({
-      title: `Bus ticket ${ticket.pnr}`,
-      author: ticket.agency.name,
-      subject: `${ticket.journey.source} to ${ticket.journey.destination}`,
-    });
     slices.forEach((slice, index) => {
       if (index)
         pdf.addPage(
