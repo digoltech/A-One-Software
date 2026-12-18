@@ -668,6 +668,86 @@
   cursor: pointer;
 }
 
+.branches-team-list {
+  display: grid;
+  gap: 10px;
+}
+
+.branches-team-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.branches-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #e6dad7;
+  background: #faf6f5;
+  color: #5c514f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.branches-role-badge.is-admin {
+  border-color: #f3c2c5;
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+.branches-add-member-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e6dad7;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #181414;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.branches-add-member-btn:hover {
+  border-color: #d71921;
+  color: #d71921;
+  background: #fff5f5;
+}
+
+.branches-remove-member-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e6dad7;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #786a67;
+  cursor: pointer;
+}
+
+.branches-remove-member-btn:hover {
+  border-color: #d71921;
+  color: #d71921;
+  background: #fff5f5;
+}
+
+@media (max-width: 720px) {
+  .branches-team-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .branches-editor-actions {
   display: flex;
   flex-wrap: wrap;

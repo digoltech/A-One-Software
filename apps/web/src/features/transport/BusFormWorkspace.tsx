@@ -50,6 +50,7 @@ import { RecordPage } from "../../ui/RecordPage";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { cn } from "../../lib/utils";
+import { isValidBusNumber } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   createBus,
@@ -464,6 +465,10 @@ export function BusFormWorkspace({
       setError(`${missing[1]} is required.`);
       return false;
     }
+    if (!isValidBusNumber(form.busNumber)) {
+      setError(localizeText("Enter a valid bus number (e.g. GJ-01-AB-1234)."));
+      return false;
+    }
     if (!effectiveBranchIds.length) {
       setError(
         "No branch is available for this agency. Add an active branch before saving a bus.",
@@ -747,12 +752,12 @@ export function BusFormWorkspace({
                           setField("operatorId", event.target.value);
                         }}
                       >
+                        <option value="">Self (our fleet)</option>
                         {canCreateOperator && (
                           <option value="__add_operator__">
                             + {t("Add operator")}
                           </option>
                         )}
-                        <option value="">Self (our fleet)</option>
                         {operators.map((operator) => (
                           <option key={operator.id} value={operator.id}>
                             {operator.name}
@@ -1222,7 +1227,7 @@ export function BusFormWorkspace({
                           </div>
                           <div>
                             <dt className="bus-form-style-286-14">
-                              <Translate text={"Make / model"} />
+                              <Translate text={"Brand / model"} />
                             </dt>
                             <dd className="bus-form-style-286-15">
                               {[form.make, form.model]

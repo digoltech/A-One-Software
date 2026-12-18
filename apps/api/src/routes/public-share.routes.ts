@@ -46,8 +46,8 @@ publicShareRouter.get(
       }
 
       const [booking, company] = await Promise.all([
-        prisma.booking.findUnique({
-          where: { pnr },
+        prisma.booking.findFirst({
+          where: { pnr, deletedAt: null },
           include: {
             trip: {
               include: {

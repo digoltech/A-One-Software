@@ -4,8 +4,12 @@ import Link from "next/link";
 import { Bus, CreditCard, Ticket, Users } from "lucide-react";
 import { PageHeader } from "../../ui/PageHeader";
 import { useAuth } from "../auth/components/AuthProvider";
-import { useFormattingLocale } from "../../i18n/format-client";
+import {
+  formatPendingDuration,
+  useFormattingLocale,
+} from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
+import { useTranslations } from "../../i18n/LocaleProvider";
 import type { Trip } from "../auth/services/api-client";
 import type {
   BookingDashboardSummary,
@@ -68,6 +72,7 @@ export function WorkspaceDashboard({
 }) {
   const { user } = useAuth();
   const locale = useFormattingLocale();
+  const t = useTranslations();
   const isPrivileged =
     user?.role === "ADMIN" ||
     user?.role === "AGENCY_ADMIN" ||
@@ -151,6 +156,7 @@ export function WorkspaceDashboard({
     {
       key: "pending-collection",
       label: "Pending collection",
+      period: formatPendingDuration(summary?.pendingCollectionSince),
       value:
         summary == null
           ? "—"
@@ -159,7 +165,9 @@ export function WorkspaceDashboard({
         summary == null
           ? "Pending balance"
           : `${summary.pendingCollectionCustomers ?? 0} ${summary.pendingCollectionCustomers === 1 ? "customer" : "customers"}`,
-      href: can("finance:read") ? "/dashboard/finance" : undefined,
+      href: can("finance:read")
+        ? "/dashboard/finance?tab=payments&due=due"
+        : undefined,
       hero: false,
     },
     {
@@ -200,6 +208,11 @@ export function WorkspaceDashboard({
             <>
               <span className="home-kpi-label">
                 <Translate text={card.label} />
+                {card.period ? (
+                  <span className="home-kpi-period">
+                    <Translate text={card.period} />
+                  </span>
+                ) : null}
               </span>
               <strong className="home-kpi-value">
                 <Translate text={card.value} />
@@ -232,7 +245,7 @@ export function WorkspaceDashboard({
       </section>
 
       {quickActions.length > 0 && (
-        <section className="home-actions-grid" aria-label="Quick actions">
+        <section className="home-actions-grid" aria-label={t("Quick actions")}>
           {quickActions.map((action) => (
             <Link
               key={action.href}
@@ -255,7 +268,7 @@ export function WorkspaceDashboard({
 
       <section
         className="home-tables-grid"
-        aria-label="Upcoming packages and today's bookings"
+        aria-label={t("Upcoming packages and today's bookings")}
       >
         <div className="home-table-card">
           <div className="home-table-header">

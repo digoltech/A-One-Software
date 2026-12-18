@@ -1,4 +1,12 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
 export default function DashboardIndex() {
-  redirect("/dashboard/home");
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/dashboard/home");
+  }, [router]);
+  return null;
 }

@@ -630,6 +630,10 @@ model PasswordResetOtp {
 }
 
 model Booking {
+  deletedAt             DateTime?
+  purgeAt               DateTime?
+  deletionGroupId       String?
+  purgedAt              DateTime?
   id                    String                        @id @default(cuid())
   pnr                   String                        @unique
   idempotencyKey        String                        @unique
@@ -673,6 +677,7 @@ model Booking {
   @@index([tripId, createdAt])
   @@index([bookedById, createdAt])
   @@index([bookedById])
+  @@index([purgeAt])
   @@index([pnr(ops: raw("gin_trgm_ops"))], type: Gin, map: "Booking_pnr_trgm_idx")
 }
 

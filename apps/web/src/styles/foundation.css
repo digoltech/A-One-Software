@@ -49,9 +49,7 @@
 @layer theme {
   :root,
   :host {
-    --font-mono:
-      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-      "Courier New", monospace;
+    --font-mono: var(--font-inter), sans-serif;
     --color-red-50: #fef2f2;
     --color-red-200: #ffcaca;
     --color-red-700: #bf000f;

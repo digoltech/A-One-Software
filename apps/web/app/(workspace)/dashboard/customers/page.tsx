@@ -20,8 +20,19 @@ import {
 import {
   deleteCustomer,
   getCustomers,
+  restoreCustomer,
   type CustomerRecord,
 } from "../../../../src/features/auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../../../src/ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../../../src/ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../../../src/ui/entity-drafts";
 import { useAuth } from "../../../../src/features/auth/components/AuthProvider";
 import {
   useLocale,
@@ -78,6 +89,9 @@ export default function CustomersPage() {
   const [leadFilter, setLeadFilter] = useState<"" | "NEW" | "BOOKED">("");
   const [branchFilter, setBranchFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [customerDrafts, setCustomerDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [sort, setSort] = useState<{
@@ -128,6 +142,11 @@ export default function CustomersPage() {
   }, [downloadMenuOpen, selectedMenuOpen]);
 
   const loadCustomers = useCallback(async () => {
+    setCustomerDrafts(loadEntityDrafts("customers"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const result = await getCustomers({
@@ -141,6 +160,7 @@ export default function CustomersPage() {
         leadStatus: leadFilter || undefined,
         branch: branchFilter || undefined,
         employee: employeeFilter || undefined,
+        visibility,
       });
       setRows(result.data);
       setTotal(result.meta.total);
@@ -163,6 +183,7 @@ export default function CustomersPage() {
     leadFilter,
     branchFilter,
     employeeFilter,
+    visibility,
   ]);
 
   useEffect(() => {
@@ -497,6 +518,17 @@ export default function CustomersPage() {
       </div>
 
       <div className="customers-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="customers-dropdown"
+          value={visibility}
+          draftCount={customerDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Type")}
           className={`customers-dropdown ${typeFilter ? "is-active" : ""}`}
@@ -689,7 +721,28 @@ export default function CustomersPage() {
       )}
 
       <div className="customers-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={customerDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/customers/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Name", secondary: "Phone" }}
+            emptyTitle="No customer drafts"
+            emptyDescription="Unfinished customers you leave before saving will appear here."
+            emptyIcon={<Users size={24} aria-hidden="true" />}
+            tableClassName="customers-table"
+            scrollClassName="customers-table-scroll"
+            emptyClassName="customers-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("customers", id);
+              setCustomerDrafts(loadEntityDrafts("customers"));
+            }}
+          />
+        ) : loading ? (
           <div className="customers-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -825,6 +878,11 @@ export default function CustomersPage() {
                             className="customers-name-link"
                           >
                             <span>{name || "—"}</span>
+                            {customer.deletedAt && (
+                              <span className="customers-company-tag">
+                                {t("Deleted")}
+                              </span>
+                            )}
                             {customer.customerType === "COMPANY" && (
                               <span className="customers-company-tag">
                                 {t("Company")}
@@ -886,20 +944,46 @@ export default function CustomersPage() {
                                 <WhatsAppIcon size={15} />
                               </a>
                             )}
-                            {canManage && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${name}`}
-                                onClick={() =>
-                                  void handleDeleteSingleCustomer(customer)
-                                }
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
-                            )}
+                            {canManage &&
+                              (customer.deletedAt ? (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === customer.id}
+                                  onClick={async () => {
+                                    setRestoringId(customer.id);
+                                    try {
+                                      await restoreCustomer(customer.id);
+                                      await loadCustomers();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore customer",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === customer.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="icon-action-btn is-danger"
+                                  disabled={bulkDeleting}
+                                  title={t("Delete")}
+                                  aria-label={`${t("Delete")} ${name}`}
+                                  onClick={() =>
+                                    void handleDeleteSingleCustomer(customer)
+                                  }
+                                >
+                                  <Trash2 size={15} aria-hidden="true" />
+                                </button>
+                              ))}
                           </div>
                         </td>
                       </tr>

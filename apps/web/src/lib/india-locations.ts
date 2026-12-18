@@ -9,7 +9,9 @@ export type LocationSuggestion = {
 };
 const stateRows = State.getStatesOfCountry("IN");
 const states = new Map(stateRows.map((state) => [state.isoCode, state.name]));
-const stateCodes = new Map(stateRows.map((state) => [state.name, state.isoCode]));
+const stateCodes = new Map(
+  stateRows.map((state) => [state.name, state.isoCode]),
+);
 const aliases: Record<string, string[]> = {
   Mumbai: ["Bombay"],
   Chennai: ["Madras"],
@@ -27,7 +29,7 @@ const stateAliases: Record<string, string[]> = {
   Odisha: ["Orissa"],
   Uttarakhand: ["Uttaranchal"],
   Puducherry: ["Pondicherry"],
-  "Delhi": ["NCT of Delhi", "National Capital Territory of Delhi"],
+  Delhi: ["NCT of Delhi", "National Capital Territory of Delhi"],
 };
 const normalize = (value: string) =>
   value
@@ -40,6 +42,9 @@ const locations = (City.getCitiesOfCountry("IN") ?? []).map((city) => ({
   state: states.get(city.stateCode) ?? city.stateCode,
   label: `${city.name}, ${states.get(city.stateCode) ?? city.stateCode}`,
 }));
+export const indianCities: string[] = Array.from(
+  new Set(locations.map((item) => item.city.trim()).filter(Boolean)),
+).sort((a, b) => a.localeCompare(b));
 const index = locations.map((location) => ({
   location,
   terms: [location.city, ...(aliases[location.city] ?? []), location.state].map(
@@ -54,10 +59,19 @@ export function searchLocalLocations(
   const needle = normalize(query);
   if (!needle || /^\d+$/.test(needle)) return [];
   const stateMatches = [...states.values()].filter((state) =>
-    [state, stateCodes.get(state) ?? "", ...(stateAliases[state] ?? [])].some((name) => normalize(name).includes(needle)),
+    [state, stateCodes.get(state) ?? "", ...(stateAliases[state] ?? [])].some(
+      (name) => normalize(name).includes(needle),
+    ),
   );
   if (stateOnly || stateMatches.length)
-    return stateMatches.slice(0, 80).map((state) => ({ city: "", state, label: state, kind: "state" as const }));
+    return stateMatches
+      .slice(0, 80)
+      .map((state) => ({
+        city: "",
+        state,
+        label: state,
+        kind: "state" as const,
+      }));
   return index
     .filter(({ terms }) => terms.some((term) => term.includes(needle)))
     .sort(
@@ -70,24 +84,51 @@ export function searchLocalLocations(
 }
 
 export function photonLocations(data: unknown): LocationSuggestion[] {
-  if (!data || typeof data !== "object" || !Array.isArray((data as { features?: unknown }).features)) return [];
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !Array.isArray((data as { features?: unknown }).features)
+  )
+    return [];
   const found = new Map<string, LocationSuggestion>();
   for (const feature of (data as { features: unknown[] }).features) {
     if (!feature || typeof feature !== "object") continue;
-    const properties = (feature as { properties?: Record<string, unknown> }).properties;
-    if (!properties || (typeof properties.countrycode === "string" && properties.countrycode.toLowerCase() !== "in")) continue;
-    const name = typeof properties.name === "string" ? properties.name.trim() : "";
-    const state = typeof properties.state === "string" ? properties.state.trim() : "";
+    const properties = (feature as { properties?: Record<string, unknown> })
+      .properties;
+    if (
+      !properties ||
+      (typeof properties.countrycode === "string" &&
+        properties.countrycode.toLowerCase() !== "in")
+    )
+      continue;
+    const name =
+      typeof properties.name === "string" ? properties.name.trim() : "";
+    const state =
+      typeof properties.state === "string" ? properties.state.trim() : "";
     if (!name) continue;
-    const isState = properties.type === "state" || (properties.osm_key === "place" && properties.osm_value === "state");
-    const city = isState ? "" : (typeof properties.city === "string" && properties.city.trim() ? properties.city.trim() : name);
+    const isState =
+      properties.type === "state" ||
+      (properties.osm_key === "place" && properties.osm_value === "state");
+    const city = isState
+      ? ""
+      : typeof properties.city === "string" && properties.city.trim()
+        ? properties.city.trim()
+        : name;
     const resolvedState = isState ? name : state;
-    const pincode = typeof properties.postcode === "string" ? properties.postcode : undefined;
-    const context = [typeof properties.county === "string" ? properties.county : "", resolvedState].filter(Boolean).join(", ");
+    const pincode =
+      typeof properties.postcode === "string" ? properties.postcode : undefined;
+    const context = [
+      typeof properties.county === "string" ? properties.county : "",
+      resolvedState,
+    ]
+      .filter(Boolean)
+      .join(", ");
     const suggestion: LocationSuggestion = {
       city,
       state: resolvedState,
-      label: isState ? name : `${name}${context ? `, ${context}` : ""}${pincode ? ` · ${pincode}` : ""}`,
+      label: isState
+        ? name
+        : `${name}${context ? `, ${context}` : ""}${pincode ? ` · ${pincode}` : ""}`,
       ...(pincode ? { pincode } : {}),
       kind: isState ? "state" : "city",
     };

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -22,9 +23,20 @@ import {
   deleteAgent,
   getAgentsPage,
   getWorkspaceRoles,
+  restoreManagementRecord,
   type ManagementRecord,
   type WorkspaceRole,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
@@ -42,6 +54,8 @@ const PAGE_SIZE = 15;
 export function TeamHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const searchParams = useSearchParams();
+  const branchParam = searchParams.get("branchId") ?? "";
   const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
@@ -55,7 +69,13 @@ export function TeamHubView() {
 
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
   const [search, setSearch] = useState("");
-  const [branchFilter, setBranchFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState(branchParam);
+  const [prevBranchParam, setPrevBranchParam] = useState(branchParam);
+  if (prevBranchParam !== branchParam) {
+    setPrevBranchParam(branchParam);
+    setBranchFilter(branchParam);
+    setPage(1);
+  }
   const [roleFilter, setRoleFilter] = useState("");
   const [inviteStatusFilter, setInviteStatusFilter] = useState<
     "" | "ACTIVE" | "INVITED" | "INACTIVE"
@@ -71,6 +91,9 @@ export function TeamHubView() {
   });
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [memberDrafts, setMemberDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
@@ -130,6 +153,11 @@ export function TeamHubView() {
   }, [downloadMenuOpen, selectedMenuOpen]);
 
   const loadMembers = useCallback(async () => {
+    setMemberDrafts(loadEntityDrafts("agents"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await getAgentsPage(
@@ -138,7 +166,7 @@ export function TeamHubView() {
         search.trim(),
         "",
         branchFilter,
-        "active",
+        visibility,
         {
           limit: PAGE_SIZE,
           roleId: roleFilter || undefined,
@@ -164,6 +192,7 @@ export function TeamHubView() {
     roleFilter,
     inviteStatusFilter,
     sort,
+    visibility,
   ]);
 
   useEffect(() => {
@@ -497,6 +526,17 @@ export function TeamHubView() {
       </div>
 
       <div className="team-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="team-dropdown"
+          value={visibility}
+          draftCount={memberDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Branch")}
           className={`team-dropdown ${branchFilter ? "is-active" : ""}`}
@@ -657,7 +697,28 @@ export function TeamHubView() {
       )}
 
       <div className="team-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={memberDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/team/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Member", secondary: "Email" }}
+            emptyTitle="No member drafts"
+            emptyDescription="Unfinished team members you leave before saving will appear here."
+            emptyIcon={<Users size={24} aria-hidden="true" />}
+            tableClassName="team-table"
+            scrollClassName="team-table-scroll"
+            emptyClassName="team-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("agents", id);
+              setMemberDrafts(loadEntityDrafts("agents"));
+            }}
+          />
+        ) : loading ? (
           <div className="team-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -777,43 +838,79 @@ export function TeamHubView() {
                         />
                       </td>
                       <td data-label={t("Status")}>
-                        <span className={`team-status-pill ${pill.className}`}>
-                          {pill.label}
+                        <span
+                          className={`team-status-pill ${member.deletedAt ? "is-inactive" : pill.className}`}
+                        >
+                          {member.deletedAt ? t("Deleted") : pill.label}
                         </span>
                       </td>
                       <td>
                         <div className="icon-actions-group">
-                          <Link
-                            href={`/dashboard/team/${encodeURIComponent(member.id)}`}
-                            className="icon-action-btn is-view"
-                            title={t("View")}
-                            aria-label={`${t("View")} ${fullName || member.email || ""}`}
-                          >
-                            <Eye size={15} aria-hidden="true" />
-                          </Link>
-                          {canManageRoles && (
-                            <Link
-                              href={`/dashboard/team/${encodeURIComponent(member.id)}/edit`}
-                              className="icon-action-btn is-edit"
-                              title={t("Edit")}
-                              aria-label={`${t("Edit")} ${fullName || member.email || ""}`}
-                            >
-                              <Pencil size={15} aria-hidden="true" />
-                            </Link>
-                          )}
-                          {canDeleteMember && member.id !== user?.id && (
-                            <button
-                              type="button"
-                              className="icon-action-btn is-danger"
-                              disabled={bulkDeleting}
-                              title={t("Delete")}
-                              aria-label={`${t("Delete")} ${fullName || member.email || ""}`}
-                              onClick={() =>
-                                void handleDeleteSingleMember(member)
-                              }
-                            >
-                              <Trash2 size={15} aria-hidden="true" />
-                            </button>
+                          {member.deletedAt ? (
+                            canDeleteMember && (
+                              <button
+                                type="button"
+                                className="tickets-view-btn"
+                                disabled={restoringId === member.id}
+                                onClick={async () => {
+                                  setRestoringId(member.id);
+                                  try {
+                                    await restoreManagementRecord(
+                                      "agents",
+                                      member.id,
+                                    );
+                                    await loadMembers();
+                                  } catch (cause) {
+                                    setError(
+                                      cause instanceof Error
+                                        ? cause.message
+                                        : "Unable to restore member",
+                                    );
+                                  } finally {
+                                    setRestoringId(null);
+                                  }
+                                }}
+                              >
+                                {restoringId === member.id
+                                  ? t("Restoring…")
+                                  : t("Restore")}
+                              </button>
+                            )
+                          ) : (
+                            <>
+                              <Link
+                                href={`/dashboard/team/${encodeURIComponent(member.id)}`}
+                                className="icon-action-btn is-view"
+                                title={t("View")}
+                                aria-label={`${t("View")} ${fullName || member.email || ""}`}
+                              >
+                                <Eye size={15} aria-hidden="true" />
+                              </Link>
+                              {canManageRoles && (
+                                <Link
+                                  href={`/dashboard/team/${encodeURIComponent(member.id)}/edit`}
+                                  className="icon-action-btn is-edit"
+                                  title={t("Edit")}
+                                  aria-label={`${t("Edit")} ${fullName || member.email || ""}`}
+                                >
+                                  <Pencil size={15} aria-hidden="true" />
+                                </Link>
+                              )}
+                              {canDeleteMember && member.id !== user?.id && (
+                                <button
+                                  type="button"
+                                  className="icon-action-btn is-danger"
+                                  disabled={bulkDeleting}
+                                  title={t("Delete")}
+                                  aria-label={`${t("Delete")} ${fullName || member.email || ""}`}
+                                  onClick={() =>
+                                    void handleDeleteSingleMember(member)
+                                  }
+                                >
+                                  <Trash2 size={15} aria-hidden="true" />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>

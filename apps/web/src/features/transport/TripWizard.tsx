@@ -9,6 +9,7 @@ import {
   Bus as BusIcon,
   Calendar,
   Check,
+  Clock,
   Info,
   MapPin,
   Plus,
@@ -55,6 +56,10 @@ import {
   type TourSeatType,
 } from "./TourPricingEditor";
 import { TripCreated, type TripCreationResult } from "./TripCreated";
+import {
+  QuickCreateFleetModal,
+  type QuickCreateFleetKind,
+} from "./QuickCreateFleetModal";
 import "../../styles/tour-package-wizard.css";
 
 type StopDraft = {
@@ -285,20 +290,33 @@ export function TripWizard({
   const [editingStopIndex, setEditingStopIndex] = useState<number | null>(null);
 
   const [repeatChoice, setRepeatChoice] = useState<"ONCE" | "REPEAT">("ONCE");
-  const [repeatStyle, setRepeatStyle] = useState<"WEEKLY" | "DATES">("WEEKLY");
+  const [repeatStyle, setRepeatStyle] = useState<"WEEKLY" | "DATES">("DATES");
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [repeatEndDate, setRepeatEndDate] = useState("");
   const [exactDates, setExactDates] = useState<string[]>([]);
+  void setRepeatStyle;
+  void setWeekdays;
+  void setRepeatEndDate;
 
   const [routes, setRoutes] = useState<Route[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [quickCreateKind, setQuickCreateKind] =
+    useState<QuickCreateFleetKind | null>(null);
   const [existingTrips, setExistingTrips] = useState<Trip[]>([]);
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [bookingCount, setBookingCount] = useState(0);
   const [draftId, setDraftId] = useState<string | undefined>();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const discardedRef = useRef(false);
+  const autoSavePayloadRef = useRef<{
+    enabled: boolean;
+    draftId?: string;
+    agencyId: string;
+    tripCode: string;
+    data: Record<string, unknown>;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -313,30 +331,6 @@ export function TripWizard({
     selectedBranch?.agencyId ||
     agencies[0]?.id ||
     "";
-
-  function saveWizardSnapshot() {
-    try {
-      sessionStorage.setItem(
-        "aone_trip_wizard_snapshot",
-        JSON.stringify({
-          key: tripId || "new",
-          step,
-          draft,
-          prices,
-          selectedBusTypes,
-          selectedSeatTypes,
-          stops,
-          repeatChoice,
-          repeatStyle,
-          weekdays,
-          repeatEndDate,
-          exactDates,
-        }),
-      );
-    } catch {
-      // Ignore storage errors
-    }
-  }
 
   function goToStep(nextStep: number) {
     const clamped = Math.min(5, Math.max(1, nextStep));
@@ -813,6 +807,11 @@ export function TripWizard({
       if (key === "travelDate" || key === "returnDate") {
         next.durationDays = countTourDays(next.travelDate, next.returnDate);
       }
+      if (key === "travelDate" && prev.departureTime) {
+        const hhmm = prev.departureTime.slice(11, 16);
+        next.departureTime =
+          hhmm && next.travelDate ? `${next.travelDate}T${hhmm}` : "";
+      }
       if (
         (key === "routeName" || key === "source" || key === "destination") &&
         prev.routeMode === "existing"
@@ -824,7 +823,15 @@ export function TripWizard({
     });
   };
 
-  function chooseExistingRoute(routeId: string) {
+  function chooseExistingRoute(
+    routeId: string,
+    routeOverride?: {
+      id: string;
+      name: string;
+      source: string;
+      destination?: string | null;
+    },
+  ) {
     setError("");
     setIssues((prev) =>
       prev.filter(
@@ -839,7 +846,8 @@ export function TripWizard({
       }));
       return;
     }
-    const route = visibleRoutes.find((item) => item.id === routeId);
+    const route =
+      routeOverride ?? visibleRoutes.find((item) => item.id === routeId);
     if (!route) return;
     setDraft((prev) => ({
       ...prev,
@@ -847,7 +855,7 @@ export function TripWizard({
       routeId: route.id,
       routeName: route.name,
       source: route.source,
-      destination: route.destination,
+      destination: route.destination ?? "",
     }));
   }
 
@@ -959,16 +967,19 @@ export function TripWizard({
         message: "Start date must be today or in the future.",
       });
     }
-    if (
-      draft.returnDate &&
-      draft.travelDate &&
-      draft.returnDate < draft.travelDate
-    ) {
+    if (!draft.returnDate) {
       found.push({
         key: "returnDate",
         step: 1,
-        label: "Return date",
-        message: "Return date must be on or after the start date.",
+        label: "End date",
+        message: "Choose an end date.",
+      });
+    } else if (draft.travelDate && draft.returnDate < draft.travelDate) {
+      found.push({
+        key: "returnDate",
+        step: 1,
+        label: "End date",
+        message: "End date must be on or after the start date.",
       });
     }
 
@@ -1347,6 +1358,7 @@ export function TripWizard({
           tourDates: exactDates,
         },
       });
+      discardedRef.current = true;
       router.push(
         `/dashboard/tours?draftSaved=${encodeURIComponent(saved.tripCode)}`,
       );
@@ -1358,6 +1370,52 @@ export function TripWizard({
       setSaving(false);
     }
   }
+
+  useEffect(() => {
+    autoSavePayloadRef.current =
+      !tripId &&
+      !created &&
+      !saving &&
+      Boolean(
+        draft.routeId ||
+        draft.source.trim() ||
+        draft.destination.trim() ||
+        draft.routeName.trim(),
+      )
+        ? {
+            enabled: true,
+            draftId,
+            agencyId: agencyId || "default",
+            tripCode: draft.tripCode,
+            data: {
+              draft,
+              stops,
+              prices,
+              pricingBusTypes: selectedBusTypes,
+              pricingSeatTypes: selectedSeatTypes,
+              step,
+              wizardVersion: 3,
+              tourRepeatMode: repeatChoice === "REPEAT" ? repeatStyle : "NONE",
+              weekly: { weekdays, endDate: repeatEndDate, dayTimings: [] },
+              tourDates: exactDates,
+            },
+          }
+        : null;
+  });
+
+  useEffect(() => {
+    return () => {
+      const payload = autoSavePayloadRef.current;
+      if (payload?.enabled && !discardedRef.current) {
+        void saveTripDraft({
+          id: payload.draftId,
+          agencyId: payload.agencyId,
+          tripCode: payload.tripCode,
+          data: payload.data,
+        }).catch(() => {});
+      }
+    };
+  }, []);
 
   if (loading) return <RecordSkeleton />;
   if (created) {
@@ -1590,11 +1648,7 @@ export function TripWizard({
                 value={draft.routeId}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    saveWizardSnapshot();
-                    const returnTo = encodeURIComponent(
-                      `${window.location.pathname}${window.location.search}`,
-                    );
-                    router.push(`/dashboard/routes/new?returnTo=${returnTo}`);
+                    setQuickCreateKind("route");
                     return;
                   }
                   setIssues((prev) =>
@@ -1604,12 +1658,12 @@ export function TripWizard({
                 }}
               >
                 <option value="">Select route</option>
+                <option value="__add_new__">+ Add new route</option>
                 {visibleRoutes.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.source} → {r.destination || r.name} ({r.code})
                   </option>
                 ))}
-                <option value="__add_new__">+ Add new route</option>
               </CustomSelect>
               {selectedRoute && (
                 <span
@@ -1657,7 +1711,9 @@ export function TripWizard({
               </label>
 
               <label className="twiz-field">
-                <span className="twiz-field-label">End date (optional)</span>
+                <span className="twiz-field-label">
+                  End date <RequiredMark required />
+                </span>
                 <div className="twiz-input-wrap">
                   <Calendar
                     size={16}
@@ -1665,6 +1721,7 @@ export function TripWizard({
                     aria-hidden="true"
                   />
                   <input
+                    required
                     type="date"
                     name="returnDate"
                     min={draft.travelDate}
@@ -1703,6 +1760,35 @@ export function TripWizard({
               </label>
             </div>
 
+            <label className="twiz-field">
+              <span className="twiz-field-label">
+                Departure time (optional)
+              </span>
+              <div className="twiz-input-wrap">
+                <Clock
+                  size={16}
+                  className="twiz-input-icon"
+                  aria-hidden="true"
+                />
+                <input
+                  type="time"
+                  name="departureTime"
+                  className="twiz-control has-left-icon"
+                  value={
+                    draft.departureTime ? draft.departureTime.slice(11, 16) : ""
+                  }
+                  onChange={(e) => {
+                    const hhmm = e.target.value;
+                    const baseDate = draft.travelDate || todayInIndia();
+                    setField(
+                      "departureTime",
+                      hhmm ? `${baseDate}T${hhmm}` : "",
+                    );
+                  }}
+                />
+              </div>
+            </label>
+
             <div className="twiz-grid-2">
               <label className="twiz-field">
                 <span className="twiz-field-label">Bus (optional)</span>
@@ -1712,17 +1798,14 @@ export function TripWizard({
                   value={draft.busId}
                   onChange={(e) => {
                     if (e.target.value === "__add_new__") {
-                      saveWizardSnapshot();
-                      const returnTo = encodeURIComponent(
-                        `${window.location.pathname}${window.location.search}`,
-                      );
-                      router.push(`/dashboard/buses/new?returnTo=${returnTo}`);
+                      setQuickCreateKind("bus");
                       return;
                     }
                     selectBus(e.target.value);
                   }}
                 >
                   <option value="">Select bus (optional)</option>
+                  <option value="__add_new__">+ Add new bus</option>
                   {availableBuses.map((bus) => {
                     const seatLabel =
                       bus.busType === "SEATER_SLEEPER"
@@ -1746,7 +1829,6 @@ export function TripWizard({
                       </option>
                     );
                   })}
-                  <option value="__add_new__">+ Add new bus</option>
                 </CustomSelect>
                 {selectedBus && (
                   <span
@@ -1774,19 +1856,14 @@ export function TripWizard({
                   value={draft.driverId}
                   onChange={(e) => {
                     if (e.target.value === "__add_new__") {
-                      saveWizardSnapshot();
-                      const returnTo = encodeURIComponent(
-                        `${window.location.pathname}${window.location.search}`,
-                      );
-                      router.push(
-                        `/dashboard/drivers/new?returnTo=${returnTo}`,
-                      );
+                      setQuickCreateKind("driver");
                       return;
                     }
                     setField("driverId", e.target.value);
                   }}
                 >
                   <option value="">Select driver (optional)</option>
+                  <option value="__add_new__">+ Add new driver</option>
                   {availableDrivers.map((driver) => {
                     const inUseTrip = findInUseTripForDriver(driver.id);
                     const isDisabled = Boolean(
@@ -1806,7 +1883,6 @@ export function TripWizard({
                       </option>
                     );
                   })}
-                  <option value="__add_new__">+ Add new driver</option>
                 </CustomSelect>
                 {selectedDriver && (
                   <span
@@ -2052,23 +2128,6 @@ export function TripWizard({
               </span>
             </div>
 
-            <label className="twiz-field">
-              <span className="twiz-field-label">Total places (optional)</span>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                name="capacity"
-                className={`twiz-control ${issueFor("capacity") ? "is-invalid" : ""}`}
-                value={draft.capacity}
-                onChange={(e) => setField("capacity", e.target.value)}
-                placeholder="40"
-              />
-              {issueFor("capacity") && (
-                <span className="twiz-field-error">{issueFor("capacity")}</span>
-              )}
-            </label>
-
             <TourPricingEditor
               mode="tour"
               prices={prices}
@@ -2142,117 +2201,105 @@ export function TripWizard({
                   </div>
                 </div>
 
-                {repeatChoice === "REPEAT" && (
-                  <>
-                    <div className="twiz-field">
-                      <span className="twiz-field-label">On which days</span>
-                      <div
-                        className="twiz-weekday-pills"
-                        role="group"
-                        aria-label="Repeat weekdays"
-                      >
-                        {WEEKDAY_BUTTONS.map((day) => {
-                          const activeDay = weekdays.includes(day.index);
-                          return (
-                            <button
-                              key={day.index}
-                              type="button"
-                              className={`twiz-weekday-pill ${activeDay ? "is-active" : ""}`}
-                              aria-pressed={activeDay}
-                              onClick={() => {
-                                setRepeatStyle("WEEKLY");
-                                setWeekdays((current) =>
-                                  current.includes(day.index)
-                                    ? current.filter((d) => d !== day.index)
-                                    : [...current, day.index].sort(),
-                                );
-                              }}
-                            >
-                              {day.short}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="twiz-grid-2">
-                      <label className="twiz-field">
-                        <span className="twiz-field-label">Starts</span>
-                        <div className="twiz-input-wrap">
-                          <Calendar
-                            size={16}
-                            className="twiz-input-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            type="date"
-                            className="twiz-control has-left-icon"
-                            value={draft.travelDate}
-                            min={todayInIndia()}
-                            onChange={(e) =>
-                              setField("travelDate", e.target.value)
-                            }
-                          />
-                        </div>
-                      </label>
-
-                      <label className="twiz-field">
-                        <span className="twiz-field-label">Until</span>
-                        <div className="twiz-input-wrap">
-                          <Calendar
-                            size={16}
-                            className="twiz-input-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            type="date"
-                            name="repeatEndDate"
-                            className="twiz-control has-left-icon"
-                            min={draft.travelDate}
-                            value={repeatEndDate}
-                            onChange={(e) => {
-                              setRepeatStyle("WEEKLY");
-                              setRepeatEndDate(e.target.value);
-                            }}
-                          />
-                        </div>
-                      </label>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="twiz-advanced-link"
-                      onClick={() =>
-                        setRepeatStyle((current) =>
-                          current === "WEEKLY" ? "DATES" : "WEEKLY",
-                        )
+                {repeatChoice === "REPEAT" &&
+                  (() => {
+                    const days = Number(draft.durationDays) || 1;
+                    const formatChipRange = (d: string) => {
+                      const s = new Date(`${d}T00:00:00.000Z`);
+                      if (days > 1 && !Number.isNaN(s.getTime())) {
+                        return formatShortRange(
+                          d,
+                          new Date(s.getTime() + (days - 1) * 86400000)
+                            .toISOString()
+                            .slice(0, 10),
+                        );
                       }
-                    >
-                      {repeatStyle === "DATES"
-                        ? "Use weekly day selector"
-                        : "Or pick specific calendar dates"}
-                    </button>
+                      return formatShortRange(d);
+                    };
+                    const repeatOnlyDates = exactDates
+                      .filter((d) => d && d !== draft.travelDate)
+                      .sort();
+                    return (
+                      <>
+                        <div className="tour-repeat-step">
+                          <div className="tour-repeat-detail-panel tour-repeat-dates-panel">
+                            <h3>Select tour package dates</h3>
+                            <div className="tour-repeat-dates-layout">
+                              <div className="tour-repeat-calendar-pane">
+                                <TourRepeatCalendar
+                                  startDate={draft.travelDate}
+                                  primaryDate={draft.travelDate}
+                                  selected={repeatOnlyDates}
+                                  onChange={setExactDates}
+                                  durationDays={days}
+                                  showSummary={false}
+                                  itemLabel="tour package"
+                                />
+                              </div>
+                              <div className="tour-repeat-selected-pane">
+                                {draft.travelDate && (
+                                  <div className="tour-repeat-base-date">
+                                    <span>Tour date</span>
+                                    <strong>
+                                      {formatChipRange(draft.travelDate)}
+                                    </strong>
+                                  </div>
+                                )}
+                                <h4>
+                                  Selected dates ({repeatOnlyDates.length})
+                                </h4>
+                                {repeatOnlyDates.length > 0 ? (
+                                  <div className="tour-repeat-date-chips">
+                                    {repeatOnlyDates.map((d) => {
+                                      const label = formatChipRange(d);
+                                      return (
+                                        <button
+                                          type="button"
+                                          key={d}
+                                          aria-label={`Remove ${label}`}
+                                          onClick={() =>
+                                            setExactDates((prev) =>
+                                              prev.filter((item) => item !== d),
+                                            )
+                                          }
+                                        >
+                                          {label}{" "}
+                                          <X size={13} aria-hidden="true" />
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <p className="tour-repeat-empty">
+                                    Choose dates on the calendar.
+                                  </p>
+                                )}
+                                <p className="tour-repeat-info">
+                                  <Info size={16} aria-hidden="true" /> The tour
+                                  package will be available on these selected
+                                  dates only.
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
 
-                    {repeatStyle === "DATES" && (
-                      <TourRepeatCalendar
-                        startDate={draft.travelDate}
-                        selected={exactDates}
-                        onChange={setExactDates}
-                        showSummary={false}
-                        itemLabel="tour package"
-                      />
-                    )}
-
-                    <div className="twiz-info-banner" role="status">
-                      <Calendar size={16} aria-hidden="true" />
-                      <span>
-                        {repeatDatesPreview.length > 0
-                          ? `This will create ${repeatDatesPreview.length} dates`
-                          : "Select weekdays or dates to calculate departures"}
-                      </span>
-                    </div>
-                  </>
-                )}
+                        <div className="twiz-info-banner" role="status">
+                          <Calendar size={16} aria-hidden="true" />
+                          <span>
+                            {repeatDatesPreview.length > 0
+                              ? `This will create ${repeatDatesPreview.length} ${repeatDatesPreview.length === 1 ? "date" : "dates"} (${repeatDatesPreview
+                                  .slice(0, 4)
+                                  .map((d) => formatChipRange(d))
+                                  .join(
+                                    " · ",
+                                  )}${repeatDatesPreview.length > 4 ? ` +${repeatDatesPreview.length - 4} more` : ""})`
+                              : "Select dates on the calendar to schedule repeat tours"}
+                          </span>
+                        </div>
+                      </>
+                    );
+                  })()}
               </>
             )}
           </>
@@ -2297,7 +2344,7 @@ export function TripWizard({
                 </strong>
               </div>
               <div className="twiz-review-item">
-                <span>Total places</span>
+                <span>Total seats</span>
                 <strong>{draft.capacity || "Unlimited"}</strong>
               </div>
               <div className="twiz-review-item">
@@ -2305,22 +2352,6 @@ export function TripWizard({
                 <strong>{scheduleSummary}</strong>
               </div>
             </div>
-
-            <label className="twiz-field">
-              <span className="twiz-field-label">
-                Passenger count / capacity (optional)
-              </span>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                name="capacity"
-                className="twiz-control"
-                value={draft.capacity}
-                onChange={(e) => setField("capacity", e.target.value)}
-                placeholder="40"
-              />
-            </label>
           </>
         )}
 
@@ -2408,6 +2439,7 @@ export function TripWizard({
                 type="button"
                 className="twiz-btn-skip"
                 onClick={async () => {
+                  discardedRef.current = true;
                   if (draftId) await deleteTripDraft(draftId);
                   if (onCancel) onCancel();
                   else router.push("/dashboard/tours");
@@ -2426,6 +2458,51 @@ export function TripWizard({
             </div>
           </section>
         </div>
+      )}
+      {quickCreateKind && (
+        <QuickCreateFleetModal
+          kind={quickCreateKind}
+          onClose={() => setQuickCreateKind(null)}
+          onRouteCreated={async (created) => {
+            setRoutes((prev) =>
+              prev.some((r) => r.id === created.id)
+                ? prev
+                : [
+                    {
+                      ...(created as Route),
+                      destination: created.destination ?? "",
+                      status: "ACTIVE",
+                    },
+                    ...prev,
+                  ],
+            );
+            chooseExistingRoute(created.id, created);
+            try {
+              const res = await getRoutes({ limit: "100" });
+              setRoutes(res.data);
+            } catch {
+              // Keep optimistic route if refresh fails
+            }
+          }}
+          onBusCreated={async (created) => {
+            try {
+              const res = await getBuses({ limit: "100" });
+              setBuses(res.data);
+            } catch {
+              // Keep existing buses if refresh fails
+            }
+            setField("busId", created.id);
+          }}
+          onDriverCreated={async (created) => {
+            try {
+              const res = await getDrivers({ limit: "100" });
+              setDrivers(res.data);
+            } catch {
+              // Keep existing drivers if refresh fails
+            }
+            setField("driverId", created.id);
+          }}
+        />
       )}
     </div>
   );

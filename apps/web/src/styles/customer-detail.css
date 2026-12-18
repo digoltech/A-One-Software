@@ -361,7 +361,7 @@
 }
 
 .customer-pnr-pill {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-inter), sans-serif;
   font-weight: 750;
   color: #b4232c;
   font-size: 14.5px;
@@ -412,7 +412,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-inter), sans-serif;
   font-weight: 750;
   font-size: 13.5px;
   color: #b4232c;
@@ -514,7 +514,9 @@
   border-radius: 14px;
   background: var(--surface, #ffffff);
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .customer-stat-kpi-card:hover {
@@ -663,7 +665,9 @@
   width: 100%;
   border-radius: 6px 6px 0 0;
   background: linear-gradient(180deg, #c62828 0%, #b4232c 100%);
-  transition: height 0.3s ease, filter 0.15s ease;
+  transition:
+    height 0.3s ease,
+    filter 0.15s ease;
   box-shadow: 0 2px 6px rgba(180, 35, 44, 0.25);
 }
 

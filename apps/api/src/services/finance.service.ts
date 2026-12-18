@@ -13,6 +13,7 @@ import {
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
+import { setConfiguredRetentionDays } from "./soft-delete.service.js";
 
 type FinanceMethod = "CASH" | "BANK_TRANSFER" | "CARD" | "UPI" | "OTHER";
 type Party = "AGENT" | "OPERATOR";
@@ -143,6 +144,7 @@ export async function saveSettings(
     gstAfterDiscount: boolean;
     commissionType: "FIXED" | "PERCENTAGE";
     commissionValue: number;
+    softDeleteRetentionDays?: number;
     tiers: { hoursBeforeDeparture: number; feePercent: number }[];
   },
 ) {
@@ -207,7 +209,25 @@ export async function saveSettings(
         entityId: "default",
       },
     });
-    return { ...settings, tiers: input.tiers };
+    if (typeof input.softDeleteRetentionDays === "number") {
+      await tx.auditLog.create({
+        data: {
+          actorId: context.userId,
+          action: "SOFT_DELETE_RETENTION_UPDATED",
+          entityType: "FinanceSettings",
+          entityId: "default",
+          details: { retentionDays: input.softDeleteRetentionDays },
+        },
+      });
+      setConfiguredRetentionDays(input.softDeleteRetentionDays);
+    }
+    return {
+      ...settings,
+      ...(typeof input.softDeleteRetentionDays === "number"
+        ? { softDeleteRetentionDays: input.softDeleteRetentionDays }
+        : {}),
+      tiers: input.tiers,
+    };
   });
 }
 export async function getSettings(
@@ -216,13 +236,42 @@ export async function getSettings(
 ) {
   void _context;
   void _requestedAgencyId;
-  const [settings, tiers] = await Promise.all([
+  const [settings, tiers, retentionLog] = await Promise.all([
     prisma.financeSettings.findUnique({ where: { id: "default" } }),
     prisma.cancellationTier.findMany({
       orderBy: { hoursBeforeDeparture: "desc" },
     }),
+    prisma.auditLog.findFirst({
+      where: {
+        entityType: "FinanceSettings",
+        entityId: "default",
+        action: "SOFT_DELETE_RETENTION_UPDATED",
+      },
+      orderBy: { createdAt: "desc" },
+      select: { details: true },
+    }),
   ]);
-  return { settings, tiers };
+  const rawRetention = (
+    retentionLog?.details as { retentionDays?: unknown } | null | undefined
+  )?.retentionDays;
+  const softDeleteRetentionDays =
+    typeof rawRetention === "number" && Number.isFinite(rawRetention)
+      ? rawRetention
+      : 180;
+  setConfiguredRetentionDays(softDeleteRetentionDays);
+  return {
+    settings: settings
+      ? { ...settings, softDeleteRetentionDays }
+      : {
+          id: "default",
+          gstRate: 0,
+          gstAfterDiscount: true,
+          commissionType: "PERCENTAGE" as const,
+          commissionValue: 0,
+          softDeleteRetentionDays,
+        },
+    tiers,
+  };
 }
 export async function recordPayment(
   context: AuthContext,
@@ -1329,6 +1378,7 @@ export async function getOverview(
       where: { ...bookingScope, status: "CONFIRMED" },
       select: {
         totalAmount: true,
+        createdAt: true,
         payments: { select: { amount: true } },
       },
     }),
@@ -1357,12 +1407,17 @@ export async function getOverview(
 
   let pendingCollectionsAmount = 0;
   let pendingCollectionsCount = 0;
+  let oldestPendingAt: number | null = null;
   for (const row of confirmedBookings) {
     const paid = row.payments.reduce((sum, p) => sum + Number(p.amount), 0);
     const due = Number(row.totalAmount) - paid;
     if (due > 0.01) {
       pendingCollectionsAmount += due;
       pendingCollectionsCount += 1;
+      const createdMs = row.createdAt.getTime();
+      if (oldestPendingAt === null || createdMs < oldestPendingAt) {
+        oldestPendingAt = createdMs;
+      }
     }
   }
 
@@ -1394,6 +1449,8 @@ export async function getOverview(
     todayPaymentsCount: todayBookingIds.length,
     pendingCollectionsAmount: Math.round(pendingCollectionsAmount * 100) / 100,
     pendingCollectionsCount,
+    pendingCollectionsSince:
+      oldestPendingAt !== null ? new Date(oldestPendingAt).toISOString() : null,
     pendingRefundsAmount: Math.round(pendingRefundsAmount * 100) / 100,
     pendingRefundsCount,
   };

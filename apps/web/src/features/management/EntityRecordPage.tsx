@@ -13,6 +13,7 @@ import { ArrowUpRight, Ban, CheckCircle, Save, Trash2 } from "lucide-react";
 import { useAuth } from "../auth/components/AuthProvider";
 import * as api from "../auth/services/api-client";
 import { DeactivateRecordModal } from "./DeactivateRecordModal";
+import { AddOperatorModal } from "../transport/AddOperatorModal";
 import {
   useConfirmation,
   confirmStatusChange,
@@ -253,10 +254,12 @@ export function EntityRecordPage({
   const [agencies, setAgencies] = useState<{ id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<api.Branch[]>([]);
   const [operators, setOperators] = useState<api.Operator[]>([]);
+  const [addOperatorOpen, setAddOperatorOpen] = useState(false);
   const [operatorsLoading, setOperatorsLoading] = useState(false);
   const [addBranchOpen, setAddBranchOpen] = useState(false);
   const [newBranchName, setNewBranchName] = useState("");
   const [newBranchCode, setNewBranchCode] = useState("");
+  const [newBranchCodeTouched, setNewBranchCodeTouched] = useState(false);
   const [branchCreateError, setBranchCreateError] = useState("");
   const [branchCreating, setBranchCreating] = useState(false);
   const [roles, setRoles] = useState<api.WorkspaceRole[]>([]);
@@ -300,6 +303,7 @@ export function EntityRecordPage({
       setSelectedBranchIds((current) => [...new Set([...current, created.id])]);
       setNewBranchName("");
       setNewBranchCode("");
+      setNewBranchCodeTouched(false);
       setAddBranchOpen(false);
     } catch (cause) {
       setBranchCreateError(
@@ -1173,19 +1177,19 @@ export function EntityRecordPage({
                         disabled={operatorsLoading}
                         onChange={(event) => {
                           if (event.target.value === "__add_new__") {
-                            window.location.assign("/dashboard/operators/new");
+                            setAddOperatorOpen(true);
                             return;
                           }
                           update("operatorId", event.target.value);
                         }}
                       >
                         <option value="">Self (our fleet)</option>
+                        <option value="__add_new__">+ Add new operator</option>
                         {operators.map((operator) => (
                           <option key={operator.id} value={operator.id}>
                             {operator.name}
                           </option>
                         ))}
-                        <option value="__add_new__">+ Add new operator</option>
                       </CustomSelect>
                     </label>
                   )}
@@ -1256,9 +1260,31 @@ export function EntityRecordPage({
                               required
                               minLength={2}
                               value={newBranchName}
-                              onChange={(event) =>
-                                setNewBranchName(event.target.value)
-                              }
+                              onChange={(event) => {
+                                const nextName = event.target.value;
+                                setNewBranchName(nextName);
+                                if (!newBranchCodeTouched) {
+                                  const baseCode = nextName
+                                    .trim()
+                                    .replace(/[^a-zA-Z0-9]/g, "")
+                                    .slice(0, 3)
+                                    .toUpperCase();
+                                  if (!baseCode) {
+                                    setNewBranchCode("");
+                                  } else {
+                                    const taken = new Set(
+                                      branches.map((b) => b.code.toUpperCase()),
+                                    );
+                                    let candidate = baseCode;
+                                    let suffix = 2;
+                                    while (taken.has(candidate)) {
+                                      candidate = `${baseCode}${suffix}`;
+                                      suffix += 1;
+                                    }
+                                    setNewBranchCode(candidate.slice(0, 12));
+                                  }
+                                }
+                              }}
                             />
                           </label>
                           <label>
@@ -1267,9 +1293,12 @@ export function EntityRecordPage({
                               required
                               minLength={2}
                               value={newBranchCode}
-                              onChange={(event) =>
-                                setNewBranchCode(event.target.value)
-                              }
+                              onChange={(event) => {
+                                setNewBranchCodeTouched(true);
+                                setNewBranchCode(
+                                  event.target.value.toUpperCase(),
+                                );
+                              }}
                             />
                           </label>
                           {branchCreateError && (
@@ -1401,6 +1430,21 @@ export function EntityRecordPage({
           recordName={nameOf(record, config.singular)}
           onClose={() => setDeactivateModalOpen(false)}
           onConfirm={performDeactivation}
+        />
+      )}
+      {addOperatorOpen && (
+        <AddOperatorModal
+          initialAgencyId={agencyId || user?.agencyId || ""}
+          onClose={() => setAddOperatorOpen(false)}
+          onCreated={(created) => {
+            setOperators((prev) =>
+              prev.some((op) => op.id === created.id)
+                ? prev
+                : [...prev, created],
+            );
+            update("operatorId", created.id);
+            setAddOperatorOpen(false);
+          }}
         />
       )}
     </>

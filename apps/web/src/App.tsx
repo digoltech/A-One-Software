@@ -1004,10 +1004,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 />
               </h1>
               <nav className={cn("breadcrumb")} aria-label="Breadcrumb">
-                <Link href={dashboardPath}>{t("Home")}</Link>
-                {breadcrumbParts.map((part) => (
+                {breadcrumbParts.map((part, index) => (
                   <span className={cn("breadcrumb-part")} key={part.href}>
-                    <span aria-hidden="true">/</span>
+                    {index > 0 && <span aria-hidden="true">/</span>}
                     {part.current ? (
                       <strong aria-current="page">{part.label}</strong>
                     ) : (

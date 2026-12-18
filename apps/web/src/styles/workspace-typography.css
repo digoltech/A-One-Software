@@ -1,9 +1,11 @@
 /* Keep dashboard controls and dialogs consistent with the workspace type scale. */
 .app-shell {
-  font-family: var(--font-inter), var(--font-hindi), var(--font-gujarati), sans-serif;
+  font-family:
+    var(--font-inter), var(--font-hindi), var(--font-gujarati), sans-serif;
 }
 
-.app-shell :is(
+.app-shell
+  :is(
     h1,
     h2,
     h3,
@@ -12,7 +14,8 @@
     .page-header-title,
     .dashboard-section-heading h2
   ) {
-  font-family: var(--font-manrope), var(--font-hindi), var(--font-gujarati), sans-serif;
+  font-family:
+    var(--font-inter), var(--font-hindi), var(--font-gujarati), sans-serif;
 }
 
 .app-shell :is(button, input, select, textarea) {

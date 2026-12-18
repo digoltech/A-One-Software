@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check } from "lucide-react";
 import {
   createBus,
@@ -29,33 +29,76 @@ import { BusSeatLayoutSection } from "./BusSeatLayoutSection";
 import "../../styles/fleet-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { AddOperatorModal } from "./AddOperatorModal";
+import { isValidBusNumber } from "@traos/shared";
+import {
+  deleteEntityDraft,
+  getEntityDraft,
+  useAutoSaveEntityDraft,
+} from "../../ui/entity-drafts";
 
 export function FleetBusForm({
   busId,
   initialOperatorId,
   returnTo,
+  onCreated,
+  onCancel,
 }: {
   busId?: string;
   initialOperatorId?: string;
   returnTo?: string;
+  onCreated?: (bus: {
+    id: string;
+    busNumber: string;
+    registrationNumber?: string | null;
+  }) => void;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const draftId = searchParams.get("draftId") ?? undefined;
+  const savedRef = useRef(false);
   const t = useTranslations();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
+  const initialDraft =
+    !busId && !onCancel && draftId
+      ? getEntityDraft<{
+          busNumber?: string;
+          preset?: BusTypePreset;
+          totalSeats?: string;
+          climate?: "AC" | "NON_AC";
+          make?: string;
+          model?: string;
+          year?: string;
+          color?: string;
+          amenitiesInput?: string;
+          operatorId?: string;
+        }>("buses", draftId)?.data
+      : undefined;
 
-  const [busNumber, setBusNumber] = useState("");
-  const [preset, setPreset] = useState<BusTypePreset>("SEATER");
-  const [totalSeats, setTotalSeats] = useState("40");
-  const [climate, setClimate] = useState<"AC" | "NON_AC">("AC");
-  const [make, setMake] = useState("");
-  const [model, setModel] = useState("");
-  const [year, setYear] = useState("");
-  const [color, setColor] = useState("");
-  const [amenitiesInput, setAmenitiesInput] = useState("");
+  const [busNumber, setBusNumber] = useState(initialDraft?.busNumber ?? "");
+  const [preset, setPreset] = useState<BusTypePreset>(
+    initialDraft?.preset ?? "SEATER",
+  );
+  const [totalSeats, setTotalSeats] = useState(
+    initialDraft?.totalSeats ?? "40",
+  );
+  const [climate, setClimate] = useState<"AC" | "NON_AC">(
+    initialDraft?.climate ?? "AC",
+  );
+  const [make, setMake] = useState(initialDraft?.make ?? "");
+  const [model, setModel] = useState(initialDraft?.model ?? "");
+  const [year, setYear] = useState(initialDraft?.year ?? "");
+  const [color, setColor] = useState(initialDraft?.color ?? "");
+  const [amenitiesInput, setAmenitiesInput] = useState(
+    initialDraft?.amenitiesInput ?? "",
+  );
   const [insuranceExpiry, setInsuranceExpiry] = useState("");
   const [permitExpiry, setPermitExpiry] = useState("");
-  const [operatorId, setOperatorId] = useState(initialOperatorId ?? "");
+  const [operatorId, setOperatorId] = useState(
+    initialOperatorId ?? initialDraft?.operatorId ?? "",
+  );
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [existingNotes, setExistingNotes] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -66,8 +109,45 @@ export function FleetBusForm({
   const [showLayoutEditor, setShowLayoutEditor] = useState(false);
 
   const [operators, setOperators] = useState<Operator[]>([]);
+  const [addOperatorOpen, setAddOperatorOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useAutoSaveEntityDraft({
+    resource: "buses",
+    draftId,
+    enabled: !busId && !onCancel,
+    savedRef,
+    getDraft: () => {
+      if (!busNumber.trim() && !make.trim() && !model.trim()) {
+        return null;
+      }
+      return {
+        title: busNumber.trim().toUpperCase() || make.trim() || "Untitled bus",
+        subtitle:
+          [make.trim(), model.trim()].filter(Boolean).join(" ") || undefined,
+        data: {
+          busNumber,
+          preset,
+          totalSeats,
+          climate,
+          make,
+          model,
+          year,
+          color,
+          amenitiesInput,
+          operatorId,
+        },
+      };
+    },
+  });
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
 
   useEffect(() => {
     let active = true;
@@ -184,7 +264,7 @@ export function FleetBusForm({
   }, [busId]);
 
   const effectiveBranchId = branchId || user?.branchId || branches[0]?.id || "";
-  const numberValid = busNumber.trim().length >= 4;
+  const numberValid = isValidBusNumber(busNumber);
   const safeReturnTo =
     returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
       ? returnTo
@@ -195,8 +275,8 @@ export function FleetBusForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanedNumber = busNumber.trim().toUpperCase();
-    if (cleanedNumber.length < 2) {
-      setError(t("Enter a valid bus number."));
+    if (!isValidBusNumber(cleanedNumber)) {
+      setError(t("Enter a valid bus number (e.g. GJ-01-AB-1234)."));
       return;
     }
     const seats = Number.parseInt(totalSeats, 10);
@@ -252,6 +332,13 @@ export function FleetBusForm({
         ? await updateBus(busId, payload)
         : await createBus(payload);
 
+      savedRef.current = true;
+      deleteEntityDraft("buses", draftId);
+      if (onCreated) {
+        onCreated(saved);
+        return;
+      }
+
       if (safeReturnTo) {
         try {
           sessionStorage.setItem("aone_trip_wizard_created_bus", saved.id);
@@ -272,25 +359,31 @@ export function FleetBusForm({
 
   return (
     <div className="fleet-editor-shell">
-      <div className="fleet-header-row">
-        <div className="fleet-title-wrap">
-          <Link
-            href={backHref}
-            className="fleet-back-circle"
-            aria-label={t("Back to list")}
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-          </Link>
-          <div className="fleet-title-group">
-            <h1>{busId ? t("Edit bus") : t("New bus")}</h1>
-            <p className="fleet-subtitle">{t("Fill in details")}</p>
+      {!onCancel && (
+        <div className="fleet-header-row">
+          <div className="fleet-title-wrap">
+            <Link
+              href={backHref}
+              className="fleet-back-circle"
+              aria-label={t("Back to list")}
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+            </Link>
+            <div className="fleet-title-group">
+              <h1>{busId ? t("Edit bus") : t("New bus")}</h1>
+              <p className="fleet-subtitle">{t("Fill in details")}</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <form onSubmit={submit} className="fleet-editor-card">
         {error && (
-          <div className="state-message state-error" role="alert">
+          <div
+            ref={errorRef}
+            className="state-message state-error"
+            role="alert"
+          >
             {error}
           </div>
         )}
@@ -376,7 +469,7 @@ export function FleetBusForm({
 
           <label className="fleet-editor-field">
             <span className="fleet-field-caption">
-              {t("Make")} ({t("optional")})
+              {t("Brand name")} ({t("optional")})
             </span>
             <div className="fleet-input-shell">
               <input
@@ -484,49 +577,19 @@ export function FleetBusForm({
               value={operatorId}
               onChange={(event) => {
                 if (event.target.value === "__add_new__") {
-                  try {
-                    sessionStorage.setItem(
-                      "aone_bus_form_snapshot",
-                      JSON.stringify({
-                        key: busId || "new",
-                        busNumber,
-                        preset,
-                        totalSeats,
-                        climate,
-                        make,
-                        model,
-                        year,
-                        color,
-                        amenitiesInput,
-                        insuranceExpiry,
-                        permitExpiry,
-                        operatorId,
-                        status,
-                        branchId,
-                        existingNotes,
-                      }),
-                    );
-                  } catch {
-                    // Ignore storage errors
-                  }
-                  const targetReturn = encodeURIComponent(
-                    `${window.location.pathname}${window.location.search}`,
-                  );
-                  router.push(
-                    `/dashboard/operators/new?returnTo=${targetReturn}`,
-                  );
+                  setAddOperatorOpen(true);
                   return;
                 }
                 setOperatorId(event.target.value);
               }}
             >
               <option value="">{t("Self (Agency owned)")}</option>
+              <option value="__add_new__">+ Add new operator</option>
               {operators.map((op) => (
                 <option key={op.id} value={op.id}>
                   {op.name}
                 </option>
               ))}
-              <option value="__add_new__">+ Add new operator</option>
             </CustomSelect>
           </label>
 
@@ -594,11 +657,36 @@ export function FleetBusForm({
             <Check size={16} aria-hidden="true" />
             <span>{busy ? t("Loading…") : t("Save bus")}</span>
           </button>
-          <Link href={backHref} className="fleet-cancel-pill">
-            {t("Cancel")}
-          </Link>
+          {onCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="fleet-cancel-pill"
+            >
+              {t("Cancel")}
+            </button>
+          ) : (
+            <Link href={backHref} className="fleet-cancel-pill">
+              {t("Cancel")}
+            </Link>
+          )}
         </div>
       </form>
+      {addOperatorOpen && (
+        <AddOperatorModal
+          initialAgencyId={user?.agencyId ?? ""}
+          onClose={() => setAddOperatorOpen(false)}
+          onCreated={(created) => {
+            setOperators((prev) =>
+              prev.some((op) => op.id === created.id)
+                ? prev
+                : [...prev, created],
+            );
+            setOperatorId(created.id);
+            setAddOperatorOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

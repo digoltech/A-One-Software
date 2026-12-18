@@ -28,6 +28,11 @@ bookingRouter.delete(
   controller.removeCustomer,
 );
 bookingRouter.post(
+  "/customers/:id/restore",
+  requirePermission("booking:create"),
+  controller.restoreCustomerHandler,
+);
+bookingRouter.post(
   "/customers",
   requirePermission("booking:create"),
   controller.addCustomer,
@@ -59,6 +64,11 @@ bookingRouter.delete(
   "/bookings/:id",
   requirePermission("finance:cancel"),
   controller.removeBooking,
+);
+bookingRouter.post(
+  "/bookings/:id/restore",
+  requirePermission("finance:cancel"),
+  controller.restoreBookingHandler,
 );
 bookingRouter.get("/bookings/discount-cap", controller.getDiscountCap);
 bookingRouter.put(

@@ -117,6 +117,17 @@ export function CommissionWorkspace({
   const [scopeAgents, setScopeAgents] = useState<Person[]>(agents);
   const [branchId, setBranchId] = useState("");
   const [agentFilterId, setAgentFilterId] = useState("");
+  const visibleAgents = useMemo(
+    () =>
+      branchId
+        ? scopeAgents.filter(
+            (person) =>
+              person.branchId === branchId ||
+              Boolean(person.branchIds?.includes(branchId)),
+          )
+        : scopeAgents,
+    [branchId, scopeAgents],
+  );
   const [bookingStatusFilter, setBookingStatusFilter] = useState<
     "" | "CONFIRMED" | "CANCELLED" | "PENDING" | "SETTLED"
   >("");
@@ -208,9 +219,13 @@ export function CommissionWorkspace({
   const requestRef = useRef(0);
   const previewRequestRef = useRef(0);
 
+  const isMainAdmin =
+    user?.role === "SUPER_ADMIN" ||
+    ((user?.role === "AGENCY_ADMIN" || user?.role === "ADMIN") &&
+      user?.roleScope !== "BRANCH");
   const canSettle =
-    Boolean(user?.permissions.includes("finance:settlement")) ||
-    user?.role === "SUPER_ADMIN";
+    user?.role === "SUPER_ADMIN" ||
+    (isMainAdmin && Boolean(user?.permissions.includes("finance:settlement")));
   const selfOnly =
     user?.role === "AGENT" ||
     (user?.roleScope === "BRANCH" &&
@@ -1109,7 +1124,7 @@ export function CommissionWorkspace({
         </div>
         {canSettle &&
           (filteredSummary.length > 0 ||
-            Boolean(agentFilterId || scopeAgents[0]?.id)) && (
+            Boolean(agentFilterId || visibleAgents[0]?.id)) && (
             <button
               type="button"
               className="finance-primary-pill"
@@ -1119,12 +1134,12 @@ export function CommissionWorkspace({
                   filteredSummary[0];
                 if (firstTarget) {
                   void beginSettlement(firstTarget);
-                } else if (agentFilterId || scopeAgents[0]?.id) {
+                } else if (agentFilterId || visibleAgents[0]?.id) {
                   void beginSettlement({
                     key: "manual",
-                    agentId: agentFilterId || scopeAgents[0]!.id,
+                    agentId: agentFilterId || visibleAgents[0]!.id,
                     agentName:
-                      scopeAgents.find((a) => a.id === agentFilterId)
+                      visibleAgents.find((a) => a.id === agentFilterId)
                         ?.firstName ?? "Employee",
                     branchId: branchId || scopeBranches[0]?.id || "",
                     branchName:
@@ -1226,7 +1241,20 @@ export function CommissionWorkspace({
             <CustomSelect
               value={branchId}
               onChange={(event) => {
-                setBranchId(event.target.value);
+                const nextBranchId = event.target.value;
+                setBranchId(nextBranchId);
+                if (
+                  nextBranchId &&
+                  agentFilterId &&
+                  !scopeAgents.some(
+                    (person) =>
+                      person.id === agentFilterId &&
+                      (person.branchId === nextBranchId ||
+                        Boolean(person.branchIds?.includes(nextBranchId))),
+                  )
+                ) {
+                  setAgentFilterId("");
+                }
                 setPage(1);
               }}
             >
@@ -1239,7 +1267,7 @@ export function CommissionWorkspace({
             </CustomSelect>
           </label>
         )}
-        {!selfOnly && scopeAgents.length > 0 && (
+        {!selfOnly && visibleAgents.length > 0 && (
           <label className="finance-commission-field">
             <span>
               <Translate text="Employee" />
@@ -1252,7 +1280,7 @@ export function CommissionWorkspace({
               }}
             >
               <option value="">{t("All employees")}</option>
-              {scopeAgents.map((person) => (
+              {visibleAgents.map((person) => (
                 <option key={person.id} value={person.id}>
                   {`${person.firstName} ${person.lastName}`.trim()}
                 </option>

@@ -19,10 +19,22 @@ import {
 } from "lucide-react";
 import {
   deleteTransportRecord,
+  getBuses,
   getDeletionPreview,
   getOperators,
+  restoreTransportRecord,
   type Operator,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
@@ -60,6 +72,9 @@ export function OperatorsPage() {
   const [cityFilter, setCityFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [operatorDrafts, setOperatorDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [sort, setSort] = useState<{
@@ -111,22 +126,55 @@ export function OperatorsPage() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [downloadMenuOpen, selectedMenuOpen]);
 
+  const agencyId = user?.agencyId ?? "default";
   const loadOperators = useCallback(async () => {
+    setOperatorDrafts(loadEntityDrafts("operators"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const res = await getOperators({
-        page: String(page),
-        limit: String(PAGE_SIZE),
-        search: search.trim() || undefined,
-        status: statusFilter || undefined,
-        city: cityFilter || undefined,
-        branchId: branchFilter || undefined,
-        employee: employeeFilter || undefined,
-        sortBy: sort.id,
-        sortDirection: sort.direction,
-      });
-      setRows(res.data);
-      setTotal(res.meta.total);
+      const includeSelfFleet =
+        (visibility === "active" || visibility === "all") &&
+        page === 1 &&
+        statusFilter !== "PAUSED" &&
+        !cityFilter &&
+        !employeeFilter &&
+        (!search.trim() ||
+          "self own fleet agency owned".includes(search.trim().toLowerCase()));
+      const [res, selfBusRes] = await Promise.all([
+        getOperators({
+          page: String(page),
+          limit: String(PAGE_SIZE),
+          search: search.trim() || undefined,
+          status: statusFilter || undefined,
+          city: cityFilter || undefined,
+          branchId: branchFilter || undefined,
+          employee: employeeFilter || undefined,
+          visibility,
+          sortBy: sort.id,
+          sortDirection: sort.direction,
+        }),
+        includeSelfFleet
+          ? getBuses({
+              operatorId: "self",
+              limit: "1",
+              ...(branchFilter ? { branchId: branchFilter } : {}),
+            }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const selfRow: Operator | null = includeSelfFleet
+        ? {
+            id: "self",
+            agencyId,
+            name: "Self (Own Fleet)",
+            contactPhone: "",
+            _count: { buses: selfBusRes?.meta.total ?? 0, drivers: 0 },
+          }
+        : null;
+      setRows(selfRow ? [selfRow, ...res.data] : res.data);
+      setTotal(res.meta.total + (selfRow ? 1 : 0));
       setPages(res.meta.totalPages);
       setError("");
     } catch (cause) {
@@ -143,7 +191,9 @@ export function OperatorsPage() {
     cityFilter,
     branchFilter,
     employeeFilter,
+    visibility,
     sort,
+    agencyId,
   ]);
 
   useEffect(() => {
@@ -470,6 +520,17 @@ export function OperatorsPage() {
       </div>
 
       <div className="operators-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="operators-dropdown"
+          value={visibility}
+          draftCount={operatorDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Status")}
           className={`operators-dropdown ${statusFilter ? "is-active" : ""}`}
@@ -647,7 +708,28 @@ export function OperatorsPage() {
       )}
 
       <div className="operators-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={operatorDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/operators/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Name", secondary: "Phone" }}
+            emptyTitle="No operator drafts"
+            emptyDescription="Unfinished operators you leave before saving will appear here."
+            emptyIcon={<Building2 size={24} aria-hidden="true" />}
+            tableClassName="operators-table"
+            scrollClassName="operators-table-scroll"
+            emptyClassName="operators-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("operators", id);
+              setOperatorDrafts(loadEntityDrafts("operators"));
+            }}
+          />
+        ) : loading ? (
           <div className="operators-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -771,10 +853,20 @@ export function OperatorsPage() {
                             href={`/dashboard/operators/${encodeURIComponent(operator.id)}`}
                             className="operators-primary-link"
                           >
-                            {operator.name}
+                            {operator.id === "self"
+                              ? t("Self (Own Fleet)")
+                              : operator.name}
                           </Link>
                         </td>
-                        <td>{formatOperatorPhone(operator.contactPhone)}</td>
+                        <td>
+                          {operator.id === "self" ? (
+                            <span style={{ opacity: 0.7 }}>
+                              {t("Agency owned")}
+                            </span>
+                          ) : (
+                            formatOperatorPhone(operator.contactPhone)
+                          )}
+                        </td>
                         <td>
                           {busCount} {busCount === 1 ? t("bus") : t("buses")}
                         </td>
@@ -787,44 +879,82 @@ export function OperatorsPage() {
                         </td>
                         <td>
                           <span
-                            className={`operators-status-pill ${paused ? "is-paused" : "is-active"}`}
+                            className={`operators-status-pill ${operator.deletedAt || paused ? "is-paused" : "is-active"}`}
                           >
-                            {paused ? t("Paused") : t("Active")}
+                            {operator.deletedAt
+                              ? t("Deleted")
+                              : paused
+                                ? t("Paused")
+                                : t("Active")}
                           </span>
                         </td>
                         <td>
                           <div className="icon-actions-group">
-                            <Link
-                              href={`/dashboard/operators/${encodeURIComponent(operator.id)}`}
-                              className="icon-action-btn is-view"
-                              title={t("View")}
-                              aria-label={`${t("View")} ${operator.name}`}
-                            >
-                              <Eye size={15} aria-hidden="true" />
-                            </Link>
-                            {canManage && (
-                              <Link
-                                href={`/dashboard/operators/${encodeURIComponent(operator.id)}/edit`}
-                                className="icon-action-btn is-edit"
-                                title={t("Edit")}
-                                aria-label={`${t("Edit")} ${operator.name}`}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                            {canDelete && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${operator.name}`}
-                                onClick={() =>
-                                  void handleDeleteSingleOperator(operator)
-                                }
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
+                            {operator.deletedAt ? (
+                              canDelete && (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === operator.id}
+                                  onClick={async () => {
+                                    setRestoringId(operator.id);
+                                    try {
+                                      await restoreTransportRecord(
+                                        "operators",
+                                        operator.id,
+                                      );
+                                      await loadOperators();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore operator",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === operator.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/dashboard/operators/${encodeURIComponent(operator.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${operator.name}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                {canManage && operator.id !== "self" && (
+                                  <Link
+                                    href={`/dashboard/operators/${encodeURIComponent(operator.id)}/edit`}
+                                    className="icon-action-btn is-edit"
+                                    title={t("Edit")}
+                                    aria-label={`${t("Edit")} ${operator.name}`}
+                                  >
+                                    <Pencil size={15} aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {canDelete && operator.id !== "self" && (
+                                  <button
+                                    type="button"
+                                    className="icon-action-btn is-danger"
+                                    disabled={bulkDeleting}
+                                    title={t("Delete")}
+                                    aria-label={`${t("Delete")} ${operator.name}`}
+                                    onClick={() =>
+                                      void handleDeleteSingleOperator(operator)
+                                    }
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>

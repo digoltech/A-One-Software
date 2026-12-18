@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { Translate } from "../../i18n/Translate";
 import { localizeText } from "../../i18n/errors";
-import { formatDecimal, useFormattingLocale } from "../../i18n/format-client";
+import {
+  formatDecimal,
+  formatPendingDuration,
+  useFormattingLocale,
+} from "../../i18n/format-client";
 import {
   useConfirmation,
   type ConfirmationOptions,
@@ -122,13 +126,21 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
   const confirm = useConfirmation();
 
   const tabParam = searchParams.get("tab");
+  const dueParam = searchParams.get("due");
   const tab: FinanceTab = normalizeTab(tabParam ?? initialTab);
   const [paymentsPeriodPreset, setPaymentsPeriodPreset] = useState<
     "" | "today" | "week" | "month"
   >("");
   const [paymentsDuePreset, setPaymentsDuePreset] = useState<
     "" | "due" | "paid"
-  >("");
+  >(dueParam === "due" || dueParam === "paid" ? dueParam : "");
+  const [prevDueParam, setPrevDueParam] = useState(dueParam);
+  if (dueParam !== prevDueParam) {
+    setPrevDueParam(dueParam);
+    if (dueParam === "due" || dueParam === "paid") {
+      setPaymentsDuePreset(dueParam);
+    }
+  }
 
   const [overview, setOverview] = useState<FinanceOverviewSummary | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -776,6 +788,16 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             >
               <span className="finance-kpi-label">
                 <Translate text="Pending collections" />
+                {!overviewLoading &&
+                formatPendingDuration(overview?.pendingCollectionsSince) ? (
+                  <span className="finance-kpi-period">
+                    <Translate
+                      text={formatPendingDuration(
+                        overview?.pendingCollectionsSince,
+                      )!}
+                    />
+                  </span>
+                ) : null}
               </span>
               <strong className="finance-kpi-value">
                 {overviewLoading

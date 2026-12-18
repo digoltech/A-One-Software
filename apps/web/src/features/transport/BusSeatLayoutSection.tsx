@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Accessibility,
   Armchair,
@@ -8,6 +8,7 @@ import {
   BedDouble,
   RotateCcw,
   Venus,
+  X,
 } from "lucide-react";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import type {
@@ -61,7 +62,16 @@ export function BusSeatLayoutSection({
   showPatternControls?: boolean;
 }) {
   const t = useTranslations();
-  const [brush, setBrush] = useState<BusSeatRule>("FEMALE");
+  const [activeSeat, setActiveSeat] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeSeat) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActiveSeat(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeSeat]);
 
   const totalCount = Math.min(100, Math.max(1, totalSeats || 1));
   const [leftStr, rightStr] = value.pattern.split("+");
@@ -84,14 +94,13 @@ export function BusSeatLayoutSection({
     ? buildDeckRows(upperCount, leftCols, rightCols, "U", true)
     : [];
 
-  function toggleSeat(code: string) {
+  function applySeatRule(code: string, nextRule: BusSeatRule) {
     if (disabled) return;
-    const current = value.seatRules[code] ?? "ALL";
-    const nextRule: BusSeatRule = current === brush ? "ALL" : brush;
     const nextRules = { ...value.seatRules };
     if (nextRule === "ALL") delete nextRules[code];
     else nextRules[code] = nextRule;
     onChange({ ...value, seatRules: nextRules });
+    setActiveSeat(null);
   }
 
   const femaleSeats = Object.entries(value.seatRules)
@@ -134,7 +143,7 @@ export function BusSeatLayoutSection({
                 ? `${seat.code} · ${t("Unavailable")}`
                 : seat.code
         }
-        onClick={() => toggleSeat(seat.code)}
+        onClick={() => !disabled && setActiveSeat(seat.code)}
       >
         {rule === "FEMALE" ? (
           <Venus size={13} />
@@ -177,39 +186,9 @@ export function BusSeatLayoutSection({
 
       {!disabled && (
         <div className="bus-seat-brush-bar">
-          <div className="bus-seat-brush-group">
-            <span className="bus-seat-brush-label">
-              {t("Tap seat to mark")}:
-            </span>
-            <button
-              type="button"
-              className={`bus-layout-pill ${brush === "FEMALE" ? "is-active" : ""}`}
-              onClick={() => setBrush("FEMALE")}
-            >
-              <Venus size={13} /> {t("Female only")}
-            </button>
-            <button
-              type="button"
-              className={`bus-layout-pill ${brush === "SENIOR" ? "is-active" : ""}`}
-              onClick={() => setBrush("SENIOR")}
-            >
-              <Accessibility size={13} /> {t("Senior citizen")}
-            </button>
-            <button
-              type="button"
-              className={`bus-layout-pill ${brush === "DISABLED" ? "is-active" : ""}`}
-              onClick={() => setBrush("DISABLED")}
-            >
-              <Ban size={13} /> {t("Unavailable")}
-            </button>
-            <button
-              type="button"
-              className={`bus-layout-pill ${brush === "ALL" ? "is-active" : ""}`}
-              onClick={() => setBrush("ALL")}
-            >
-              <Armchair size={13} /> {t("All passengers")}
-            </button>
-          </div>
+          <span className="bus-seat-brush-label">
+            {t("Click any seat to choose its type")}
+          </span>
           {hasRules && (
             <button
               type="button"
@@ -219,6 +198,75 @@ export function BusSeatLayoutSection({
               <RotateCcw size={13} /> {t("Clear rules")}
             </button>
           )}
+        </div>
+      )}
+
+      {activeSeat && !disabled && (
+        <div
+          className="bus-seat-type-backdrop"
+          onClick={() => setActiveSeat(null)}
+        >
+          <div
+            className="bus-seat-type-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bus-seat-type-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="bus-seat-type-head">
+              <strong id="bus-seat-type-title">
+                {t("Seat")} {activeSeat}
+              </strong>
+              <button
+                type="button"
+                className="bus-seat-type-close"
+                aria-label={t("Close")}
+                onClick={() => setActiveSeat(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="bus-seat-type-options">
+              {(
+                [
+                  {
+                    rule: "ALL" as const,
+                    label: "All passengers",
+                    icon: <Armchair size={15} />,
+                  },
+                  {
+                    rule: "FEMALE" as const,
+                    label: "Female only",
+                    icon: <Venus size={15} />,
+                  },
+                  {
+                    rule: "SENIOR" as const,
+                    label: "Senior citizen",
+                    icon: <Accessibility size={15} />,
+                  },
+                  {
+                    rule: "DISABLED" as const,
+                    label: "Unavailable",
+                    icon: <Ban size={15} />,
+                  },
+                ] as const
+              ).map((option) => {
+                const selected =
+                  (value.seatRules[activeSeat] ?? "ALL") === option.rule;
+                return (
+                  <button
+                    key={option.rule}
+                    type="button"
+                    className={`bus-seat-type-option${selected ? " is-selected" : ""}`}
+                    onClick={() => applySeatRule(activeSeat, option.rule)}
+                  >
+                    {option.icon}
+                    <span>{t(option.label)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 

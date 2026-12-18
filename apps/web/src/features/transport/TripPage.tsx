@@ -13,6 +13,11 @@ import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
 
 import "../../styles/transport.css";
 
@@ -34,9 +39,13 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { TripWizard } from "./TripWizard";
 import { TripShareModal } from "./TripShareModal";
+import {
+  QuickCreateFleetModal,
+  type QuickCreateFleetKind,
+} from "./QuickCreateFleetModal";
 import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import {
   useConfirmation,
@@ -51,12 +60,14 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   createTrip,
   createRecurringTrips,
+  deleteTripDraft,
   getBuses,
   getBranches,
   getDrivers,
   getRoutes,
   getTrips,
   getTrip,
+  getTripDrafts,
   restoreTransportRecord,
   previewRecurringTrips,
   updateTrip,
@@ -65,6 +76,7 @@ import {
   type Driver,
   type Route,
   type Trip,
+  type TripDraft,
   type PageResult,
   type RecurringTripInput,
 } from "../auth/services/api-client";
@@ -156,6 +168,8 @@ export function TripPage({
   const t = useTranslations();
   const pageSize = useTablePageSize();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const branchParam = searchParams.get("branchId") ?? "";
   const confirm = useConfirmation();
   const [originalStatus, setOriginalStatus] = useState<string>();
   const [optionsReady, setOptionsReady] = useState(false);
@@ -167,6 +181,8 @@ export function TripPage({
   const [routes, setRoutes] = useState<Route[]>([]);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [quickCreateKind, setQuickCreateKind] =
+    useState<QuickCreateFleetKind | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const { branches: hookBranches, employees } = useAgencyBranchesAndEmployees();
   const [agencies] = useState<{ id: string; name: string }[]>([]);
@@ -174,9 +190,11 @@ export function TripPage({
   const [period, setPeriod] = useState<TripPeriodFilter>("");
   const [status, setStatus] = useState("");
   const [visibility, setVisibility] = useState("active");
+  const [tripDrafts, setTripDrafts] = useState<TripDraft[]>([]);
   const [travelDateFilter, setTravelDateFilter] = useState("");
   const [routeFilter, setRouteFilter] = useState("");
-  const [branchFilter, setBranchFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState(branchParam);
+  const [prevBranchParam, setPrevBranchParam] = useState(branchParam);
   const [employeeFilter, setEmployeeFilter] = useState("");
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -189,6 +207,11 @@ export function TripPage({
   const [sortKey, setSortKey] = useState<TripSortKey | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
+  if (prevBranchParam !== branchParam) {
+    setPrevBranchParam(branchParam);
+    setBranchFilter(branchParam);
+    setPage(1);
+  }
   const [pages, setPages] = useState(initialPage?.meta.totalPages ?? 1);
   const [total, setTotal] = useState(initialPage?.meta.total ?? 0);
   const [activePackageCount, setActivePackageCount] = useState(
@@ -200,7 +223,7 @@ export function TripPage({
   const [loading, setLoading] = useState(initialPage === undefined);
   const [error, setError] = useState(initialError);
   const [message, setMessage] = useState("");
-  const skipInitialLoad = useRef(initialPage !== undefined);
+  const skipInitialLoad = useRef(initialPage !== undefined && !branchParam);
   const [form, setForm] = useState<Record<string, string>>({
     branchId: user?.branchId ?? "",
   });
@@ -221,6 +244,12 @@ export function TripPage({
     setLoading(true);
     setError("");
     try {
+      const draftsList = await getTripDrafts("active").catch(() => []);
+      setTripDrafts(draftsList);
+      if (visibility === "drafts") {
+        setLoading(false);
+        return;
+      }
       const [result, activeSummary] = await Promise.all([
         getTrips({
           page: String(page),
@@ -592,13 +621,15 @@ export function TripPage({
     }
   }, [allPageSelected, somePageSelected]);
   const hasAdvancedFilter = Boolean(
-    visibility !== "active" ||
-    employeeFilter ||
-    travelDateFilter ||
-    routeFilter,
+    employeeFilter || travelDateFilter || routeFilter,
   );
   const hasAnyFilter = Boolean(
-    search || period || status || branchFilter || hasAdvancedFilter,
+    search ||
+    period ||
+    status ||
+    branchFilter ||
+    visibility !== "active" ||
+    hasAdvancedFilter,
   );
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const rangeEnd = Math.min(page * pageSize, total);
@@ -872,12 +903,7 @@ export function TripPage({
                 value={form.busId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    const targetReturn = encodeURIComponent(
-                      `${window.location.pathname}${window.location.search}`,
-                    );
-                    window.location.assign(
-                      `/dashboard/buses/new?returnTo=${targetReturn}`,
-                    );
+                    setQuickCreateKind("bus");
                     return;
                   }
                   update("busId", e.target.value);
@@ -886,6 +912,7 @@ export function TripPage({
                 <option value="">
                   <Translate text={"Select active bus"} />
                 </option>
+                <option value="__add_new__">+ Add new bus</option>
                 {buses
                   .filter(
                     (bus) =>
@@ -901,7 +928,6 @@ export function TripPage({
                       {bus.busNumber} · {bus.registrationNumber}
                     </option>
                   ))}
-                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
             <label>
@@ -910,12 +936,7 @@ export function TripPage({
                 value={form.driverId ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__add_new__") {
-                    const targetReturn = encodeURIComponent(
-                      `${window.location.pathname}${window.location.search}`,
-                    );
-                    window.location.assign(
-                      `/dashboard/drivers/new?returnTo=${targetReturn}`,
-                    );
+                    setQuickCreateKind("driver");
                     return;
                   }
                   update("driverId", e.target.value);
@@ -924,6 +945,7 @@ export function TripPage({
                 <option value="">
                   <Translate text={"Select active driver"} />
                 </option>
+                <option value="__add_new__">+ Add new driver</option>
                 {drivers
                   .filter(
                     (driver) =>
@@ -939,7 +961,6 @@ export function TripPage({
                       {driver.firstName} {driver.lastName}
                     </option>
                   ))}
-                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
             <label>
@@ -1207,6 +1228,17 @@ export function TripPage({
             role="group"
             aria-label="Package filters"
           >
+            <RecordVisibilitySelect
+              ariaLabel="Filter records"
+              className={`trips-dropdown ${visibility !== "active" ? "is-active" : ""}`}
+              value={visibility as RecordVisibility}
+              draftCount={tripDrafts.length}
+              onChange={(next) => {
+                setVisibility(next);
+                setPage(1);
+              }}
+            />
+
             <CustomSelect
               className={`trips-dropdown ${period ? "is-active" : ""}`}
               aria-label={t("Date filter")}
@@ -1272,20 +1304,6 @@ export function TripPage({
 
           {filterDrawerOpen && (
             <div className="trips-advanced-filters">
-              <label>
-                <span>Records</span>
-                <CustomSelect
-                  value={visibility}
-                  onChange={(event) => {
-                    setVisibility(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="active">Active records</option>
-                  <option value="deleted">Deleted records</option>
-                  <option value="all">All records</option>
-                </CustomSelect>
-              </label>
               <label>
                 <span>Staff</span>
                 <CustomSelect
@@ -1420,7 +1438,44 @@ export function TripPage({
           </div>
 
           <div className="trips-table-card">
-            {loading ? (
+            {visibility === "drafts" ? (
+              <DraftsTable
+                rows={tripDrafts.map((d) => {
+                  const rawDraft = (
+                    d.data as {
+                      draft?: {
+                        routeName?: string;
+                        source?: string;
+                        destination?: string;
+                      };
+                    } | null
+                  )?.draft;
+                  const label =
+                    rawDraft?.routeName ||
+                    (rawDraft?.source && rawDraft?.destination
+                      ? `${rawDraft.source} → ${rawDraft.destination}`
+                      : rawDraft?.source || "Untitled tour");
+                  return {
+                    id: d.id,
+                    title: d.tripCode,
+                    subtitle: label,
+                    updatedAt: d.updatedAt ?? "",
+                    resumeHref: `/dashboard/tours/new?draft=${encodeURIComponent(d.id)}`,
+                  };
+                })}
+                columns={{ primary: "Code", secondary: "Route / Title" }}
+                emptyTitle="No tour drafts"
+                emptyDescription="Unfinished tour packages you leave before saving will appear here."
+                emptyIcon={<MapPin size={24} aria-hidden="true" />}
+                tableClassName="trips-table"
+                scrollClassName="trips-table-scroll"
+                emptyClassName="trips-empty"
+                onDeleteDrafts={async (ids) => {
+                  await Promise.all(ids.map((id) => deleteTripDraft(id)));
+                  await load();
+                }}
+              />
+            ) : loading ? (
               <div className="trips-loading" role="status">
                 <LoaderCircle size={18} className="spin" aria-hidden="true" />
                 <span>Loading tour packages…</span>
@@ -1875,6 +1930,30 @@ export function TripPage({
       )}
       {shareTrip && (
         <TripShareModal trip={shareTrip} onClose={() => setShareTrip(null)} />
+      )}
+      {quickCreateKind && (
+        <QuickCreateFleetModal
+          kind={quickCreateKind}
+          onClose={() => setQuickCreateKind(null)}
+          onBusCreated={async (created) => {
+            try {
+              const res = await getBuses({ limit: "100" });
+              setBuses(res.data);
+            } catch {
+              // Keep existing buses if refresh fails
+            }
+            update("busId", created.id);
+          }}
+          onDriverCreated={async (created) => {
+            try {
+              const res = await getDrivers({ limit: "100" });
+              setDrivers(res.data);
+            } catch {
+              // Keep existing drivers if refresh fails
+            }
+            update("driverId", created.id);
+          }}
+        />
       )}
       {mode !== "list" && !can(editingId ? "update" : "create") && (
         <div className="state-message">

@@ -47,6 +47,14 @@ type Input = {
 function fail(statusCode: number, code: string, message: string): never {
   throw Object.assign(new Error(message), { statusCode, code });
 }
+function canManageSettlement(context: AuthContext) {
+  return (
+    ["SUPER_ADMIN", "ADMIN", "AGENCY_ADMIN"].includes(context.role) &&
+    context.roleScope !== "BRANCH" &&
+    (context.role === "SUPER_ADMIN" ||
+      context.permissions.includes("finance:settlement"))
+  );
+}
 const cents = (value: number | string | Prisma.Decimal) =>
   Math.round(Number(value) * 100);
 const money = (value: number) => value / 100;
@@ -317,11 +325,8 @@ export async function preview(
     "payoutAmount" | "method" | "reference" | "idempotencyKey"
   >,
 ) {
-  if (
-    !["ADMIN", "AGENCY_ADMIN", "BRANCH_ADMIN"].includes(context.role) ||
-    !context.permissions.includes("finance:settlement")
-  )
-    fail(403, "FORBIDDEN", "Only finance admins can preview settlement");
+  if (!canManageSettlement(context))
+    fail(403, "FORBIDDEN", "Only main agency admins can preview settlement");
   const s = scope(context, input);
   const agent = await prisma.user.findFirst({
     where: { id: input.agentId },
@@ -405,11 +410,8 @@ export async function preview(
 }
 
 export async function settle(context: AuthContext, input: Input) {
-  if (
-    !["ADMIN", "AGENCY_ADMIN", "BRANCH_ADMIN"].includes(context.role) ||
-    !context.permissions.includes("finance:settlement")
-  )
-    fail(403, "FORBIDDEN", "Only finance admins can settle commission");
+  if (!canManageSettlement(context))
+    fail(403, "FORBIDDEN", "Only main agency admins can settle commission");
   const s = scope(context, input);
   if (!input.from || !input.to || input.from > input.to)
     fail(400, "INVALID_PERIOD", "Choose a valid date range");

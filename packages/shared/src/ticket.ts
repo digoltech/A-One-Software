@@ -850,7 +850,7 @@ function renderReceiptMarkup(
     `<table class="rcpt-field-tbl" role="presentation"><tr><td class="rcpt-field-lbl">${e(labelText)}</td><td class="rcpt-field-val"><div class="rcpt-field-line">${valueText ? e(valueText) : "&nbsp;"}</div></td></tr></table>`;
 
   const styles = `<style>${standalone ? "" : "@media print{"}
-.rcpt-sheet{font-family:Arial,Helvetica,'Noto Sans Gujarati','Noto Sans Devanagari',sans-serif;color:#111827;background:#fff;width:100%;box-sizing:border-box;font-size:11px;line-height:1.4}
+.rcpt-sheet{:Arial,Helvetica,'Noto Sans Gujarati','Noto Sans Devanagari',sans-serif;color:#111827;background:#fff;width:100%;box-sizing:border-box;font-size:11px;line-height:1.4}
 .rcpt-sheet+.rcpt-sheet{margin-top:18px}
 @media print{.rcpt-sheet{page-break-after:always;break-after:page}.rcpt-sheet:last-child{page-break-after:auto;break-after:auto}.rcpt-sheet+.rcpt-sheet{margin-top:0}}
 .rcpt-sheet *{box-sizing:border-box}

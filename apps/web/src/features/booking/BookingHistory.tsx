@@ -45,12 +45,23 @@ import { Badge } from "../../ui/Badge";
 import {
   getBookingByPnr,
   getBookings,
+  restoreBooking,
   type BookingRecord,
 } from "../auth/services/api-client";
 import {
   cancelBookingFinance,
   deleteBooking,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteLocalBookingDraft,
+  loadLocalBookingDrafts,
+  type SavedBookingDraft,
+} from "./booking-drafts";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 import { BookingShareModal } from "./BookingShareModal";
 
@@ -79,6 +90,30 @@ function formatShortDate(dateValue: string, locale: string) {
     month: "short",
     timeZone: "UTC",
   });
+}
+
+const PAYMENT_MODE_LABELS: Record<string, string> = {
+  CASH: "Cash",
+  UPI: "UPI",
+  BANK_TRANSFER: "Bank",
+  CARD: "Card",
+  CHEQUE: "Cheque",
+  OTHER: "Other",
+};
+
+function paymentMethodsLabel(payments?: BookingRecord["payments"]): string {
+  return Array.from(
+    new Set(
+      (payments ?? [])
+        .map((p) => {
+          const code = p.method?.toUpperCase() ?? "";
+          return code
+            ? (PAYMENT_MODE_LABELS[code] ?? code.replaceAll("_", " "))
+            : "";
+        })
+        .filter(Boolean),
+    ),
+  ).join(", ");
 }
 
 function packageLabel(row: BookingRecord) {
@@ -137,6 +172,9 @@ export function BookingHistory({
   const [date, setDate] = useState("");
   const [period, setPeriod] = useState<PeriodFilter>("");
   const [status, setStatus] = useState(initialStatus);
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [bookingDrafts, setBookingDrafts] = useState<SavedBookingDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [branchFilter, setBranchFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -220,6 +258,11 @@ export function BookingHistory({
   }
 
   const load = useCallback(async () => {
+    setBookingDrafts(loadLocalBookingDrafts());
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -234,6 +277,7 @@ export function BookingHistory({
         ...(status ? { status } : {}),
         ...(branchFilter ? { branchId: branchFilter } : {}),
         ...(employeeFilter ? { employee: employeeFilter } : {}),
+        visibility,
       });
       setRows(result.data);
       setPages(result.meta.totalPages);
@@ -267,6 +311,7 @@ export function BookingHistory({
     selectedTripId,
     status,
     tripCode,
+    visibility,
   ]);
 
   async function cancelSelected(
@@ -369,6 +414,12 @@ export function BookingHistory({
           values: exportData.map(
             (item) =>
               `${item.currency} ${formatDecimal(Number(item.totalAmount))}`,
+          ),
+        },
+        {
+          header: "Payment mode",
+          values: exportData.map(
+            (item) => paymentMethodsLabel(item.payments) || "—",
           ),
         },
         {
@@ -936,6 +987,17 @@ export function BookingHistory({
       </div>
 
       <div className="tickets-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="tickets-dropdown"
+          value={visibility}
+          draftCount={bookingDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label="Filter by date"
           className="tickets-dropdown"
@@ -1152,7 +1214,25 @@ export function BookingHistory({
       )}
 
       <div className="tickets-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={bookingDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.customerLabel,
+              subtitle: `${draft.packageName} · ${formatShortDate(draft.travelDate, locale)} (${draft.stepLabel})`,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/bookings/new?draft=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Customer", secondary: "Tour package" }}
+            emptyTitle="No booking drafts"
+            emptyDescription="Unfinished bookings you leave before confirming will appear here."
+            emptyIcon={<Ticket size={24} aria-hidden="true" />}
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteLocalBookingDraft(id);
+              setBookingDrafts(loadLocalBookingDrafts());
+            }}
+          />
+        ) : loading ? (
           <div className="tickets-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>Loading bookings…</span>
@@ -1333,7 +1413,14 @@ export function BookingHistory({
                           {passengersSummary(row)}
                         </td>
                         <td className="tickets-cell-amount">
-                          ₹{Number(row.totalAmount).toLocaleString(locale)}
+                          <div>
+                            ₹{Number(row.totalAmount).toLocaleString(locale)}
+                          </div>
+                          {paymentMethodsLabel(row.payments) && (
+                            <div className="tickets-cell-paymode">
+                              {paymentMethodsLabel(row.payments)}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <RecordOwnershipCell
@@ -1343,7 +1430,11 @@ export function BookingHistory({
                           />
                         </td>
                         <td className="tickets-cell-status">
-                          {hasCancelRequest ? (
+                          {row.deletedAt ? (
+                            <span className="ticket-status is-cancelled">
+                              Deleted
+                            </span>
+                          ) : hasCancelRequest ? (
                             <span className="ticket-status is-cancel-req">
                               Cancel request
                             </span>
@@ -1363,14 +1454,41 @@ export function BookingHistory({
                           )}
                         </td>
                         <td className="tickets-cell-action">
-                          <Link
-                            prefetch={false}
-                            href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                            className="tickets-view-btn"
-                            aria-label={`View ticket ${row.pnr}`}
-                          >
-                            View
-                          </Link>
+                          {row.deletedAt ? (
+                            <button
+                              type="button"
+                              className="tickets-view-btn"
+                              disabled={restoringId === row.id}
+                              onClick={async () => {
+                                setRestoringId(row.id);
+                                try {
+                                  await restoreBooking(row.id);
+                                  await load();
+                                } catch (cause) {
+                                  setError(
+                                    cause instanceof Error
+                                      ? cause.message
+                                      : "Unable to restore booking",
+                                  );
+                                } finally {
+                                  setRestoringId(null);
+                                }
+                              }}
+                            >
+                              {restoringId === row.id
+                                ? "Restoring…"
+                                : "Restore"}
+                            </button>
+                          ) : (
+                            <Link
+                              prefetch={false}
+                              href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                              className="tickets-view-btn"
+                              aria-label={`View ticket ${row.pnr}`}
+                            >
+                              View
+                            </Link>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1422,6 +1540,9 @@ export function BookingHistory({
                         <span>Amount</span>
                         <strong>
                           ₹{Number(row.totalAmount).toLocaleString(locale)}
+                          {paymentMethodsLabel(row.payments)
+                            ? ` · ${paymentMethodsLabel(row.payments)}`
+                            : ""}
                         </strong>
                       </div>
                       <div className="tickets-mobile-kv">

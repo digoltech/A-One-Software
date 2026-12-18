@@ -777,12 +777,18 @@ export function TourBookingFlow({
     const activeDiscounts = matchedCoupon
       ? [matchedCoupon]
       : tripDiscounts.filter((price) => price.audience !== "CUSTOM");
-    const seatFares = fares.filter(
-      (_, index) => passengerSlots[index]?.key !== "infant",
-    );
+    const adultFares = fares.filter((_, index) => {
+      if (passengerSlots[index]?.key === "infant") return false;
+      const enteredAge = passengers[index]?.age;
+      const resolvedAge =
+        typeof enteredAge === "number" && !Number.isNaN(enteredAge)
+          ? enteredAge
+          : (passengerSlots[index]?.defaultAge ?? 28);
+      return resolvedAge > 12;
+    });
     const couplePairs: number[] = [];
-    for (let i = 0; i + 1 < seatFares.length; i += 2) {
-      couplePairs.push(seatFares[i] + seatFares[i + 1]);
+    for (let i = 0; i + 1 < adultFares.length; i += 2) {
+      couplePairs.push(adultFares[i] + adultFares[i + 1]);
     }
     const rawPkgDiscount =
       Math.round(
@@ -2385,6 +2391,34 @@ export function TourBookingFlow({
                         ₹{selectedPlan ? base.toLocaleString("en-IN") : "0"}
                       </strong>
                     </div>
+                    {selectedPlan && ageCounts.adult > 0 && (
+                      <div className="places-summary-line">
+                        <span>
+                          Adult ({ageCounts.adult} × ₹
+                          {selectedPlanUnitFare.toLocaleString("en-IN")})
+                        </span>
+                        <strong>
+                          ₹
+                          {(
+                            ageCounts.adult * selectedPlanUnitFare
+                          ).toLocaleString("en-IN")}
+                        </strong>
+                      </div>
+                    )}
+                    {selectedPlan && ageCounts.child > 0 && (
+                      <div className="places-summary-line">
+                        <span>
+                          Child ({ageCounts.child} × ₹
+                          {selectedPlanUnitFare.toLocaleString("en-IN")})
+                        </span>
+                        <strong>
+                          ₹
+                          {(
+                            ageCounts.child * selectedPlanUnitFare
+                          ).toLocaleString("en-IN")}
+                        </strong>
+                      </div>
+                    )}
                     {ageCounts.infant > 0 && (
                       <div className="places-summary-line is-saving">
                         <span>Below 5 yrs ({ageCounts.infant} · no seat)</span>
@@ -2902,6 +2936,34 @@ export function TourBookingFlow({
                     ₹{selectedPlan ? base.toLocaleString("en-IN") : "0"}
                   </strong>
                 </div>
+                {selectedPlan && ageCounts.adult > 0 && (
+                  <div className="places-summary-line">
+                    <span>
+                      Adult ({ageCounts.adult} × ₹
+                      {selectedPlanUnitFare.toLocaleString("en-IN")})
+                    </span>
+                    <strong>
+                      ₹
+                      {(ageCounts.adult * selectedPlanUnitFare).toLocaleString(
+                        "en-IN",
+                      )}
+                    </strong>
+                  </div>
+                )}
+                {selectedPlan && ageCounts.child > 0 && (
+                  <div className="places-summary-line">
+                    <span>
+                      Child ({ageCounts.child} × ₹
+                      {selectedPlanUnitFare.toLocaleString("en-IN")})
+                    </span>
+                    <strong>
+                      ₹
+                      {(ageCounts.child * selectedPlanUnitFare).toLocaleString(
+                        "en-IN",
+                      )}
+                    </strong>
+                  </div>
+                )}
                 {ageCounts.infant > 0 && (
                   <div className="places-summary-line is-saving">
                     <span>Below 5 yrs ({ageCounts.infant} · no seat)</span>

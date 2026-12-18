@@ -454,15 +454,15 @@ export function DuplicateTripDialog({
                       update("routeId", event.target.value);
                     }}
                   >
+                    {(user?.role === "SUPER_ADMIN" ||
+                      user?.permissions.includes("route:create")) && (
+                      <QuickAddOption resource="route" />
+                    )}
                     {routes.map((route) => (
                       <option key={route.id} value={route.id}>
                         {route.name} · {route.source} → {route.destination}
                       </option>
                     ))}
-                    {(user?.role === "SUPER_ADMIN" ||
-                      user?.permissions.includes("route:create")) && (
-                      <QuickAddOption resource="route" />
-                    )}
                   </CustomSelect>
                 </label>
                 <BranchMultiSelect
@@ -533,6 +533,10 @@ export function DuplicateTripDialog({
                     }}
                   >
                     <option value="">Assign later</option>
+                    {(user?.role === "SUPER_ADMIN" ||
+                      user?.permissions.includes("bus:create")) && (
+                      <QuickAddOption resource="bus" />
+                    )}
                     {buses
                       .filter(
                         (bus) =>
@@ -545,10 +549,6 @@ export function DuplicateTripDialog({
                           {bus.busNumber}
                         </option>
                       ))}
-                    {(user?.role === "SUPER_ADMIN" ||
-                      user?.permissions.includes("bus:create")) && (
-                      <QuickAddOption resource="bus" />
-                    )}
                   </CustomSelect>
                 </label>
                 <label>
@@ -564,6 +564,10 @@ export function DuplicateTripDialog({
                     }}
                   >
                     <option value="">Assign later</option>
+                    {(user?.role === "SUPER_ADMIN" ||
+                      user?.permissions.includes("driver:create")) && (
+                      <QuickAddOption resource="driver" />
+                    )}
                     {drivers
                       .filter(
                         (driver) =>
@@ -576,10 +580,6 @@ export function DuplicateTripDialog({
                           {driver.firstName} {driver.lastName}
                         </option>
                       ))}
-                    {(user?.role === "SUPER_ADMIN" ||
-                      user?.permissions.includes("driver:create")) && (
-                      <QuickAddOption resource="driver" />
-                    )}
                   </CustomSelect>
                 </label>
               </div>

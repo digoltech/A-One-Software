@@ -10,6 +10,12 @@ import {
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
+import {
+  deletionData,
+  restoreData,
+  visibilityWhere,
+  type Visibility,
+} from "./soft-delete.service.js";
 import { City, State } from "country-state-city";
 
 type Err = Error & { statusCode?: number; code?: string };
@@ -185,7 +191,7 @@ export async function searchTrips(
   const tripIds = availableTrips.map((trip) => trip.id);
   const [tourBookings, tourHeld] = await Promise.all([
     prisma.booking.findMany({
-      where: { tripId: { in: tripIds }, status: "CONFIRMED" },
+      where: { tripId: { in: tripIds }, status: "CONFIRMED", deletedAt: null },
       select: { tripId: true, _count: { select: { passengers: true } } },
     }),
     prisma.tourHold.findMany({
@@ -271,8 +277,8 @@ export async function updateDiscountCap(
 
 export async function getBookingByPnr(context: AuthContext, pnr: string) {
   const [booking, companyProfile] = await Promise.all([
-    prisma.booking.findUnique({
-      where: { pnr: pnr.toUpperCase() },
+    prisma.booking.findFirst({
+      where: { pnr: pnr.toUpperCase(), deletedAt: null },
       include: {
         payments: {
           select: {
@@ -459,6 +465,7 @@ export async function listBookings(
     sortOrder?: "asc" | "desc";
     branchId?: string;
     employee?: string;
+    visibility?: Visibility;
   },
 ) {
   const page = Math.max(1, query.page);
@@ -491,9 +498,12 @@ export async function listBookings(
       : {}),
   };
 
-  const baseScope: Prisma.BookingWhereInput = isBranchScoped(context)
-    ? { branchId: context.branchId ?? "__missing__" }
-    : {};
+  const baseScope: Prisma.BookingWhereInput = {
+    ...visibilityWhere(query.visibility),
+    ...(isBranchScoped(context)
+      ? { branchId: context.branchId ?? "__missing__" }
+      : {}),
+  };
   const createdRange = query.period
     ? bookingPeriodRange(query.period)
     : undefined;
@@ -628,7 +638,7 @@ export async function listBookings(
       },
     },
     cancellationRequest: true,
-    payments: { select: { amount: true } },
+    payments: { select: { amount: true, method: true } },
   } satisfies Prisma.BookingInclude;
 
   const isDueFilter = query.status === "PAYMENT_DUE";
@@ -839,9 +849,12 @@ export async function getBookingDashboardSummary(context: AuthContext) {
   );
   const endOfDay = new Date(startOfDay);
   endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
-  const scope: Prisma.BookingWhereInput = isBranchScoped(context)
-    ? { branchId: context.branchId ?? "__missing__" }
-    : {};
+  const scope: Prisma.BookingWhereInput = {
+    deletedAt: null,
+    ...(isBranchScoped(context)
+      ? { branchId: context.branchId ?? "__missing__" }
+      : {}),
+  };
   const todayWhere: Prisma.BookingWhereInput = {
     ...scope,
     createdAt: { gte: startOfDay, lt: endOfDay },
@@ -935,6 +948,7 @@ export async function getBookingDashboardSummary(context: AuthContext) {
   ]);
 
   let pendingCollection = 0;
+  let oldestPendingAt: number | null = null;
   const pendingCustomers = new Set<string>();
   const bookedByTrip = new Map<string, number>();
   const recentTodayBookings: {
@@ -967,6 +981,15 @@ export async function getBookingDashboardSummary(context: AuthContext) {
         pendingCollection += due;
         const phone = row.passengers?.[0]?.phone?.trim();
         pendingCustomers.add(phone || row.id);
+        if (row.createdAt) {
+          const createdMs = new Date(row.createdAt).getTime();
+          if (
+            !Number.isNaN(createdMs) &&
+            (oldestPendingAt === null || createdMs < oldestPendingAt)
+          ) {
+            oldestPendingAt = createdMs;
+          }
+        }
       }
     }
 
@@ -1023,6 +1046,8 @@ export async function getBookingDashboardSummary(context: AuthContext) {
     activeBranchName: activeBranch?.name ?? null,
     pendingCollection: Math.round(pendingCollection),
     pendingCollectionCustomers: pendingCustomers.size,
+    pendingCollectionSince:
+      oldestPendingAt !== null ? new Date(oldestPendingAt).toISOString() : null,
     pendingCancellations,
     recentTodayBookings,
     upcomingPackages,
@@ -1030,8 +1055,8 @@ export async function getBookingDashboardSummary(context: AuthContext) {
 }
 
 export async function deleteBooking(context: AuthContext, bookingId: string) {
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
+  const booking = await prisma.booking.findFirst({
+    where: { id: bookingId, deletedAt: null },
     select: {
       id: true,
       pnr: true,
@@ -1043,17 +1068,10 @@ export async function deleteBooking(context: AuthContext, bookingId: string) {
   assertAccess(context, undefined, booking.branchId);
 
   await prisma.$transaction(async (tx) => {
-    await tx.commissionSettlementBooking.deleteMany({ where: { bookingId } });
-    await tx.financeLedger.deleteMany({ where: { bookingId } });
-    await tx.agentCommission.deleteMany({ where: { bookingId } });
-    await tx.bookingCancellation.deleteMany({ where: { bookingId } });
-    await tx.refundRecord.deleteMany({ where: { bookingId } });
-    await tx.paymentRecord.deleteMany({ where: { bookingId } });
-    await tx.notification.updateMany({
-      where: { bookingId },
-      data: { bookingId: null },
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: deletionData(),
     });
-    await tx.booking.delete({ where: { id: bookingId } });
     await tx.auditLog.create({
       data: {
         branchId: booking.branchId,
@@ -1067,4 +1085,37 @@ export async function deleteBooking(context: AuthContext, bookingId: string) {
   });
 
   return { id: booking.id, pnr: booking.pnr, deleted: true };
+}
+
+export async function restoreBooking(context: AuthContext, bookingId: string) {
+  const booking = await prisma.booking.findFirst({
+    where: { id: bookingId, deletedAt: { not: null } },
+    select: {
+      id: true,
+      pnr: true,
+      status: true,
+      branchId: true,
+    },
+  });
+  if (!booking) fail(404, "NOT_FOUND", "Deleted booking not found");
+  assertAccess(context, undefined, booking.branchId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: restoreData(),
+    });
+    await tx.auditLog.create({
+      data: {
+        branchId: booking.branchId,
+        actorId: context.userId,
+        action: "BOOKING_RESTORED",
+        entityType: "Booking",
+        entityId: bookingId,
+        details: { pnr: booking.pnr, status: booking.status },
+      },
+    });
+  });
+
+  return { restored: true, id: bookingId };
 }

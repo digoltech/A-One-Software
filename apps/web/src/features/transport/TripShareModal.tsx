@@ -16,7 +16,7 @@ import {
   formatTripWhatsAppMessage,
   getWhatsAppShareUrl,
 } from "../../utils/whatsapp";
-import { createTripBrochurePdf } from "./TripBrochure";
+import { downloadPublicBrochurePdf } from "./brochure-export";
 import { copyToClipboard } from "../../utils/clipboard";
 import "../../styles/share-modal.css";
 
@@ -28,9 +28,10 @@ type TripShareModalProps = {
 
 export function TripShareModal({
   trip,
-  agencyName = "Traos Transport",
+  agencyName: _agencyName = "Traos Transport",
   onClose,
 }: TripShareModalProps) {
+  void _agencyName;
   const [recipientPhone, setRecipientPhone] = useState("");
   const [message, setMessage] = useState("");
   const [copiedText, setCopiedText] = useState(false);
@@ -91,42 +92,12 @@ export function TripShareModal({
     }
   };
 
-  const handlePdfAction = async (action: "download" | "preview") => {
+  const handleDownloadPdf = async () => {
     if (brochureBusy || !trip) return;
     setBrochureBusy(true);
     setBrochureError("");
     try {
-      const pdf = await createTripBrochurePdf({
-        type: "TOUR",
-        agencyName,
-        tripCode: trip.tripCode,
-        routeName: trip.route?.name || "Tour package",
-        source: trip.route?.source || "Origin",
-        destination: trip.route?.destination || "Destination",
-        travelDate: trip.travelDate,
-        returnDate: trip.returnDate || undefined,
-        durationDays: trip.durationDays,
-        capacity: trip.capacity,
-        itinerary: (trip.itinerary ?? []).map((stop) => ({
-          kind: stop.kind ?? undefined,
-          title: stop.title ?? undefined,
-          place: stop.place ?? undefined,
-          dayNumber: stop.dayNumber,
-          visitDate: stop.visitDate ?? undefined,
-          arrivalTime: stop.arrivalTime ?? undefined,
-          departureTime: stop.departureTime ?? undefined,
-          overnight: stop.overnight ?? undefined,
-          notes: stop.notes ?? undefined,
-        })),
-        prices: trip.prices ?? [],
-      });
-
-      if (action === "download") {
-        pdf.save(`${trip.tripCode}-brochure.pdf`);
-      } else {
-        const pdfUrl = URL.createObjectURL(pdf.output("blob"));
-        window.open(pdfUrl, "_blank");
-      }
+      await downloadPublicBrochurePdf(trip.tripCode || trip.id);
     } catch (cause) {
       setBrochureError(
         cause instanceof Error
@@ -298,7 +269,7 @@ export function TripShareModal({
             <button
               type="button"
               disabled={brochureBusy}
-              onClick={() => void handlePdfAction("download")}
+              onClick={() => void handleDownloadPdf()}
               title="Download print-ready PDF brochure"
             >
               <Download size={15} />
@@ -307,9 +278,11 @@ export function TripShareModal({
 
             <button
               type="button"
-              disabled={brochureBusy}
-              onClick={() => void handlePdfAction("preview")}
-              title="Preview PDF brochure in a new tab"
+              disabled={!publicUrl}
+              onClick={() =>
+                window.open(publicUrl, "_blank", "noopener,noreferrer")
+              }
+              title="Open tour brochure in a new tab"
             >
               <Eye size={15} />
               Preview PDF

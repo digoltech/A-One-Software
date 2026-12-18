@@ -718,6 +718,80 @@
   cursor: pointer;
 }
 
+.routes-city-location-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.routes-stops-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.routes-add-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #e6dad7;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #181414;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.routes-add-stop-btn:hover {
+  background: #faf6f5;
+  border-color: #d71921;
+  color: #d71921;
+}
+
+.routes-stops-list {
+  display: grid;
+  gap: 10px;
+}
+
+.routes-stop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.routes-remove-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 44px;
+  border: 1px solid #e6dad7;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #786a67;
+  cursor: pointer;
+}
+
+.routes-remove-stop-btn:hover {
+  border-color: #d71921;
+  color: #d71921;
+  background: #fff5f5;
+}
+
+@media (max-width: 720px) {
+  .routes-city-location-row,
+  .routes-stop-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .routes-editor-actions {
   display: flex;
   flex-wrap: wrap;

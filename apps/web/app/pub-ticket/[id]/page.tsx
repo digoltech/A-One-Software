@@ -476,6 +476,34 @@ export default function PublicTicketSharePage({
                     })}
                   </span>
                 </div>
+                {(() => {
+                  const labels: Record<string, string> = {
+                    CASH: "Cash",
+                    UPI: "UPI",
+                    BANK_TRANSFER: "Bank",
+                    CARD: "Card",
+                    CHEQUE: "Cheque",
+                    OTHER: "Other",
+                  };
+                  const modes = Array.from(
+                    new Set(
+                      (booking.payments ?? [])
+                        .map((p) => {
+                          const code = p.method?.toUpperCase() ?? "";
+                          return code
+                            ? (labels[code] ?? code.replaceAll("_", " "))
+                            : "";
+                        })
+                        .filter(Boolean),
+                    ),
+                  ).join(", ");
+                  return modes ? (
+                    <div className="public-fare-row">
+                      <span>Payment mode</span>
+                      <span>{modes}</span>
+                    </div>
+                  ) : null;
+                })()}
               </div>
             </div>
           </section>

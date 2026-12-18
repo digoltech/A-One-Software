@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, FileCheck2, Upload } from "lucide-react";
 import {
   createDriver,
   getBuses,
   getDriver,
+  getOperators,
   getTrips,
   updateBus,
   updateDriver,
   updateTrip,
   type Bus,
+  type Operator,
   type Trip,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
@@ -27,28 +29,65 @@ import {
 import "../../styles/fleet-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { AddOperatorModal } from "./AddOperatorModal";
+import { isValidLicenseNumber } from "@traos/shared";
+import {
+  deleteEntityDraft,
+  getEntityDraft,
+  useAutoSaveEntityDraft,
+} from "../../ui/entity-drafts";
 
 export function FleetDriverForm({
   driverId,
   initialOperatorId,
   returnTo,
+  onCreated,
+  onCancel,
 }: {
   driverId?: string;
   initialOperatorId?: string;
   returnTo?: string;
+  onCreated?: (driver: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  }) => void;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const draftId = searchParams.get("draftId") ?? undefined;
+  const savedRef = useRef(false);
   const t = useTranslations();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
+  const initialDraft =
+    !driverId && !onCancel && draftId
+      ? getEntityDraft<{
+          name?: string;
+          phone?: string;
+          licenseNumber?: string;
+          licenseExpiry?: string;
+          branchId?: string;
+          operatorId?: string;
+        }>("drivers", draftId)?.data
+      : undefined;
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [licenseNumber, setLicenseNumber] = useState("");
-  const [licenseExpiry, setLicenseExpiry] = useState("");
+  const [name, setName] = useState(initialDraft?.name ?? "");
+  const [phone, setPhone] = useState(initialDraft?.phone ?? "");
+  const [licenseNumber, setLicenseNumber] = useState(
+    initialDraft?.licenseNumber ?? "",
+  );
+  const [licenseExpiry, setLicenseExpiry] = useState(
+    initialDraft?.licenseExpiry ?? "",
+  );
   const [licensePhotoName, setLicensePhotoName] = useState("");
-  const [branchId, setBranchId] = useState("");
-  const [operatorId, setOperatorId] = useState(initialOperatorId ?? "");
+  const [branchId, setBranchId] = useState(initialDraft?.branchId ?? "");
+  const [operatorId, setOperatorId] = useState(
+    initialOperatorId ?? initialDraft?.operatorId ?? "",
+  );
+  const [operators, setOperators] = useState<Operator[]>([]);
+  const [addOperatorOpen, setAddOperatorOpen] = useState(false);
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [buses, setBuses] = useState<Bus[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -59,6 +98,51 @@ export function FleetDriverForm({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useAutoSaveEntityDraft({
+    resource: "drivers",
+    draftId,
+    enabled: !driverId && !onCancel,
+    savedRef,
+    getDraft: () => {
+      if (!name.trim() && !phone.trim() && !licenseNumber.trim()) {
+        return null;
+      }
+      return {
+        title: name.trim() || phone.trim() || "Untitled driver",
+        subtitle: phone.trim() || licenseNumber.trim() || undefined,
+        data: {
+          name,
+          phone,
+          licenseNumber,
+          licenseExpiry,
+          branchId,
+          operatorId,
+        },
+      };
+    },
+  });
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
+
+  useEffect(() => {
+    let active = true;
+    void getOperators({ limit: "100", status: "ACTIVE" })
+      .then((res) => {
+        if (active) setOperators(res.data);
+      })
+      .catch(() => {
+        // Non-fatal.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!driverId) return;
@@ -130,8 +214,10 @@ export function FleetDriverForm({
       setError(t("Enter a valid phone number."));
       return;
     }
-    if (licenseNumber.trim().length < 2) {
-      setError(t("Enter a valid license number."));
+    if (!isValidLicenseNumber(licenseNumber)) {
+      setError(
+        t("Enter a valid driving licence number (e.g. GJ01 20200012345)."),
+      );
       return;
     }
     if (!effectiveBranchId) {
@@ -177,6 +263,13 @@ export function FleetDriverForm({
         }
       }
 
+      savedRef.current = true;
+      deleteEntityDraft("drivers", draftId);
+      if (onCreated) {
+        onCreated(saved);
+        return;
+      }
+
       if (safeReturnTo) {
         try {
           sessionStorage.setItem("aone_trip_wizard_created_driver", saved.id);
@@ -199,25 +292,31 @@ export function FleetDriverForm({
 
   return (
     <div className="fleet-editor-shell">
-      <div className="fleet-header-row">
-        <div className="fleet-title-wrap">
-          <Link
-            href={backHref}
-            className="fleet-back-circle"
-            aria-label={t("Back to list")}
-          >
-            <ArrowLeft size={18} aria-hidden="true" />
-          </Link>
-          <div className="fleet-title-group">
-            <h1>{driverId ? t("Edit driver") : t("New driver")}</h1>
-            <p className="fleet-subtitle">{t("Fill in details")}</p>
+      {!onCancel && (
+        <div className="fleet-header-row">
+          <div className="fleet-title-wrap">
+            <Link
+              href={backHref}
+              className="fleet-back-circle"
+              aria-label={t("Back to list")}
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+            </Link>
+            <div className="fleet-title-group">
+              <h1>{driverId ? t("Edit driver") : t("New driver")}</h1>
+              <p className="fleet-subtitle">{t("Fill in details")}</p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       <form onSubmit={submit} className="fleet-editor-card">
         {error && (
-          <div className="state-message state-error" role="alert">
+          <div
+            ref={errorRef}
+            className="state-message state-error"
+            role="alert"
+          >
             {error}
           </div>
         )}
@@ -301,6 +400,31 @@ export function FleetDriverForm({
             </div>
           </label>
 
+          <label className="fleet-editor-field is-full">
+            <span className="fleet-field-caption">
+              {t("Operator")} ({t("optional")})
+            </span>
+            <CustomSelect
+              className="fleet-editor-select"
+              value={operatorId}
+              onChange={(event) => {
+                if (event.target.value === "__add_new__") {
+                  setAddOperatorOpen(true);
+                  return;
+                }
+                setOperatorId(event.target.value);
+              }}
+            >
+              <option value="">{t("Self (Agency owned)")}</option>
+              <option value="__add_new__">+ Add new operator</option>
+              {operators.map((op) => (
+                <option key={op.id} value={op.id}>
+                  {op.name}
+                </option>
+              ))}
+            </CustomSelect>
+          </label>
+
           {driverId && (
             <>
               <label className="fleet-editor-field">
@@ -355,6 +479,9 @@ export function FleetDriverForm({
           )}
 
           <div className="fleet-editor-field is-full">
+            <span className="fleet-field-caption">
+              {t("License photo")} ({t("optional")})
+            </span>
             <label className="fleet-upload-zone">
               <input
                 type="file"
@@ -372,7 +499,9 @@ export function FleetDriverForm({
               ) : (
                 <>
                   <Upload size={22} aria-hidden="true" />
-                  <span>{t("Upload license photo")}</span>
+                  <span>
+                    {t("Upload license photo")} ({t("optional")})
+                  </span>
                 </>
               )}
             </label>
@@ -384,11 +513,36 @@ export function FleetDriverForm({
             <Check size={16} aria-hidden="true" />
             <span>{busy ? t("Loading…") : t("Save")}</span>
           </button>
-          <Link href={backHref} className="fleet-cancel-pill">
-            {t("Cancel")}
-          </Link>
+          {onCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="fleet-cancel-pill"
+            >
+              {t("Cancel")}
+            </button>
+          ) : (
+            <Link href={backHref} className="fleet-cancel-pill">
+              {t("Cancel")}
+            </Link>
+          )}
         </div>
       </form>
+      {addOperatorOpen && (
+        <AddOperatorModal
+          initialAgencyId={user?.agencyId ?? ""}
+          onClose={() => setAddOperatorOpen(false)}
+          onCreated={(created) => {
+            setOperators((prev) =>
+              prev.some((op) => op.id === created.id)
+                ? prev
+                : [...prev, created],
+            );
+            setOperatorId(created.id);
+            setAddOperatorOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

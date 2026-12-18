@@ -1890,7 +1890,7 @@ export function BusProfile({ id }: { id: string }) {
                       </strong>
                     </div>
                     <div className="bus-detail-kv">
-                      <span>{t("Make")}</span>
+                      <span>{t("Brand name")}</span>
                       <strong>{bus.make || "—"}</strong>
                     </div>
                     <div className="bus-detail-kv">
