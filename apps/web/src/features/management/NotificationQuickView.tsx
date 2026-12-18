@@ -1,8 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Check, CheckCheck, MailOpen, Trash2, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  Check,
+  CheckCheck,
+  MailOpen,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   deleteNotification,
   getNotifications,
@@ -11,7 +25,12 @@ import {
   markNotificationUnread,
 } from "../auth/services/api-client";
 import "../../styles/notifications.css";
-import { announceNotificationsChanged } from "./notification-client";
+import {
+  announceNotificationsChanged,
+  enableBrowserPush,
+  getPushRegistration,
+  inspectBrowserPush,
+} from "./notification-client";
 import { useConfirmation } from "../../ui/ConfirmationModal";
 
 type Notice = Awaited<ReturnType<typeof getNotifications>>["items"][number];
@@ -31,7 +50,68 @@ export function NotificationQuickView() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [busyAll, setBusyAll] = useState(false);
+  const [browserPermission, setBrowserPermission] = useState<
+    NotificationPermission | "unsupported"
+  >(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported",
+  );
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+
+  const showNativeNotification = useCallback(async (notice: Notice) => {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted"
+    ) {
+      return;
+    }
+    const title = formatNoticeSubject(notice.subject);
+    const body = notice.message || "You have a new workspace update.";
+    const options: NotificationOptions = {
+      body,
+      icon: "/icon.png",
+      tag: notice.id,
+      data: { path: "/dashboard/notifications" },
+    };
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg =
+          (await navigator.serviceWorker.getRegistration("/")) ??
+          (await getPushRegistration());
+        if (reg) {
+          await reg.showNotification(title, options);
+          return;
+        }
+      }
+      new Notification(title, options);
+    } catch {
+      // Ignore if browser blocks background notification constructor.
+    }
+  }, []);
+
+  const requestBrowserAlerts = useCallback(async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      const permission = await Notification.requestPermission();
+      setBrowserPermission(permission);
+      if (permission === "granted") {
+        const { config } = await inspectBrowserPush().catch(() => ({
+          config: { configured: false, publicKey: null, subscriptions: [] },
+        }));
+        if (config.configured && config.publicKey) {
+          await enableBrowserPush(config, false).catch(() => undefined);
+        } else if ("serviceWorker" in navigator) {
+          await getPushRegistration().catch(() => undefined);
+        }
+      }
+    } catch {
+      // Ignore permission prompt errors.
+    }
+  }, []);
   const trigger = useRef<HTMLButtonElement>(null);
   const [panelPosition, setPanelPosition] = useState<CSSProperties>();
   const positionMobilePanel = useCallback(() => {
@@ -44,19 +124,31 @@ export function NotificationQuickView() {
     setPanelPosition({
       position: "fixed",
       top: Math.max(8, bounds.bottom + 8),
-      left: Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12)),
+      left: Math.max(
+        12,
+        Math.min(bounds.right - width, window.innerWidth - width - 12),
+      ),
       width,
     });
   }, []);
   const load = useCallback(() => {
     void getNotifications()
       .then((page) => {
+        if (initializedRef.current) {
+          for (const item of page.items) {
+            if (!item.readAt && !seenIdsRef.current.has(item.id)) {
+              void showNativeNotification(item);
+            }
+          }
+        }
+        seenIdsRef.current = new Set(page.items.map((item) => item.id));
+        initializedRef.current = true;
         setItems(page.items);
         setUnreadCount(page.unreadCount);
         setError("");
       })
       .catch(() => setError("Unable to load notifications."));
-  }, []);
+  }, [showNativeNotification]);
   useEffect(() => {
     load();
     const loadWhenVisible = () => {
@@ -149,7 +241,9 @@ export function NotificationQuickView() {
         await markAllNotificationsRead();
       } catch {
         const unreadItems = items.filter((item) => !item.readAt && item.userId);
-        await Promise.all(unreadItems.map((item) => markNotificationRead(item.id)));
+        await Promise.all(
+          unreadItems.map((item) => markNotificationRead(item.id)),
+        );
       }
       setUnreadCount(0);
       setItems((current) =>
@@ -212,6 +306,16 @@ export function NotificationQuickView() {
               </span>
             </div>
             <div className="notification-quick-header-actions">
+              {browserPermission === "default" && (
+                <button
+                  type="button"
+                  className="notification-quick-mark-all"
+                  onClick={() => void requestBrowserAlerts()}
+                >
+                  <Bell size={14} />
+                  <span>Enable alerts</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="notification-quick-mark-all"
@@ -263,7 +367,10 @@ export function NotificationQuickView() {
                   <span>{item.message}</span>
                 </Link>
                 {item.channel === "IN_APP" && item.userId && (
-                  <div className="notification-quick-actions" aria-label="Notification actions">
+                  <div
+                    className="notification-quick-actions"
+                    aria-label="Notification actions"
+                  >
                     <button
                       type="button"
                       aria-label={item.readAt ? "Mark unread" : "Mark read"}

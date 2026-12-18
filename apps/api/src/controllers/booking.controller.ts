@@ -8,6 +8,7 @@ import {
   getCustomer,
   updateCustomer,
   deleteCustomer,
+  restoreCustomer,
   getCustomerBookings,
   getCustomerStats,
 } from "../services/customer.service.js";
@@ -48,6 +49,8 @@ export const editCustomer = (r: Request, s: Response) =>
   run(s, () => updateCustomer(r.auth!, id.parse(r.params.id), r.body));
 export const removeCustomer = (r: Request, s: Response) =>
   run(s, () => deleteCustomer(r.auth!, id.parse(r.params.id)));
+export const restoreCustomerHandler = (r: Request, s: Response) =>
+  run(s, () => restoreCustomer(r.auth!, id.parse(r.params.id)));
 export const customerBookings = (r: Request, s: Response) =>
   run(s, () =>
     getCustomerBookings(
@@ -96,6 +99,7 @@ export const customers = (r: Request, s: Response) =>
           leadStatus: z.enum(["NEW", "BOOKED"]).optional(),
           branch: z.string().optional(),
           employee: z.string().optional(),
+          visibility: z.enum(["active", "deleted", "all"]).default("active"),
         })
         .parse(r.query),
     ),
@@ -212,6 +216,7 @@ export const list = (r: Request, s: Response) =>
           sortOrder: z.enum(["asc", "desc"]).optional(),
           branchId: z.string().optional(),
           employee: z.string().optional(),
+          visibility: z.enum(["active", "deleted", "all"]).default("active"),
         })
         .parse(r.query),
     ),
@@ -241,3 +246,5 @@ export const updateDiscountCap = (r: Request, s: Response) =>
   );
 export const removeBooking = (r: Request, s: Response) =>
   run(s, () => service.deleteBooking(r.auth!, id.parse(r.params.id)));
+export const restoreBookingHandler = (r: Request, s: Response) =>
+  run(s, () => service.restoreBooking(r.auth!, id.parse(r.params.id)));

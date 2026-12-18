@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Download, Eye } from "lucide-react";
 import type { PreviewStop } from "./itinerary-preview";
 import type { TripPrice } from "../auth/services/api-client";
-import { createTripBrochurePdf } from "./TripBrochure";
+import { downloadPublicBrochurePdf } from "./brochure-export";
 import "../../styles/tour-package-wizard.css";
 
 export type TripCreationResult = {
@@ -29,8 +29,8 @@ export function TripCreated({
   destination,
   routeName,
   departure,
-  agencyName = "Travel Agency",
-  contact = "",
+  agencyName: _agencyName = "Travel Agency",
+  contact: _contact = "",
 }: {
   result: TripCreationResult;
   source: string;
@@ -40,6 +40,12 @@ export function TripCreated({
   agencyName?: string;
   contact?: string;
 }) {
+  void source;
+  void destination;
+  void routeName;
+  void departure;
+  void _agencyName;
+  void _contact;
   const heading = useRef<HTMLHeadingElement>(null);
   const [brochureBusy, setBrochureBusy] = useState(false);
   const [brochureError, setBrochureError] = useState("");
@@ -49,22 +55,7 @@ export function TripCreated({
     setBrochureBusy(true);
     setBrochureError("");
     try {
-      const pdf = await createTripBrochurePdf({
-        type: "TOUR",
-        agencyName,
-        contact,
-        tripCode: result.tripCode,
-        routeName,
-        source,
-        destination,
-        travelDate: result.travelDate || departure,
-        returnDate: result.returnDate,
-        durationDays: result.durationDays,
-        capacity: result.capacity,
-        itinerary: result.stops,
-        prices: result.prices,
-      });
-      pdf.save(`${result.tripCode}-brochure.pdf`);
+      await downloadPublicBrochurePdf(result.tripCode);
     } catch (cause) {
       setBrochureError(
         cause instanceof Error

@@ -16,9 +16,11 @@ self.addEventListener("push", (event) => {
       : "/dashboard/notifications";
   event.waitUntil(
     self.registration
-      .showNotification("Traos by DigolTech", {
-        body: "You have a new workspace update. Open Traos to view it.",
-        icon: "/icon.svg",
+      .showNotification(payload.title || "A-One Transport", {
+        body:
+          payload.body ||
+          "You have a new workspace update. Open A-One to view it.",
+        icon: "/icon.png",
         tag: payload.tag || "workspace-update",
         data: { path },
       })

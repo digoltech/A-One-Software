@@ -280,20 +280,6 @@ export function CustomSelect({
       className={`custom-select-wrap${wrapFullWidth ? " is-full-width" : ""}`}
       style={style}
     >
-      {(required || name) && (
-        <select
-          aria-hidden="true"
-          tabIndex={-1}
-          name={name}
-          required={required}
-          disabled={disabled}
-          value={currentValue}
-          onChange={() => {}}
-          className="custom-select-native-proxy"
-        >
-          {children}
-        </select>
-      )}
       <button
         ref={triggerRef}
         id={id}
@@ -323,6 +309,21 @@ export function CustomSelect({
           aria-hidden="true"
         />
       </button>
+
+      {(required || name) && (
+        <input
+          type="text"
+          readOnly
+          aria-hidden="true"
+          tabIndex={-1}
+          name={name}
+          required={required}
+          disabled={disabled}
+          value={currentValue}
+          onChange={() => {}}
+          className="custom-select-native-proxy"
+        />
+      )}
 
       {isOpen && (
         <div

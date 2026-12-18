@@ -326,7 +326,7 @@
   gap: 8px;
 }
 .booking-tour-code {
-  font-family: monospace;
+  font-family: var(--font-inter), sans-serif;
   font-size: 10px;
   color: var(--text-secondary, #526570);
 }
@@ -906,7 +906,7 @@
   padding: 4px 6px;
   margin: -4px -6px;
   border-radius: 6px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-inter), sans-serif;
   font-size: 13px;
   font-weight: 700;
   color: var(--brand, #c62828);
@@ -2829,6 +2829,40 @@ html[data-theme="dark"] .payment-mode-btn.is-selected {
   display: grid;
   gap: 10px;
 }
+.ticket-ready-action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.ticket-ready-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.ticket-ready-view-btn:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+.ticket-ready-view-btn:focus-visible {
+  outline: 2px solid #d60a22;
+  outline-offset: 2px;
+}
 .ticket-ready-actions a {
   text-decoration: none;
 }
@@ -2871,6 +2905,11 @@ html[data-theme="dark"] .payment-mode-btn.is-selected {
 html[data-theme="dark"] .ticket-ready-card {
   background: var(--surface);
   border-color: var(--line);
+}
+html[data-theme="dark"] .ticket-ready-view-btn {
+  background: var(--surface-subtle);
+  border-color: var(--line);
+  color: var(--ink);
 }
 html[data-theme="dark"] .ticket-ready-logo-img {
   padding: 4px 8px;

@@ -1,40 +1,14 @@
 import type { Metadata } from "next";
 import {
-  Inter,
-  Manrope,
-  Space_Grotesk,
-  Fraunces,
-  IBM_Plex_Mono,
+  Poppins,
   Noto_Sans_Devanagari,
   Noto_Sans_Gujarati,
 } from "next/font/google";
-const inter = Inter({
+const poppins = Poppins({
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
-  variable: "--font-inter",
-});
-const manrope = Manrope({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-manrope",
-});
-const displayFont = Space_Grotesk({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-display",
-});
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  display: "swap",
-  preload: false,
-  variable: "--font-fraunces",
-});
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  preload: false,
-  variable: "--font-mono",
+  variable: "--font-poppins",
 });
 const hindi = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
@@ -79,7 +53,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${inter.variable} ${manrope.variable} ${displayFont.variable} ${fraunces.variable} ${mono.variable} ${hindi.variable} ${gujarati.variable}`}
+      className={`${poppins.variable} ${hindi.variable} ${gujarati.variable}`}
       suppressHydrationWarning
     >
       <body suppressHydrationWarning>

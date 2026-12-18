@@ -71,6 +71,7 @@ export function FirstBranchView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resolvedState, setResolvedState] = useState(agency?.agencyState ?? "");
+  const [codeTouched, setCodeTouched] = useState(false);
   const [form, setForm] = useState({
     branchName: "",
     branchCode: "",
@@ -192,9 +193,19 @@ export function FirstBranchView({
               placeholder="Anand HQ"
               className={`account-open-input${branchNameValid ? " account-open-input-with-suffix" : ""}`}
               value={form.branchName}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, branchName: event.target.value }))
-              }
+              onChange={(event) => {
+                const nextName = event.target.value;
+                const suggested = nextName
+                  .trim()
+                  .replace(/[^a-zA-Z0-9]/g, "")
+                  .slice(0, 3)
+                  .toUpperCase();
+                setForm((prev) => ({
+                  ...prev,
+                  branchName: nextName,
+                  ...(codeTouched ? {} : { branchCode: suggested }),
+                }));
+              }}
               disabled={loading}
               required
             />
@@ -219,14 +230,15 @@ export function FirstBranchView({
               placeholder="ANA"
               className="account-open-input account-open-input-plain account-open-input-code"
               value={form.branchCode}
-              onChange={(event) =>
+              onChange={(event) => {
+                setCodeTouched(true);
                 setForm((prev) => ({
                   ...prev,
                   branchCode: event.target.value
                     .toUpperCase()
                     .replace(/[^A-Z0-9]/g, ""),
-                }))
-              }
+                }));
+              }}
               disabled={loading}
               required
             />

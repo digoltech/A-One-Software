@@ -1,26 +1,43 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, MapPin } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Check, MapPin, Plus, Trash2, UserPlus } from "lucide-react";
 import {
+  createAgent,
   createBranch,
+  getAgentsPage,
   getBranch,
+  getBranches,
+  getWorkspaceRoles,
+  updateAgent,
   updateBranch,
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import "../../styles/branches-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { LocationInput } from "../../ui/LocationInput";
 import { RequiredMark } from "../../ui/RequiredMark";
+import {
+  deleteEntityDraft,
+  getEntityDraft,
+  useAutoSaveEntityDraft,
+} from "../../ui/entity-drafts";
 
-function suggestBranchCode(name: string): string {
-  return name
+function suggestBranchCode(name: string, existingCodes: string[] = []): string {
+  const base = name
     .trim()
     .replace(/[^a-zA-Z0-9]/g, "")
     .slice(0, 3)
     .toUpperCase();
+  if (!base) return "";
+  const taken = new Set(existingCodes.map((item) => item.toUpperCase()));
+  if (!taken.has(base)) return base;
+  let suffix = 2;
+  while (taken.has(`${base}${suffix}`)) suffix += 1;
+  return `${base}${suffix}`.slice(0, 12);
 }
 
 function stripIndiaPrefix(phone?: string | null): string {
@@ -41,21 +58,184 @@ function formatPhoneSubmit(raw: string): string {
   return digits || trimmed;
 }
 
+type TeamMemberDraft = {
+  name: string;
+  email: string;
+};
+
+type ExistingEmployee = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  branchId?: string | null;
+  branchIds?: string[];
+};
+
+function splitMemberName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { firstName: parts[0] ?? "", lastName: "-" };
+  return { firstName: parts[0]!, lastName: parts.slice(1).join(" ") };
+}
+
 export function BranchFormView({ branchId }: { branchId?: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const draftId = searchParams.get("draftId") ?? undefined;
+  const savedRef = useRef(false);
   const t = useTranslations();
   const { user } = useAuth();
+  const initialDraft =
+    !branchId && draftId
+      ? getEntityDraft<{
+          name?: string;
+          code?: string;
+          city?: string;
+          phone?: string;
+          address?: string;
+          teamMembers?: TeamMemberDraft[];
+        }>("branches", draftId)?.data
+      : undefined;
 
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [codeTouched, setCodeTouched] = useState(Boolean(branchId));
-  const [city, setCity] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [name, setName] = useState(initialDraft?.name ?? "");
+  const [code, setCode] = useState(initialDraft?.code ?? "");
+  const [codeTouched, setCodeTouched] = useState(
+    Boolean(branchId || initialDraft?.code),
+  );
+  const [city, setCity] = useState(initialDraft?.city ?? "");
+  const [phone, setPhone] = useState(initialDraft?.phone ?? "");
+  const [address, setAddress] = useState(initialDraft?.address ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [existingCodes, setExistingCodes] = useState<string[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMemberDraft[]>(
+    Array.isArray(initialDraft?.teamMembers) &&
+      initialDraft.teamMembers.length > 0
+      ? initialDraft.teamMembers
+      : [{ name: "", email: "" }],
+  );
+
+  useAutoSaveEntityDraft({
+    resource: "branches",
+    draftId,
+    enabled: !branchId,
+    savedRef,
+    getDraft: () => {
+      if (!name.trim() && !city.trim() && !phone.trim() && !address.trim()) {
+        return null;
+      }
+      return {
+        title: name.trim() || code.trim() || "Untitled branch",
+        subtitle: city.trim() || phone.trim() || undefined,
+        data: {
+          name,
+          code,
+          city,
+          phone,
+          address,
+          teamMembers,
+        },
+      };
+    },
+  });
+  const [existingEmployees, setExistingEmployees] = useState<
+    ExistingEmployee[]
+  >([]);
+  const [adminRoleId, setAdminRoleId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    const agencyId = user?.agencyId ?? "default";
+    if (!branchId) {
+      void getBranches(agencyId)
+        .then((res) => {
+          if (active) {
+            setExistingCodes(
+              (res as Array<{ code?: string }>)
+                .map((b) => b.code ?? "")
+                .filter(Boolean),
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
+    void Promise.all([
+      getAgentsPage(agencyId, 1, "", "").catch(() => ({ data: [] })),
+      getWorkspaceRoles(agencyId).catch(() => ({
+        roles: [],
+        permissions: [],
+        users: [],
+      })),
+    ]).then(([agentRes, rolesRes]) => {
+      if (!active) return;
+      const adminRoles = new Set(
+        rolesRes.roles
+          .filter((role) => /admin|owner/i.test(role.name))
+          .map((role) => role.id),
+      );
+      const adminRole = rolesRes.roles.find((role) => /admin/i.test(role.name));
+      setAdminRoleId(adminRole?.id);
+
+      const merged = new Map<
+        string,
+        ExistingEmployee & { isAdmin?: boolean }
+      >();
+      for (const member of rolesRes.users) {
+        merged.set(member.email.toLowerCase(), {
+          id: member.id,
+          firstName: member.firstName,
+          lastName: member.lastName,
+          email: member.email,
+          branchId: member.branchId,
+          isAdmin: adminRoles.has(member.roleId),
+        });
+      }
+      if (Array.isArray(agentRes.data)) {
+        for (const emp of agentRes.data as ExistingEmployee[]) {
+          const key = emp.email.toLowerCase();
+          const prev = merged.get(key);
+          merged.set(key, {
+            ...prev,
+            ...emp,
+            isAdmin: prev?.isAdmin,
+          });
+        }
+      }
+
+      const list = Array.from(merged.values());
+      setExistingEmployees(list);
+      if (branchId) {
+        const assigned = list
+          .filter(
+            (emp) =>
+              emp.branchId === branchId || emp.branchIds?.includes(branchId),
+          )
+          .sort(
+            (a, b) => Number(Boolean(b.isAdmin)) - Number(Boolean(a.isAdmin)),
+          );
+        if (assigned.length > 0) {
+          setTeamMembers(
+            assigned.map((emp) => ({
+              name: `${emp.firstName} ${emp.lastName}`.trim(),
+              email: emp.email,
+            })),
+          );
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [branchId, user?.agencyId]);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
 
   useEffect(() => {
     if (!branchId) return;
@@ -99,6 +279,47 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
       return;
     }
 
+    const filledMembers = teamMembers
+      .map((item, idx) => ({
+        name: item.name.trim(),
+        email: item.email.trim(),
+        isAdmin: idx === 0,
+      }))
+      .filter((item) => item.name || item.email);
+
+    const first = teamMembers[0];
+    if (!first?.name.trim() || !first?.email.trim()) {
+      setError(t("Enter name and email for the branch admin."));
+      return;
+    }
+
+    const seenEmails = new Set<string>();
+    for (const member of filledMembers) {
+      if (!member.name || !member.email) {
+        setError(t("Enter both name and email for each team member you add."));
+        return;
+      }
+      const lowerEmail = member.email.toLowerCase();
+      if (seenEmails.has(lowerEmail)) {
+        setError(t("Each team member must have a unique email address."));
+        return;
+      }
+      seenEmails.add(lowerEmail);
+      const existing = existingEmployees.find(
+        (emp) => emp.email.toLowerCase() === lowerEmail,
+      );
+      if (
+        existing &&
+        `${existing.firstName} ${existing.lastName}`.trim().toLowerCase() !==
+          member.name.toLowerCase()
+      ) {
+        setError(
+          `${t("Email already exists for")} ${existing.firstName} ${existing.lastName}.`,
+        );
+        return;
+      }
+    }
+
     setBusy(true);
     setError("");
     try {
@@ -111,15 +332,68 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
         ...(branchId ? { status } : {}),
       };
 
+      const agencyId = user?.agencyId ?? "default";
+      let targetBranchId = branchId;
       if (branchId) {
         await updateBranch(branchId, payload);
-        router.push(`/dashboard/branches/${encodeURIComponent(branchId)}`);
       } else {
-        const created = await createBranch(
-          user?.agencyId ?? "default",
-          payload,
+        const created = await createBranch(agencyId, payload);
+        targetBranchId = created.id;
+      }
+
+      savedRef.current = true;
+      deleteEntityDraft("branches", draftId);
+      if (targetBranchId) {
+        const keptEmails = new Set(
+          filledMembers.map((m) => m.email.toLowerCase()),
         );
-        router.push(`/dashboard/branches/${encodeURIComponent(created.id)}`);
+        if (branchId) {
+          for (const emp of existingEmployees) {
+            const wasAssigned =
+              emp.branchId === branchId || emp.branchIds?.includes(branchId);
+            if (wasAssigned && !keptEmails.has(emp.email.toLowerCase())) {
+              const remainingBranchIds = (emp.branchIds ?? []).filter(
+                (id) => id !== branchId,
+              );
+              if (remainingBranchIds.length > 0) {
+                await updateAgent(emp.id, {
+                  branchIds: remainingBranchIds,
+                  ...(emp.branchId === branchId
+                    ? { branchId: remainingBranchIds[0] }
+                    : {}),
+                });
+              }
+            }
+          }
+        }
+        for (const member of filledMembers) {
+          const existing = existingEmployees.find(
+            (emp) => emp.email.toLowerCase() === member.email.toLowerCase(),
+          );
+          if (existing) {
+            const nextBranchIds = Array.from(
+              new Set([
+                ...(existing.branchIds ?? []),
+                ...(existing.branchId ? [existing.branchId] : []),
+                targetBranchId,
+              ]),
+            );
+            await updateAgent(existing.id, { branchIds: nextBranchIds });
+          } else {
+            const { firstName, lastName } = splitMemberName(member.name);
+            await createAgent(agencyId, {
+              firstName,
+              lastName,
+              email: member.email,
+              branchId: targetBranchId,
+              branchIds: [targetBranchId],
+              ...(member.isAdmin && adminRoleId ? { roleId: adminRoleId } : {}),
+            });
+          }
+        }
+        router.push(
+          `/dashboard/branches/${encodeURIComponent(targetBranchId)}`,
+        );
       }
       router.refresh();
     } catch (cause) {
@@ -150,7 +424,11 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
 
       <form onSubmit={submit} className="branches-editor-card">
         {error && (
-          <div className="state-message state-error" role="alert">
+          <div
+            ref={errorRef}
+            className="state-message state-error"
+            role="alert"
+          >
             {error}
           </div>
         )}
@@ -171,7 +449,7 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
                   const next = event.target.value;
                   setName(next);
                   if (!codeTouched && !branchId) {
-                    setCode(suggestBranchCode(next));
+                    setCode(suggestBranchCode(next, existingCodes));
                   }
                 }}
                 required
@@ -213,10 +491,10 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
             </span>
             <div className="branches-input-shell">
               <MapPin size={16} aria-hidden="true" />
-              <input
-                type="text"
+              <LocationInput
+                kind="city"
                 value={city}
-                onChange={(event) => setCity(event.target.value)}
+                onValueChange={setCity}
                 placeholder="Surat"
               />
             </div>
@@ -254,6 +532,120 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
               placeholder="Ring Road, Surat"
             />
           </label>
+
+          <div className="branches-editor-field is-full">
+            <span className="branches-field-caption">
+              {t("Team members")}
+              <RequiredMark required />
+            </span>
+            <datalist id="branch-existing-team-members">
+              {existingEmployees.map((emp) => {
+                const fullName = `${emp.firstName} ${emp.lastName}`.trim();
+                return (
+                  <option key={emp.id} value={fullName} label={emp.email} />
+                );
+              })}
+            </datalist>
+            <div className="branches-team-list">
+              {teamMembers.map((member, index) => (
+                <div className="branches-team-row" key={index}>
+                  <span
+                    className={`branches-role-badge${index === 0 ? " is-admin" : ""}`}
+                  >
+                    {index === 0 ? t("Admin") : t("Member")}
+                  </span>
+                  <div className="branches-input-shell">
+                    <UserPlus size={15} aria-hidden="true" />
+                    <input
+                      type="text"
+                      list="branch-existing-team-members"
+                      required={index === 0}
+                      value={member.name}
+                      onChange={(event) => {
+                        const nextName = event.target.value;
+                        const matched = existingEmployees.find(
+                          (emp) =>
+                            `${emp.firstName} ${emp.lastName}`
+                              .trim()
+                              .toLowerCase() === nextName.trim().toLowerCase(),
+                        );
+                        setTeamMembers((prev) =>
+                          prev.map((item, idx) =>
+                            idx === index
+                              ? {
+                                  name: nextName,
+                                  email: matched ? matched.email : item.email,
+                                }
+                              : item,
+                          ),
+                        );
+                      }}
+                      placeholder={
+                        index === 0 ? t("Admin name") : t("Team member name")
+                      }
+                      aria-label={
+                        index === 0
+                          ? t("Branch admin name")
+                          : `${t("Team member")} ${index + 1} ${t("name")}`
+                      }
+                    />
+                  </div>
+                  <div className="branches-input-shell">
+                    <input
+                      type="email"
+                      required={index === 0}
+                      value={member.email}
+                      onChange={(event) => {
+                        const nextEmail = event.target.value;
+                        setTeamMembers((prev) =>
+                          prev.map((item, idx) =>
+                            idx === index
+                              ? { ...item, email: nextEmail }
+                              : item,
+                          ),
+                        );
+                      }}
+                      placeholder={t("Email address")}
+                      aria-label={
+                        index === 0
+                          ? t("Branch admin email")
+                          : `${t("Team member")} ${index + 1} ${t("email")}`
+                      }
+                    />
+                  </div>
+                  {index === 0 ? (
+                    <button
+                      type="button"
+                      className="branches-add-member-btn"
+                      onClick={() =>
+                        setTeamMembers((prev) => [
+                          ...prev,
+                          { name: "", email: "" },
+                        ])
+                      }
+                    >
+                      <Plus size={15} aria-hidden="true" />
+                      <span>{t("Add")}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="branches-remove-member-btn"
+                      onClick={() =>
+                        setTeamMembers((prev) =>
+                          prev.filter((_, idx) => idx !== index),
+                        )
+                      }
+                      aria-label={t("Remove team member")}
+                      title={t("Remove team member")}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
 
           {branchId && (
             <label className="branches-editor-field is-full">

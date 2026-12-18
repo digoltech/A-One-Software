@@ -19,8 +19,19 @@ import {
 import {
   deleteManagementRecord,
   getBranchesPage,
+  restoreManagementRecord,
   type ManagementRecord,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useConfirmation } from "../../ui/ConfirmationModal";
@@ -60,6 +71,9 @@ export function BranchesHubView() {
   });
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [branchDrafts, setBranchDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
@@ -102,6 +116,11 @@ export function BranchesHubView() {
   }, [downloadMenuOpen, selectedMenuOpen]);
 
   const loadBranches = useCallback(async () => {
+    setBranchDrafts(loadEntityDrafts("branches"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await getBranchesPage(
@@ -109,7 +128,7 @@ export function BranchesHubView() {
         page,
         search.trim(),
         statusFilter,
-        "active",
+        visibility,
         {
           limit: PAGE_SIZE,
           city: cityFilter || undefined,
@@ -128,7 +147,7 @@ export function BranchesHubView() {
     } finally {
       setLoading(false);
     }
-  }, [agencyId, page, search, statusFilter, cityFilter, sort]);
+  }, [agencyId, page, search, statusFilter, cityFilter, sort, visibility]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -448,6 +467,17 @@ export function BranchesHubView() {
       </div>
 
       <div className="branches-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="branches-dropdown"
+          value={visibility}
+          draftCount={branchDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Status")}
           className={`branches-dropdown ${statusFilter ? "is-active" : ""}`}
@@ -574,7 +604,28 @@ export function BranchesHubView() {
       )}
 
       <div className="branches-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={branchDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/branches/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Branch", secondary: "City" }}
+            emptyTitle="No branch drafts"
+            emptyDescription="Unfinished branches you leave before saving will appear here."
+            emptyIcon={<Building2 size={24} aria-hidden="true" />}
+            tableClassName="branches-table"
+            scrollClassName="branches-table-scroll"
+            emptyClassName="branches-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("branches", id);
+              setBranchDrafts(loadEntityDrafts("branches"));
+            }}
+          />
+        ) : loading ? (
           <div className="branches-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -731,44 +782,82 @@ export function BranchesHubView() {
                         </td>
                         <td>
                           <span
-                            className={`branches-status-pill ${isActive ? "is-active" : "is-closed"}`}
+                            className={`branches-status-pill ${branch.deletedAt || !isActive ? "is-closed" : "is-active"}`}
                           >
-                            {isActive ? t("Active") : t("Closed")}
+                            {branch.deletedAt
+                              ? t("Deleted")
+                              : isActive
+                                ? t("Active")
+                                : t("Closed")}
                           </span>
                         </td>
                         <td>
                           <div className="icon-actions-group">
-                            <Link
-                              href={`/dashboard/branches/${encodeURIComponent(branch.id)}`}
-                              className="icon-action-btn is-view"
-                              title={t("View")}
-                              aria-label={`${t("View")} ${name}`}
-                            >
-                              <Eye size={15} aria-hidden="true" />
-                            </Link>
-                            {canCreate && (
-                              <Link
-                                href={`/dashboard/branches/${encodeURIComponent(branch.id)}/edit`}
-                                className="icon-action-btn is-edit"
-                                title={t("Edit")}
-                                aria-label={`${t("Edit")} ${name}`}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                            {canDelete && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${name}`}
-                                onClick={() =>
-                                  void handleDeleteSingleBranch(branch)
-                                }
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
+                            {branch.deletedAt ? (
+                              canDelete && (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === branch.id}
+                                  onClick={async () => {
+                                    setRestoringId(branch.id);
+                                    try {
+                                      await restoreManagementRecord(
+                                        "branches",
+                                        branch.id,
+                                      );
+                                      await loadBranches();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore branch",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === branch.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/dashboard/branches/${encodeURIComponent(branch.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${name}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                {canCreate && (
+                                  <Link
+                                    href={`/dashboard/branches/${encodeURIComponent(branch.id)}/edit`}
+                                    className="icon-action-btn is-edit"
+                                    title={t("Edit")}
+                                    aria-label={`${t("Edit")} ${name}`}
+                                  >
+                                    <Pencil size={15} aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    className="icon-action-btn is-danger"
+                                    disabled={bulkDeleting}
+                                    title={t("Delete")}
+                                    aria-label={`${t("Delete")} ${name}`}
+                                    onClick={() =>
+                                      void handleDeleteSingleBranch(branch)
+                                    }
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>

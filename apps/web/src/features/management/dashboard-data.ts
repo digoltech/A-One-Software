@@ -32,6 +32,7 @@ export type BookingDashboardSummary = {
   activeBranchName?: string | null;
   pendingCollection?: number;
   pendingCollectionCustomers?: number;
+  pendingCollectionSince?: string | null;
   pendingCancellations?: number;
   recentTodayBookings?: HomeBookingSummaryItem[];
   upcomingPackages?: HomeUpcomingPackageItem[];

@@ -11,6 +11,7 @@ import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { audit } from "./stage4.service.js";
 import { isAgencyOwner } from "@traos/shared/team-access";
+import { isValidBusNumber, isValidLicenseNumber } from "@traos/shared";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
 import {
   deletionData,
@@ -384,6 +385,12 @@ export async function createBus(
     input.branchId,
     input.branchIds,
   );
+  if (!isValidBusNumber(input.busNumber))
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Enter a valid bus number (e.g. GJ-01-AB-1234).",
+    );
   if (input.operatorId !== undefined && input.operatorName?.trim())
     fail(
       400,
@@ -472,6 +479,12 @@ export async function updateBus(
   }>,
 ) {
   const current = await getBus(context, id);
+  if (input.busNumber !== undefined && !isValidBusNumber(input.busNumber))
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Enter a valid bus number (e.g. GJ-01-AB-1234).",
+    );
   if (input.operatorId !== undefined && input.operatorName?.trim())
     fail(
       400,
@@ -980,6 +993,12 @@ export async function createDriver(
     input.branchId,
     input.branchIds,
   );
+  if (!isValidLicenseNumber(input.licenseNumber))
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Enter a valid driving licence number (e.g. GJ01 20200012345).",
+    );
   if (
     input.operatorId &&
     !(await prisma.operator.findFirst({
@@ -1029,6 +1048,15 @@ export async function updateDriver(
   }>,
 ) {
   const current = await getDriver(context, id);
+  if (
+    input.licenseNumber !== undefined &&
+    !isValidLicenseNumber(input.licenseNumber)
+  )
+    fail(
+      400,
+      "INVALID_REQUEST",
+      "Enter a valid driving licence number (e.g. GJ01 20200012345).",
+    );
   const branchId = input.branchId ?? current.branchId;
   const branchIds =
     input.branchId !== undefined || input.branchIds !== undefined

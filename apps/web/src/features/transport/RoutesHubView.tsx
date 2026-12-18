@@ -21,8 +21,19 @@ import {
   deleteTransportRecord,
   getDeletionPreview,
   getRoutes,
+  restoreTransportRecord,
   type Route,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
@@ -69,6 +80,9 @@ export function RoutesHubView() {
   });
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [routeDrafts, setRouteDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
@@ -147,6 +161,11 @@ export function RoutesHubView() {
   );
 
   const loadRoutes = useCallback(async () => {
+    setRouteDrafts(loadEntityDrafts("routes"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await getRoutes({
@@ -156,6 +175,7 @@ export function RoutesHubView() {
         status: statusFilter || undefined,
         branchId: branchFilter || undefined,
         employee: employeeFilter || undefined,
+        visibility,
         sortBy: sort.id,
         sortDirection: sort.direction,
       });
@@ -186,6 +206,7 @@ export function RoutesHubView() {
     statusFilter,
     branchFilter,
     employeeFilter,
+    visibility,
     sort,
     hasColumnFilter,
     matchesColumnFilters,
@@ -514,6 +535,17 @@ export function RoutesHubView() {
       </div>
 
       <div className="routes-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="routes-dropdown"
+          value={visibility}
+          draftCount={routeDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Status")}
           className={`routes-dropdown ${statusFilter ? "is-active" : ""}`}
@@ -724,7 +756,28 @@ export function RoutesHubView() {
       )}
 
       <div className="routes-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={routeDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/routes/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Route", secondary: "Details" }}
+            emptyTitle="No route drafts"
+            emptyDescription="Unfinished routes you leave before saving will appear here."
+            emptyIcon={<MapPin size={24} aria-hidden="true" />}
+            tableClassName="routes-table"
+            scrollClassName="routes-table-scroll"
+            emptyClassName="routes-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("routes", id);
+              setRouteDrafts(loadEntityDrafts("routes"));
+            }}
+          />
+        ) : loading ? (
           <div className="routes-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -872,44 +925,82 @@ export function RoutesHubView() {
                         </td>
                         <td>
                           <span
-                            className={`routes-status-pill ${isActive ? "is-active" : "is-inactive"}`}
+                            className={`routes-status-pill ${route.deletedAt || !isActive ? "is-inactive" : "is-active"}`}
                           >
-                            {isActive ? t("Active") : t("Inactive")}
+                            {route.deletedAt
+                              ? t("Deleted")
+                              : isActive
+                                ? t("Active")
+                                : t("Inactive")}
                           </span>
                         </td>
                         <td>
                           <div className="icon-actions-group">
-                            <Link
-                              href={`/dashboard/routes/${encodeURIComponent(route.id)}`}
-                              className="icon-action-btn is-view"
-                              title={t("View")}
-                              aria-label={`${t("View")} ${label}`}
-                            >
-                              <Eye size={15} aria-hidden="true" />
-                            </Link>
-                            {canManageRoutes && (
-                              <Link
-                                href={`/dashboard/routes/${encodeURIComponent(route.id)}/edit`}
-                                className="icon-action-btn is-edit"
-                                title={t("Edit")}
-                                aria-label={`${t("Edit")} ${label}`}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                            {canManageRoutes && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${label}`}
-                                onClick={() =>
-                                  void handleDeleteSingleRoute(route)
-                                }
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
+                            {route.deletedAt ? (
+                              canManageRoutes && (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === route.id}
+                                  onClick={async () => {
+                                    setRestoringId(route.id);
+                                    try {
+                                      await restoreTransportRecord(
+                                        "routes",
+                                        route.id,
+                                      );
+                                      await loadRoutes();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore route",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === route.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/dashboard/routes/${encodeURIComponent(route.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${label}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                {canManageRoutes && (
+                                  <Link
+                                    href={`/dashboard/routes/${encodeURIComponent(route.id)}/edit`}
+                                    className="icon-action-btn is-edit"
+                                    title={t("Edit")}
+                                    aria-label={`${t("Edit")} ${label}`}
+                                  >
+                                    <Pencil size={15} aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {canManageRoutes && (
+                                  <button
+                                    type="button"
+                                    className="icon-action-btn is-danger"
+                                    disabled={bulkDeleting}
+                                    title={t("Delete")}
+                                    aria-label={`${t("Delete")} ${label}`}
+                                    onClick={() =>
+                                      void handleDeleteSingleRoute(route)
+                                    }
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>

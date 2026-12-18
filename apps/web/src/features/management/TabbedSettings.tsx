@@ -1,19 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Building2,
-  Camera,
-  Check,
-  Mail,
-  MapPin,
-  Shield,
-  Upload,
-  Users,
-} from "lucide-react";
+import { Camera, Check, Mail, MapPin, Upload } from "lucide-react";
+import { AdvancedSoftwareControls } from "./AdvancedSoftwareControls";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   apiUrl,
@@ -1074,54 +1064,7 @@ export function SettingsWorkspace({
       )}
 
       {/* Tab 5: Advanced */}
-      {active === "access" && (
-        <div className="settings-list-card">
-          <Link href="/dashboard/team/roles" className="settings-nav-row">
-            <span className="settings-row-icon is-pink" aria-hidden="true">
-              <Shield size={18} />
-            </span>
-            <span className="settings-row-copy">
-              <strong>{t("Custom roles")}</strong>
-              <small>{t("Create or edit roles")}</small>
-            </span>
-            <ArrowRight
-              size={17}
-              className="settings-row-arrow"
-              aria-hidden="true"
-            />
-          </Link>
-
-          <Link href="/dashboard/team" className="settings-nav-row">
-            <span className="settings-row-icon is-pink" aria-hidden="true">
-              <Users size={18} />
-            </span>
-            <span className="settings-row-copy">
-              <strong>{t("Members & access")}</strong>
-              <small>{t("Who can do what")}</small>
-            </span>
-            <ArrowRight
-              size={17}
-              className="settings-row-arrow"
-              aria-hidden="true"
-            />
-          </Link>
-
-          <Link href="/dashboard/branches" className="settings-nav-row">
-            <span className="settings-row-icon is-pink" aria-hidden="true">
-              <Building2 size={18} />
-            </span>
-            <span className="settings-row-copy">
-              <strong>{t("Branches")}</strong>
-              <small>{t("Add or edit branches")}</small>
-            </span>
-            <ArrowRight
-              size={17}
-              className="settings-row-arrow"
-              aria-hidden="true"
-            />
-          </Link>
-        </div>
-      )}
+      {active === "access" && <AdvancedSoftwareControls />}
     </div>
   );
 }

@@ -6,7 +6,6 @@ import {
   featureStory,
 } from "../src/features/marketing/feature-stories";
 import { FeatureStoryPage } from "../src/features/marketing/FeatureStoryPage";
-import { WhyTraos } from "../src/features/marketing/WhyTraos";
 import { PlanCards } from "../src/features/billing/PlanCards";
 import { RegistrationFlow } from "../src/features/auth/components/RegistrationFlow";
 import type { Catalog } from "../src/features/billing/api";
@@ -37,15 +36,6 @@ describe("public feature coverage and signup selection", () => {
       expect(html).toContain(story.example.title);
       expect(html).toContain('href="/auth/register"');
     }
-  });
-
-  test("the Why Traos section uses its new anchor and links to implemented workflows", () => {
-    const html = renderToStaticMarkup(<WhyTraos />);
-    expect(html).toContain('id="why-traos"');
-    expect(html).not.toContain('id="problem"');
-    expect(html).toContain("Why Traos by DigolTech");
-    expect(html).toContain('href="/features/travel-finance-software"');
-    expect(html).toContain('href="/features/travel-team-access-software"');
   });
 
   test("registration without a plan renders an in-page picker rather than a pricing-page link", () => {
@@ -83,7 +73,9 @@ describe("public feature coverage and signup selection", () => {
     expect(picker).toContain('aria-label="Choose Plus yearly plan"');
     expect(picker).not.toContain('disabled=""');
     expect(picker).not.toContain('href="/auth/register');
-    const unavailable = renderToStaticMarkup(<PlanCards catalog={null} interval="yearly" />);
+    const unavailable = renderToStaticMarkup(
+      <PlanCards catalog={null} interval="yearly" />,
+    );
     expect(unavailable).toContain("Plans are being prepared");
     expect(unavailable).not.toContain("₹");
   });

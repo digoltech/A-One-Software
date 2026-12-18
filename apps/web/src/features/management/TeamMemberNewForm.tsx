@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, Mail } from "lucide-react";
 import {
   createAgent,
@@ -20,6 +20,11 @@ import {
 import "../../styles/team-roles-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RequiredMark } from "../../ui/RequiredMark";
+import {
+  deleteEntityDraft,
+  getEntityDraft,
+  useAutoSaveEntityDraft,
+} from "../../ui/entity-drafts";
 
 export function TeamMemberNewForm({
   initialRoleId,
@@ -27,20 +32,61 @@ export function TeamMemberNewForm({
   initialRoleId?: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const draftId = searchParams.get("draftId") ?? undefined;
+  const savedRef = useRef(false);
   const t = useTranslations();
   const { user } = useAuth();
+  const initialDraft = draftId
+    ? getEntityDraft<{
+        fullName?: string;
+        email?: string;
+        phone?: string;
+        selectedBranchIds?: string[];
+        roleId?: string;
+      }>("agents", draftId)?.data
+    : undefined;
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
-  const [roleId, setRoleId] = useState(initialRoleId ?? "");
+  const [fullName, setFullName] = useState(initialDraft?.fullName ?? "");
+  const [email, setEmail] = useState(initialDraft?.email ?? "");
+  const [phone, setPhone] = useState(initialDraft?.phone ?? "");
+  const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>(
+    Array.isArray(initialDraft?.selectedBranchIds)
+      ? initialDraft.selectedBranchIds
+      : [],
+  );
+  const [roleId, setRoleId] = useState(
+    initialRoleId ?? initialDraft?.roleId ?? "",
+  );
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useAutoSaveEntityDraft({
+    resource: "agents",
+    draftId,
+    enabled: true,
+    savedRef,
+    getDraft: () => {
+      if (!fullName.trim() && !email.trim() && !phone.trim()) {
+        return null;
+      }
+      return {
+        title: fullName.trim() || email.trim() || "Untitled member",
+        subtitle: email.trim() || phone.trim() || undefined,
+        data: {
+          fullName,
+          email,
+          phone,
+          selectedBranchIds,
+          roleId,
+        },
+      };
+    },
+  });
 
   useEffect(() => {
     let active = true;
@@ -115,6 +161,8 @@ export function TeamMemberNewForm({
           : {}),
         ...(roleId ? { roleId } : {}),
       });
+      savedRef.current = true;
+      deleteEntityDraft("agents", draftId);
       router.push(`/dashboard/team/${encodeURIComponent(created.id)}`);
       router.refresh();
     } catch (cause) {

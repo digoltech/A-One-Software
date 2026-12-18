@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Info, Mail, MapPin } from "lucide-react";
 import {
   addCustomer,
@@ -25,6 +25,11 @@ import {
 import "../../styles/customers-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
+import {
+  deleteEntityDraft,
+  getEntityDraft,
+  useAutoSaveEntityDraft,
+} from "../../ui/entity-drafts";
 
 export const leadSources = [
   { value: "WEBSITE", label: "Website" },
@@ -37,19 +42,37 @@ export const leadSources = [
 
 export function CustomerForm({ customerId }: { customerId?: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const draftId = searchParams.get("draftId") ?? undefined;
   const t = useTranslations();
   const { user } = useAuth();
+  const savedRef = useRef(false);
+  const initialDraft =
+    !customerId && draftId
+      ? getEntityDraft<{
+          customerType?: "INDIVIDUAL" | "COMPANY";
+          name?: string;
+          phone?: string;
+          email?: string;
+          city?: string;
+          gstNumber?: string;
+          leadSource?: string;
+          tripId?: string;
+        }>("customers", draftId)?.data
+      : undefined;
 
   const [customerType, setCustomerType] = useState<"INDIVIDUAL" | "COMPANY">(
-    "INDIVIDUAL",
+    initialDraft?.customerType ?? "INDIVIDUAL",
   );
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [city, setCity] = useState("");
-  const [gstNumber, setGstNumber] = useState("");
-  const [leadSource, setLeadSource] = useState("REFERRAL");
-  const [tripId, setTripId] = useState("");
+  const [name, setName] = useState(initialDraft?.name ?? "");
+  const [phone, setPhone] = useState(initialDraft?.phone ?? "");
+  const [email, setEmail] = useState(initialDraft?.email ?? "");
+  const [city, setCity] = useState(initialDraft?.city ?? "");
+  const [gstNumber, setGstNumber] = useState(initialDraft?.gstNumber ?? "");
+  const [leadSource, setLeadSource] = useState(
+    initialDraft?.leadSource ?? "REFERRAL",
+  );
+  const [tripId, setTripId] = useState(initialDraft?.tripId ?? "");
 
   const [existingNotes, setExistingNotes] = useState("");
   const [existingLeadDetails, setExistingLeadDetails] = useState("");
@@ -63,6 +86,38 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
     null,
   );
   const [busy, setBusy] = useState(false);
+
+  useAutoSaveEntityDraft({
+    resource: "customers",
+    draftId,
+    enabled: !customerId,
+    savedRef,
+    getDraft: () => {
+      if (
+        !name.trim() &&
+        !phone.trim() &&
+        !email.trim() &&
+        !city.trim() &&
+        !gstNumber.trim()
+      ) {
+        return null;
+      }
+      return {
+        title: name.trim() || phone.trim() || "Untitled customer",
+        subtitle: phone.trim() || email.trim() || undefined,
+        data: {
+          customerType,
+          name,
+          phone,
+          email,
+          city,
+          gstNumber,
+          leadSource,
+          tripId,
+        },
+      };
+    },
+  });
   const [error, setError] = useState("");
 
   const canLinkTrip = Boolean(user?.permissions.includes("trip:read"));
@@ -209,6 +264,8 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
             ...(tripId ? { tripId } : {}),
           });
 
+      savedRef.current = true;
+      deleteEntityDraft("customers", draftId);
       router.push(
         `/dashboard/customers/${encodeURIComponent(result.id)}?created=1`,
       );

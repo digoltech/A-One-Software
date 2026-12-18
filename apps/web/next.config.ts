@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/dashboard",
+        destination: "/dashboard/home",
+        permanent: false,
+      },
+      {
         source: "/dashboard/roles/:path*",
         destination: "/dashboard/team/roles/:path*",
         permanent: true,

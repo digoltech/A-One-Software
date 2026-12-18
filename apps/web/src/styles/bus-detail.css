@@ -660,6 +660,107 @@ html[data-theme="dark"] .bus-seat-brush-bar {
   border-color: #322a2a;
 }
 
+.bus-seat-type-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.bus-seat-type-dialog {
+  width: min(320px, 100%);
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #e5dfdd;
+  background: #ffffff;
+  color: #181414;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+  display: grid;
+  gap: 12px;
+}
+
+.bus-seat-type-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bus-seat-type-head strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bus-seat-type-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #e5dfdd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.bus-seat-type-options {
+  display: grid;
+  gap: 8px;
+}
+
+.bus-seat-type-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #e5dfdd;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #181414;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bus-seat-type-option:hover {
+  border-color: #d71921;
+  background: #fff5f5;
+}
+
+.bus-seat-type-option.is-selected {
+  border-color: #d71921;
+  background: #fbe9eb;
+  color: #c8102e;
+}
+
+html[data-theme="dark"] .bus-seat-type-dialog {
+  background: #171414;
+  border-color: #322a2a;
+  color: #f3f4f6;
+}
+
+html[data-theme="dark"] .bus-seat-type-close,
+html[data-theme="dark"] .bus-seat-type-option {
+  background: #1f1b1b;
+  border-color: #322a2a;
+  color: #f3f4f6;
+}
+
+html[data-theme="dark"] .bus-seat-type-option.is-selected {
+  border-color: #f87171;
+  background: rgba(215, 25, 33, 0.2);
+  color: #fecaca;
+}
+
 html[data-theme="dark"] .bus-seatmap-tile.is-female {
   border-color: #f472b6 !important;
   background: rgba(236, 72, 153, 0.18) !important;
@@ -855,7 +956,7 @@ html[data-theme="dark"] .bus-seatmap-legend {
   border-radius: 8px;
   background: #ffffff;
   color: #141923;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-inter), sans-serif;
   font-size: 12px;
   font-weight: 700;
 }

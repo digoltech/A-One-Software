@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,9 +24,20 @@ import {
   getDeletionPreview,
   getDrivers,
   getOperators,
+  restoreTransportRecord,
   type Bus,
   type Operator,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
@@ -64,6 +76,8 @@ function SteeringIcon() {
 export function BusesHubView() {
   const t = useTranslations();
   const locale = useLocale();
+  const searchParams = useSearchParams();
+  const branchParam = searchParams.get("branchId") ?? "";
   const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
@@ -80,7 +94,16 @@ export function BusesHubView() {
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [operatorFilter, setOperatorFilter] = useState("");
-  const [branchFilter, setBranchFilter] = useState("");
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [busDrafts, setBusDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [branchFilter, setBranchFilter] = useState(branchParam);
+  const [prevBranchParam, setPrevBranchParam] = useState(branchParam);
+  if (prevBranchParam !== branchParam) {
+    setPrevBranchParam(branchParam);
+    setBranchFilter(branchParam);
+    setPage(1);
+  }
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [sort, setSort] = useState<{
@@ -147,6 +170,11 @@ export function BusesHubView() {
   }, [downloadMenuOpen, selectedMenuOpen]);
 
   const loadBuses = useCallback(async () => {
+    setBusDrafts(loadEntityDrafts("buses"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const result = await getBuses({
@@ -157,6 +185,7 @@ export function BusesHubView() {
         busType: typeFilter || undefined,
         operatorId: operatorFilter || undefined,
         branchId: branchFilter || undefined,
+        visibility,
         sortBy: sort.id,
         sortDirection: sort.direction,
       });
@@ -176,6 +205,7 @@ export function BusesHubView() {
     typeFilter,
     operatorFilter,
     branchFilter,
+    visibility,
     sort,
   ]);
 
@@ -501,6 +531,17 @@ export function BusesHubView() {
       </div>
 
       <div className="fleet-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="fleet-dropdown"
+          value={visibility}
+          draftCount={busDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Status")}
           className={`fleet-dropdown ${statusFilter ? "is-active" : ""}`}
@@ -678,7 +719,28 @@ export function BusesHubView() {
       )}
 
       <div className="fleet-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={busDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/buses/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Bus number", secondary: "Details" }}
+            emptyTitle="No bus drafts"
+            emptyDescription="Unfinished buses you leave before saving will appear here."
+            emptyIcon={<BusFront size={24} aria-hidden="true" />}
+            tableClassName="fleet-table"
+            scrollClassName="fleet-table-scroll"
+            emptyClassName="fleet-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("buses", id);
+              setBusDrafts(loadEntityDrafts("buses"));
+            }}
+          />
+        ) : loading ? (
           <div className="fleet-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -818,42 +880,82 @@ export function BusesHubView() {
                         </td>
                         <td>
                           <span
-                            className={`fleet-status-pill ${isActive ? "is-active" : "is-warn"}`}
+                            className={`fleet-status-pill ${bus.deletedAt || !isActive ? "is-warn" : "is-active"}`}
                           >
-                            {isActive ? t("Active") : t("In maintenance")}
+                            {bus.deletedAt
+                              ? t("Deleted")
+                              : isActive
+                                ? t("Active")
+                                : t("In maintenance")}
                           </span>
                         </td>
                         <td>
                           <div className="icon-actions-group">
-                            <Link
-                              href={`/dashboard/buses/${encodeURIComponent(bus.id)}`}
-                              className="icon-action-btn is-view"
-                              title={t("View")}
-                              aria-label={`${t("View")} ${bus.busNumber}`}
-                            >
-                              <Eye size={15} aria-hidden="true" />
-                            </Link>
-                            {canCreateBus && (
-                              <Link
-                                href={`/dashboard/buses/${encodeURIComponent(bus.id)}/edit`}
-                                className="icon-action-btn is-edit"
-                                title={t("Edit")}
-                                aria-label={`${t("Edit")} ${bus.busNumber}`}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                            {canDeleteBus && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${bus.busNumber}`}
-                                onClick={() => void handleDeleteSingleBus(bus)}
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
+                            {bus.deletedAt ? (
+                              canDeleteBus && (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === bus.id}
+                                  onClick={async () => {
+                                    setRestoringId(bus.id);
+                                    try {
+                                      await restoreTransportRecord(
+                                        "buses",
+                                        bus.id,
+                                      );
+                                      await loadBuses();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore bus",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === bus.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/dashboard/buses/${encodeURIComponent(bus.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${bus.busNumber}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                {canCreateBus && (
+                                  <Link
+                                    href={`/dashboard/buses/${encodeURIComponent(bus.id)}/edit`}
+                                    className="icon-action-btn is-edit"
+                                    title={t("Edit")}
+                                    aria-label={`${t("Edit")} ${bus.busNumber}`}
+                                  >
+                                    <Pencil size={15} aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {canDeleteBus && (
+                                  <button
+                                    type="button"
+                                    className="icon-action-btn is-danger"
+                                    disabled={bulkDeleting}
+                                    title={t("Delete")}
+                                    aria-label={`${t("Delete")} ${bus.busNumber}`}
+                                    onClick={() =>
+                                      void handleDeleteSingleBus(bus)
+                                    }
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>

@@ -149,10 +149,13 @@ export default function BranchProfilePage() {
               <span>Team members</span>
               <strong>{branch._count?.users ?? 0}</strong>
             </Link>
-            <div className="branch-detail-stat-card">
+            <Link
+              href={`/dashboard/buses?branchId=${encodeURIComponent(id)}`}
+              className="branch-detail-stat-card is-link"
+            >
               <span>Buses</span>
               <strong>{buses.length}</strong>
-            </div>
+            </Link>
             <div className="branch-detail-stat-card">
               <span>Status</span>
               <strong>{branch.status}</strong>
@@ -221,7 +224,10 @@ export default function BranchProfilePage() {
             <article className="branch-detail-card">
               <div className="branch-detail-card-head">
                 <h2>Assigned buses ({buses.length})</h2>
-                <Link href="/dashboard/buses" className="branch-detail-link">
+                <Link
+                  href={`/dashboard/buses?branchId=${encodeURIComponent(id)}`}
+                  className="branch-detail-link"
+                >
                   All buses <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
@@ -252,7 +258,10 @@ export default function BranchProfilePage() {
             <article className="branch-detail-card">
               <div className="branch-detail-card-head">
                 <h2>Tours from this branch</h2>
-                <Link href="/dashboard/tours" className="branch-detail-link">
+                <Link
+                  href={`/dashboard/tours?branchId=${encodeURIComponent(id)}`}
+                  className="branch-detail-link"
+                >
                   All tours <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>

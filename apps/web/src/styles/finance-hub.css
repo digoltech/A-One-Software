@@ -193,9 +193,20 @@
 }
 
 .finance-kpi-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 12.5px;
   font-weight: 600;
   color: #776d6b;
+}
+
+.finance-kpi-period {
+  font-size: 11px;
+  font-weight: 500;
+  color: #9ca3af;
+  white-space: nowrap;
 }
 
 .finance-kpi-card.is-dark .finance-kpi-label {

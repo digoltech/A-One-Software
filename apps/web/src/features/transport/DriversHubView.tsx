@@ -23,9 +23,20 @@ import {
   getDeletionPreview,
   getDrivers,
   getOperators,
+  restoreTransportRecord,
   type Driver,
   type Operator,
 } from "../auth/services/api-client";
+import {
+  RecordVisibilitySelect,
+  type RecordVisibility,
+} from "../../ui/RecordVisibilitySelect";
+import { DraftsTable } from "../../ui/DraftsTable";
+import {
+  deleteEntityDraft,
+  loadEntityDrafts,
+  type EntityDraft,
+} from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { CustomSelect } from "../../ui/CustomSelect";
@@ -65,6 +76,9 @@ export function DriversHubView() {
   const [licenseFilter, setLicenseFilter] = useState("");
   const [operatorFilter, setOperatorFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [visibility, setVisibility] = useState<RecordVisibility>("active");
+  const [driverDrafts, setDriverDrafts] = useState<EntityDraft[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const [sort, setSort] = useState<{
@@ -130,6 +144,11 @@ export function DriversHubView() {
   }, [downloadMenuOpen, selectedMenuOpen]);
 
   const loadDrivers = useCallback(async () => {
+    setDriverDrafts(loadEntityDrafts("drivers"));
+    if (visibility === "drafts") {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const result = await getDrivers({
@@ -140,6 +159,7 @@ export function DriversHubView() {
         licenseStatus: licenseFilter || undefined,
         operatorId: operatorFilter || undefined,
         branchId: branchFilter || undefined,
+        visibility,
         sortBy: sort.id,
         sortDirection: sort.direction,
       });
@@ -161,6 +181,7 @@ export function DriversHubView() {
     licenseFilter,
     operatorFilter,
     branchFilter,
+    visibility,
     sort,
   ]);
 
@@ -496,6 +517,17 @@ export function DriversHubView() {
       </div>
 
       <div className="fleet-dropdown-row">
+        <RecordVisibilitySelect
+          ariaLabel="Filter records"
+          className="fleet-dropdown"
+          value={visibility}
+          draftCount={driverDrafts.length}
+          onChange={(next) => {
+            setVisibility(next);
+            setPage(1);
+          }}
+        />
+
         <CustomSelect
           aria-label={t("Status")}
           className={`fleet-dropdown ${statusFilter ? "is-active" : ""}`}
@@ -672,7 +704,28 @@ export function DriversHubView() {
       )}
 
       <div className="fleet-table-card">
-        {loading ? (
+        {visibility === "drafts" ? (
+          <DraftsTable
+            rows={driverDrafts.map((draft) => ({
+              id: draft.id,
+              title: draft.title,
+              subtitle: draft.subtitle,
+              updatedAt: draft.updatedAt,
+              resumeHref: `/dashboard/drivers/new?draftId=${encodeURIComponent(draft.id)}`,
+            }))}
+            columns={{ primary: "Name", secondary: "Phone" }}
+            emptyTitle="No driver drafts"
+            emptyDescription="Unfinished drivers you leave before saving will appear here."
+            emptyIcon={<UserRound size={24} aria-hidden="true" />}
+            tableClassName="fleet-table"
+            scrollClassName="fleet-table-scroll"
+            emptyClassName="fleet-empty"
+            onDeleteDrafts={(ids) => {
+              for (const id of ids) deleteEntityDraft("drivers", id);
+              setDriverDrafts(loadEntityDrafts("drivers"));
+            }}
+          />
+        ) : loading ? (
           <div className="fleet-loading" role="status">
             <LoaderCircle size={18} className="spin" aria-hidden="true" />
             <span>{t("Loading…")}</span>
@@ -828,44 +881,78 @@ export function DriversHubView() {
                         </td>
                         <td>
                           <span
-                            className={`fleet-status-pill ${pill.isWarn ? "is-warn" : "is-active"}`}
+                            className={`fleet-status-pill ${driver.deletedAt || pill.isWarn ? "is-warn" : "is-active"}`}
                           >
-                            {pill.label}
+                            {driver.deletedAt ? t("Deleted") : pill.label}
                           </span>
                         </td>
                         <td>
                           <div className="icon-actions-group">
-                            <Link
-                              href={`/dashboard/drivers/${encodeURIComponent(driver.id)}`}
-                              className="icon-action-btn is-view"
-                              title={t("View")}
-                              aria-label={`${t("View")} ${fullName}`}
-                            >
-                              <Eye size={15} aria-hidden="true" />
-                            </Link>
-                            {canCreateDriver && (
-                              <Link
-                                href={`/dashboard/drivers/${encodeURIComponent(driver.id)}/edit`}
-                                className="icon-action-btn is-edit"
-                                title={t("Edit")}
-                                aria-label={`${t("Edit")} ${fullName}`}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                              </Link>
-                            )}
-                            {canDeleteDriver && (
-                              <button
-                                type="button"
-                                className="icon-action-btn is-danger"
-                                disabled={bulkDeleting}
-                                title={t("Delete")}
-                                aria-label={`${t("Delete")} ${fullName}`}
-                                onClick={() =>
-                                  void handleDeleteSingleDriver(driver)
-                                }
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                              </button>
+                            {driver.deletedAt ? (
+                              canDeleteDriver && (
+                                <button
+                                  type="button"
+                                  className="tickets-view-btn"
+                                  disabled={restoringId === driver.id}
+                                  onClick={async () => {
+                                    setRestoringId(driver.id);
+                                    try {
+                                      await restoreTransportRecord(
+                                        "drivers",
+                                        driver.id,
+                                      );
+                                      await loadDrivers();
+                                    } catch (cause) {
+                                      setError(
+                                        cause instanceof Error
+                                          ? cause.message
+                                          : "Unable to restore driver",
+                                      );
+                                    } finally {
+                                      setRestoringId(null);
+                                    }
+                                  }}
+                                >
+                                  {restoringId === driver.id
+                                    ? t("Restoring…")
+                                    : t("Restore")}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/dashboard/drivers/${encodeURIComponent(driver.id)}`}
+                                  className="icon-action-btn is-view"
+                                  title={t("View")}
+                                  aria-label={`${t("View")} ${fullName}`}
+                                >
+                                  <Eye size={15} aria-hidden="true" />
+                                </Link>
+                                {canCreateDriver && (
+                                  <Link
+                                    href={`/dashboard/drivers/${encodeURIComponent(driver.id)}/edit`}
+                                    className="icon-action-btn is-edit"
+                                    title={t("Edit")}
+                                    aria-label={`${t("Edit")} ${fullName}`}
+                                  >
+                                    <Pencil size={15} aria-hidden="true" />
+                                  </Link>
+                                )}
+                                {canDeleteDriver && (
+                                  <button
+                                    type="button"
+                                    className="icon-action-btn is-danger"
+                                    disabled={bulkDeleting}
+                                    title={t("Delete")}
+                                    aria-label={`${t("Delete")} ${fullName}`}
+                                    onClick={() =>
+                                      void handleDeleteSingleDriver(driver)
+                                    }
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>

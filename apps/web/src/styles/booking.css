@@ -564,6 +564,12 @@ html:not([data-theme="dark"]) .app-shell:has(.tickets-page) .dashboard-footer {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.tickets-cell-paymode {
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 2px;
+}
 .tickets-cell-status {
   text-align: right;
   white-space: nowrap;

@@ -135,6 +135,10 @@ function formatHistoryTimestamp(value?: string | null) {
   }).format(date);
 }
 
+function formatMethod(value?: string | null) {
+  return value?.replaceAll("_", " ") ?? "Not recorded";
+}
+
 const CANCELLATION_REASONS = [
   "Customer health issue",
   "Change in travel plans",
@@ -225,8 +229,6 @@ function BookingCancellationDetails({
 }) {
   const formatDate = (value?: string | null) =>
     value ? new Date(value).toLocaleString(locale) : "Not recorded";
-  const formatMethod = (value?: string | null) =>
-    value?.replaceAll("_", " ") ?? "Not recorded";
   const payments = booking.payments ?? [];
   const refunds = booking.refunds ?? [];
   const paid = payments.reduce((sum, item) => sum + Number(item.amount), 0);
@@ -2009,11 +2011,14 @@ export function BookingRecordPage({
     for (const [idx, payment] of (booking.payments ?? []).entries()) {
       const ts = formatHistoryTimestamp(payment.receivedAt);
       const amtText = formatInrWhole(Number(payment.amount ?? 0));
+      const methodLabel = payment.method
+        ? ` (${formatMethod(payment.method)})`
+        : "";
       historyEvents.push({
         id: `payment-${payment.id ?? idx}`,
         text: ts
-          ? `Payment received ${amtText} · ${ts}`
-          : `Payment received ${amtText}`,
+          ? `Payment received ${amtText}${methodLabel} · ${ts}`
+          : `Payment received ${amtText}${methodLabel}`,
       });
     }
     historyEvents.push({
@@ -2037,14 +2042,17 @@ export function BookingRecordPage({
     for (const [idx, refund] of (booking.refunds ?? []).entries()) {
       const ts = formatHistoryTimestamp(refund.refundedAt);
       const amtText = formatInrWhole(Number(refund.amount ?? 0));
+      const methodLabel = refund.method
+        ? ` (${formatMethod(refund.method)})`
+        : "";
       const feeNum = Number(booking.cancellationFee ?? 0);
       const deductionText =
         feeNum > 0 ? ` (Deduction ${formatInrWhole(feeNum)})` : "";
       historyEvents.push({
         id: `refund-${refund.id ?? idx}`,
         text: ts
-          ? `Refund recorded ${amtText}${deductionText} · ${ts}`
-          : `Refund recorded ${amtText}${deductionText}`,
+          ? `Refund recorded ${amtText}${methodLabel}${deductionText} · ${ts}`
+          : `Refund recorded ${amtText}${methodLabel}${deductionText}`,
       });
     }
 
@@ -2277,13 +2285,6 @@ export function BookingRecordPage({
             >
               <div className="booking-view-summary-head">
                 <h2 id="booking-view-payment-heading">Payment summary</h2>
-                <button
-                  type="button"
-                  className="booking-view-link-btn"
-                  onClick={() => setDetailModal("price")}
-                >
-                  Fare details
-                </button>
               </div>
               <dl className="payment-summary-rows">
                 <div>
@@ -2294,10 +2295,37 @@ export function BookingRecordPage({
                   <dt>Received</dt>
                   <dd>{formatInrWhole(paidAmount)}</dd>
                 </div>
-                <div className="payment-summary-due">
-                  <dt>Balance due</dt>
-                  <dd>{formatInrWhole(balanceDue)}</dd>
-                </div>
+                {booking.status === "CANCELLED" || refundedAmount > 0 ? (
+                  <>
+                    <div>
+                      <dt>Cancellation charge</dt>
+                      <dd>
+                        {formatInrWhole(
+                          Number(
+                            booking.cancellation?.feeAmount ??
+                              booking.cancellationFee ??
+                              0,
+                          ),
+                        )}
+                      </dd>
+                    </div>
+                    <div className="payment-summary-due">
+                      <dt>Refunded</dt>
+                      <dd>{formatInrWhole(refundedAmount)}</dd>
+                    </div>
+                    {refundableRemaining > 0 && (
+                      <div>
+                        <dt>Refund pending</dt>
+                        <dd>{formatInrWhole(refundableRemaining)}</dd>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="payment-summary-due">
+                    <dt>Balance due</dt>
+                    <dd>{formatInrWhole(balanceDue)}</dd>
+                  </div>
+                )}
               </dl>
             </section>
 

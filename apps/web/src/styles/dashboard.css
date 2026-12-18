@@ -502,9 +502,19 @@ a.home-kpi-card.is-hero:hover {
   box-shadow: 0 10px 24px rgba(20, 24, 31, 0.22);
 }
 .home-kpi-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   color: #6b7280;
   font-size: 12.5px;
   font-weight: 600;
+}
+.home-kpi-period {
+  font-size: 11px;
+  font-weight: 500;
+  color: #9ca3af;
+  white-space: nowrap;
 }
 .home-kpi-card.is-hero .home-kpi-label {
   color: #9ca3af;

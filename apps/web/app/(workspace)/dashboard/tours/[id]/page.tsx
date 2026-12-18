@@ -9,6 +9,7 @@ import {
   BusFront,
   Check,
   Download,
+  Eye,
   Pencil,
   Search,
   Share2,
@@ -28,7 +29,6 @@ import {
   getBookings,
   getBuses,
   getDrivers,
-  getProfile,
   getTrip,
   getTrips,
   getTripSeries,
@@ -39,7 +39,7 @@ import {
   type Trip,
   type TripOccurrence,
 } from "../../../../../src/features/auth/services/api-client";
-import { createTripBrochurePdf } from "../../../../../src/features/transport/TripBrochure";
+import { downloadPublicBrochurePdf } from "../../../../../src/features/transport/brochure-export";
 import { TripShareModal } from "../../../../../src/features/transport/TripShareModal";
 import "../../../../../src/styles/tour-package-wizard.css";
 import "../../../../../src/styles/tour-package-detail.css";
@@ -296,43 +296,7 @@ export default function TripDetailPage() {
     setBrochureBusy(true);
     setBrochureError("");
     try {
-      const profile = await getProfile().catch(() => null);
-      const pdf = await createTripBrochurePdf({
-        type: "TOUR",
-        agencyName:
-          trip.agency?.name ??
-          profile?.agency?.name ??
-          user?.agencyName ??
-          "Travel Agency",
-        contact:
-          trip.agency?.phone ??
-          trip.agency?.email ??
-          profile?.agency?.phone ??
-          user?.email ??
-          "",
-        tripCode: trip.tripCode,
-        routeName: trip.route.name,
-        source: trip.route.source,
-        destination: trip.route.destination,
-        travelDate: trip.travelDate.slice(0, 10),
-        returnDate: trip.returnDate?.slice(0, 10) ?? "",
-        durationDays: trip.durationDays ? String(trip.durationDays) : "",
-        capacity: trip.capacity ? String(trip.capacity) : "",
-        itinerary: (trip.itinerary ?? []).map((stop) => ({
-          kind: stop.kind,
-          city: stop.city,
-          title: stop.title ?? undefined,
-          place: stop.place ?? undefined,
-          dayNumber: stop.dayNumber,
-          visitDate: stop.visitDate ?? undefined,
-          arrivalTime: stop.arrivalTime ?? undefined,
-          departureTime: stop.departureTime ?? undefined,
-          overnight: stop.overnight ?? undefined,
-          notes: stop.notes ?? undefined,
-        })),
-        prices: trip.prices ?? [],
-      });
-      pdf.save(`${trip.tripCode}-brochure.pdf`);
+      await downloadPublicBrochurePdf(trip.tripCode);
     } catch (cause) {
       setBrochureError(
         cause instanceof Error
@@ -520,13 +484,13 @@ export default function TripDetailPage() {
                 }}
               >
                 <option value="">Not assigned</option>
+                <option value="__add_new__">+ Add new bus</option>
                 {buses.map((bus) => (
                   <option key={bus.id} value={bus.id}>
                     {bus.busNumber}
                     {bus.totalSeats ? ` · ${bus.totalSeats} seats` : ""}
                   </option>
                 ))}
-                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
 
@@ -544,12 +508,12 @@ export default function TripDetailPage() {
                 }}
               >
                 <option value="">Not assigned</option>
+                <option value="__add_new__">+ Add new driver</option>
                 {drivers.map((driver) => (
                   <option key={driver.id} value={driver.id}>
                     {driver.firstName} {driver.lastName}
                   </option>
                 ))}
-                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
           </div>
@@ -859,11 +823,11 @@ export default function TripDetailPage() {
                 </strong>
               </div>
               <div className="tview-info-item">
-                <span>Adult rate</span>
+                <span>Adult seat rate</span>
                 <strong>₹{adult.toLocaleString("en-IN")}</strong>
               </div>
               <div className="tview-info-item">
-                <span>Child rate</span>
+                <span>Child seat rate</span>{" "}
                 <strong>₹{child.toLocaleString("en-IN")}</strong>
               </div>
               <div className="tview-info-item">
@@ -1041,6 +1005,16 @@ export default function TripDetailPage() {
             <Download size={15} aria-hidden="true" />
             <span>{brochureBusy ? "Preparing PDF…" : "Download PDF"}</span>
           </button>
+
+          <a
+            href={`/pub-trip/pub-${encodeURIComponent(trip.tripCode.replace(/^pub-/i, ""))}?share=true`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tview-action-btn is-white"
+          >
+            <Eye size={15} aria-hidden="true" />
+            <span>Preview brochure</span>
+          </a>
 
           {canCancelTrip && trip.status !== "CANCELLED" && (
             <button

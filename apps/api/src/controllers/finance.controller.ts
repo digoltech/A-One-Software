@@ -140,6 +140,12 @@ export const settings = (req: Request, res: Response) =>
               gstAfterDiscount: z.boolean(),
               commissionType: z.enum(["FIXED", "PERCENTAGE"]),
               commissionValue: z.number().min(0),
+              softDeleteRetentionDays: z
+                .number()
+                .int()
+                .min(1)
+                .max(3650)
+                .optional(),
               tiers: z.array(
                 z.object({
                   hoursBeforeDeparture: z.number().min(0),

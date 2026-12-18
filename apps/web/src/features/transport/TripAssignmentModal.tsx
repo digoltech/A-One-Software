@@ -15,6 +15,10 @@ import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useModalFocus } from "../../ui/useModalFocus";
 import { CustomSelect } from "../../ui/CustomSelect";
+import {
+  QuickCreateFleetModal,
+  type QuickCreateFleetKind,
+} from "./QuickCreateFleetModal";
 import "../../styles/trip-assignment.css";
 
 type Resource = "bus" | "driver" | "branch";
@@ -45,6 +49,8 @@ export function TripAssignmentModal({
   const [primaryBranchId, setPrimaryBranchId] = useState(trip.branch.id);
   const [busId, setBusId] = useState(trip.bus?.id ?? "");
   const [driverId, setDriverId] = useState(trip.driver?.id ?? "");
+  const [quickCreateKind, setQuickCreateKind] =
+    useState<QuickCreateFleetKind | null>(null);
   const [loading, setLoading] = useState(Boolean(agencyId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(
@@ -245,12 +251,7 @@ export function TripAssignmentModal({
                 value={busId}
                 onChange={(event) => {
                   if (event.target.value === "__add_new__") {
-                    const targetReturn = encodeURIComponent(
-                      `${window.location.pathname}${window.location.search}`,
-                    );
-                    window.location.assign(
-                      `/dashboard/buses/new?returnTo=${targetReturn}`,
-                    );
+                    setQuickCreateKind("bus");
                     return;
                   }
                   setBusId(event.target.value);
@@ -258,6 +259,7 @@ export function TripAssignmentModal({
                 disabled={loading || !primaryBranchId}
               >
                 <option value="">No bus assigned</option>
+                <option value="__add_new__">+ Add new bus</option>
                 {busOptions.map((bus) => (
                   <option key={bus.id} value={bus.id}>
                     {bus.busNumber}
@@ -266,7 +268,6 @@ export function TripAssignmentModal({
                       : ""}
                   </option>
                 ))}
-                <option value="__add_new__">+ Add new bus</option>
               </CustomSelect>
             </label>
             <label className="trip-assignment-field">
@@ -277,12 +278,7 @@ export function TripAssignmentModal({
                 value={driverId}
                 onChange={(event) => {
                   if (event.target.value === "__add_new__") {
-                    const targetReturn = encodeURIComponent(
-                      `${window.location.pathname}${window.location.search}`,
-                    );
-                    window.location.assign(
-                      `/dashboard/drivers/new?returnTo=${targetReturn}`,
-                    );
+                    setQuickCreateKind("driver");
                     return;
                   }
                   setDriverId(event.target.value);
@@ -290,12 +286,12 @@ export function TripAssignmentModal({
                 disabled={loading || !primaryBranchId}
               >
                 <option value="">No driver assigned</option>
+                <option value="__add_new__">+ Add new driver</option>
                 {driverOptions.map((driver) => (
                   <option key={driver.id} value={driver.id}>
                     {driver.firstName} {driver.lastName}
                   </option>
                 ))}
-                <option value="__add_new__">+ Add new driver</option>
               </CustomSelect>
             </label>
           </div>
@@ -331,6 +327,30 @@ export function TripAssignmentModal({
           </button>
         </footer>
       </section>
+      {quickCreateKind && (
+        <QuickCreateFleetModal
+          kind={quickCreateKind}
+          onClose={() => setQuickCreateKind(null)}
+          onBusCreated={async (created) => {
+            try {
+              const res = await getBuses({ limit: "100" });
+              setBuses(res.data);
+            } catch {
+              // Keep existing buses if refresh fails
+            }
+            setBusId(created.id);
+          }}
+          onDriverCreated={async (created) => {
+            try {
+              const res = await getDrivers({ limit: "100" });
+              setDrivers(res.data);
+            } catch {
+              // Keep existing drivers if refresh fails
+            }
+            setDriverId(created.id);
+          }}
+        />
+      )}
     </div>
   );
 }

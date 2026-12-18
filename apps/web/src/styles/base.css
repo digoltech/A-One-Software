@@ -1,6 +1,15 @@
 :root {
   color-scheme: light;
-  font-family: var(--font-manrope), sans-serif;
+  --font-inter: var(--font-poppins);
+  --font-manrope: var(--font-poppins);
+  --font-display: var(--font-poppins);
+  --font-fraunces: var(--font-poppins);
+  --font-mono: var(--font-poppins);
+  --font-sans: var(--font-poppins);
+  --default-font-family: var(--font-poppins), sans-serif;
+  --default-mono-font-family: var(--font-poppins), sans-serif;
+  font-family:
+    var(--font-poppins), var(--font-hindi), var(--font-gujarati), sans-serif;
   color: #15212b;
   background: #f5f7f6;
   font-synthesis: none;

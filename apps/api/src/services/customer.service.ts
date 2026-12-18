@@ -5,6 +5,11 @@ import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
+import {
+  deletionData,
+  restoreData,
+  type Visibility,
+} from "./soft-delete.service.js";
 
 export const customerInput = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -203,6 +208,7 @@ export type CustomerQuery = {
   leadStatus?: "NEW" | "BOOKED";
   branch?: string;
   employee?: string;
+  visibility?: Visibility;
 };
 function phoneMatchVariants(phone: string): string[] {
   const raw = phone.trim();
@@ -290,6 +296,16 @@ export async function listCustomers(
     ? Prisma.sql`c."branchId" = ${context.branchId ?? "__missing__"}`
     : Prisma.sql`TRUE`;
 
+  const visibility = query.visibility ?? "active";
+  const profileDeletedFilter =
+    visibility === "deleted"
+      ? Prisma.sql`AND c."deletedAt" IS NOT NULL`
+      : visibility === "all"
+        ? Prisma.empty
+        : Prisma.sql`AND c."deletedAt" IS NULL`;
+  const includeLegacyFilter =
+    visibility === "deleted" ? Prisma.sql`AND FALSE` : Prisma.empty;
+
   const cte = Prisma.sql`WITH payment_totals AS (
     SELECT pr."bookingId", COALESCE(SUM(pr.amount), 0) AS paid
     FROM "PaymentRecord" pr
@@ -341,7 +357,7 @@ export async function listCustomers(
       ${phoneKeySql(Prisma.sql`p.phone`)} AS "phoneKey"
     FROM "BookingPassenger" p
     JOIN "Booking" b ON b.id = p."bookingId"
-    WHERE ${bookingScope} ${targetPassengerScope}
+    WHERE ${bookingScope} ${targetPassengerScope} ${includeLegacyFilter}
       AND ${phoneKeySql(Prisma.sql`p.phone`)} IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM "Customer" c
@@ -353,12 +369,12 @@ export async function listCustomers(
     FROM "Customer" c LEFT JOIN "Trip" t ON t.id = c."tripId" LEFT JOIN "Route" r ON r.id = t."routeId"
     LEFT JOIN "Branch" customer_branch ON customer_branch.id = c."branchId"
     LEFT JOIN LATERAL (SELECT NULLIF(trim(u."firstName" || ' ' || u."lastName"), '') AS name FROM "AuditLog" a JOIN "User" u ON u.id = a."actorId" WHERE a."entityType" = 'Customer' AND a.action = 'CUSTOMER_CREATED' AND a."entityId" = c.id ORDER BY a."createdAt" ASC LIMIT 1) creator ON TRUE
-    WHERE ${customerScope} AND c."deletedAt" IS NULL ${targetProfileScope}
+    WHERE ${customerScope} ${profileDeletedFilter} ${targetProfileScope}
   ), combined AS (
-    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, c.email, c."leadSource", c."leadDetails", c.address, c.notes, COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", COALESCE(c."createdAt", ps."firstBookingAt") AS "createdAt", ps."latestBooking", c.trip, COALESCE(c."branchName", ps."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", ps."latestBooking"->>'addedBy') AS "addedBy", COALESCE(NULLIF(trim(c.address), ''), c."branchName", ps."latestBooking"->>'branchName') AS city
+    SELECT c.id, c.id AS "profileId", c."firstName", c."lastName", c.phone, c.email, c."leadSource", c."leadDetails", c.address, c.notes, c."deletedAt", COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", COALESCE(c."createdAt", ps."firstBookingAt") AS "createdAt", ps."latestBooking", c.trip, COALESCE(c."branchName", ps."latestBooking"->>'branchName') AS "branchName", COALESCE(c."addedBy", ps."latestBooking"->>'addedBy') AS "addedBy", COALESCE(NULLIF(trim(c.address), ''), c."branchName", ps."latestBooking"->>'branchName') AS city
     FROM profiles c LEFT JOIN phone_stats ps ON ps."phoneKey" = c."phoneKey"
     UNION ALL
-    SELECT lp.phone || ':' || lp."firstName" || ':' || lp."lastName" AS id, NULL AS "profileId", lp."firstName", lp."lastName", lp.phone, lp.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", ps."firstBookingAt" AS "createdAt", ps."latestBooking", NULL, ps."latestBooking"->>'branchName', ps."latestBooking"->>'addedBy', (ps."latestBooking"->>'branchName') AS city
+    SELECT lp.phone || ':' || lp."firstName" || ':' || lp."lastName" AS id, NULL AS "profileId", lp."firstName", lp."lastName", lp.phone, lp.email, 'BOOKING' AS "leadSource", NULL, NULL, NULL, NULL::timestamp AS "deletedAt", COALESCE(ps.bookings,0)::int AS bookings, COALESCE(ps."totalSpent",0)::double precision AS "totalSpent", COALESCE(ps."dueAmount",0)::double precision AS "dueAmount", ps."firstBookingAt" AS "createdAt", ps."latestBooking", NULL, ps."latestBooking"->>'branchName', ps."latestBooking"->>'addedBy', (ps."latestBooking"->>'branchName') AS city
     FROM legacy_passengers lp LEFT JOIN phone_stats ps ON ps."phoneKey" = lp."phoneKey"
   )`;
   const conditions = [Prisma.sql`TRUE`];
@@ -864,7 +880,7 @@ export async function deleteCustomer(context: AuthContext, id: string) {
   await prisma.$transaction(async (tx) => {
     await tx.customer.update({
       where: { id },
-      data: { deletedAt: new Date() },
+      data: deletionData(),
     });
     await tx.auditLog.create({
       data: {
@@ -877,6 +893,35 @@ export async function deleteCustomer(context: AuthContext, id: string) {
     });
   });
   return { deleted: true };
+}
+
+export async function restoreCustomer(context: AuthContext, id: string) {
+  const existing = await prisma.customer.findFirst({
+    where: {
+      id,
+      deletedAt: { not: null },
+      ...(isBranchScoped(context)
+        ? { branchId: context.branchId ?? "__missing__" }
+        : {}),
+    },
+  });
+  if (!existing) fail(404, "Deleted customer not found");
+  await prisma.$transaction(async (tx) => {
+    await tx.customer.update({
+      where: { id },
+      data: restoreData(),
+    });
+    await tx.auditLog.create({
+      data: {
+        branchId: existing.branchId,
+        actorId: context.userId,
+        action: "CUSTOMER_RESTORED",
+        entityType: "Customer",
+        entityId: id,
+      },
+    });
+  });
+  return { restored: true, id };
 }
 
 async function customerBookingWhere(

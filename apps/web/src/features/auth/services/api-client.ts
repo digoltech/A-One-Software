@@ -1186,6 +1186,7 @@ export function getFinancePeople(agencyId: string) {
       firstName: string;
       lastName: string;
       branchId: string | null;
+      branchIds?: string[];
     }[]
   >(`/api/finance/people?agencyId=${encodeURIComponent(agencyId)}`);
 }
@@ -1576,7 +1577,11 @@ export function getBookingDrafts() {
 export type FinanceSettingsData = Omit<FinanceSettingsContract, "agencyId">;
 export function getFinanceSettings(agencyId?: string) {
   return request<{
-    settings: Omit<FinanceSettingsContract, "tiers"> | null;
+    settings:
+      | (Omit<FinanceSettingsContract, "tiers"> & {
+          softDeleteRetentionDays?: number;
+        })
+      | null;
     tiers: FinanceSettingsContract["tiers"];
   }>(
     `/api/finance/settings${agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : ""}`,
@@ -1589,6 +1594,7 @@ export function saveFinanceSettings(
   > & {
     gstRate: number;
     commissionValue: number;
+    softDeleteRetentionDays?: number;
     tiers: { hoursBeforeDeparture: number; feePercent: number }[];
   },
 ) {
@@ -1634,6 +1640,7 @@ export type FinanceOverviewSummary = {
   todayPaymentsCount: number;
   pendingCollectionsAmount: number;
   pendingCollectionsCount: number;
+  pendingCollectionsSince?: string | null;
   pendingRefundsAmount: number;
   pendingRefundsCount: number;
 };
@@ -1805,6 +1812,12 @@ export function deleteBooking(id: string) {
     {
       method: "DELETE",
     },
+  );
+}
+export function restoreBooking(id: string) {
+  return request<{ restored: boolean; id: string }>(
+    `/api/bookings/${encodeURIComponent(id)}/restore`,
+    { method: "POST" },
   );
 }
 export function cancelBookingFinance(
@@ -2038,6 +2051,7 @@ export type BookingRecord = {
   id: string;
   pnr: string;
   status: "CONFIRMED" | "CANCELLED";
+  deletedAt?: string | null;
   branchName?: string;
   bookedByName?: string | null;
   cancelledByName?: string | null;
@@ -2118,6 +2132,7 @@ export type CustomerRecord = {
   totalSpent?: number;
   dueAmount?: number;
   createdAt?: string | null;
+  deletedAt?: string | null;
   customerType?: "INDIVIDUAL" | "COMPANY";
   gstNumber?: string | null;
   city?: string | null;
@@ -2163,6 +2178,7 @@ export function getCustomers(
     leadStatus?: "NEW" | "BOOKED";
     branch?: string;
     employee?: string;
+    visibility?: "active" | "deleted" | "all";
   } = {},
 ) {
   const query = new URLSearchParams();
@@ -2176,6 +2192,7 @@ export function getCustomers(
   if (params.leadStatus) query.set("leadStatus", params.leadStatus);
   if (params.branch) query.set("branch", params.branch);
   if (params.employee) query.set("employee", params.employee);
+  if (params.visibility) query.set("visibility", params.visibility);
   return request<PageResult<CustomerRecord>>(`/api/customers?${query}`);
 }
 export function getCustomer(id: string) {
@@ -2208,10 +2225,17 @@ export function deleteCustomer(id: string) {
     { method: "DELETE" },
   );
 }
+export function restoreCustomer(id: string) {
+  return request<{ restored: boolean; id: string }>(
+    `/api/customers/${encodeURIComponent(id)}/restore`,
+    { method: "POST" },
+  );
+}
 export type CustomerBooking = {
   id: string;
   pnr: string;
   status: "CONFIRMED" | "CANCELLED";
+  deletedAt?: string | null;
   currency: string;
   totalAmount: number | string;
   createdAt: string;

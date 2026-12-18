@@ -1,3 +1,4 @@
+import { Translate } from "../i18n/Translate";
 import { cn } from "../lib/utils";
 
 export function Skeleton({ className = "" }: { className?: string }) {
@@ -7,7 +8,9 @@ export function Skeleton({ className = "" }: { className?: string }) {
 export function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
     <div className="skeleton-list" role="status">
-      <span className="visually-hidden">Loading content</span>
+      <span className="visually-hidden">
+        <Translate text="Loading content" />
+      </span>
       {Array.from({ length: rows }, (_, index) => (
         <div className="skeleton-list-row" key={index}>
           <Skeleton className="skeleton-avatar" />
@@ -23,12 +26,10 @@ export function SkeletonList({ rows = 4 }: { rows?: number }) {
 
 export function SkeletonCards({ count = 3 }: { count?: number }) {
   return (
-    <div
-      className="skeleton-cards"
-      role="status"
-      aria-busy="true"
-    >
-      <span className="visually-hidden">Loading cards</span>
+    <div className="skeleton-cards" role="status" aria-busy="true">
+      <span className="visually-hidden">
+        <Translate text="Loading cards" />
+      </span>
       {Array.from({ length: count }, (_, index) => (
         <div className="skeleton-panel" key={index}>
           <Skeleton className="skeleton-avatar" />
@@ -53,14 +54,12 @@ export function SkeletonTableRows({
         <td key={column}>
           {row === 0 && column === 0 && (
             <span className="visually-hidden" role="status">
-              Loading records
+              <Translate text="Loading records" />
             </span>
           )}
           <Skeleton
             className={
-              column % 2
-                ? "skeleton-line skeleton-line-short"
-                : "skeleton-line"
+              column % 2 ? "skeleton-line skeleton-line-short" : "skeleton-line"
             }
           />
         </td>
@@ -71,12 +70,10 @@ export function SkeletonTableRows({
 
 export function RecordSkeleton() {
   return (
-    <div
-      className="record-skeleton"
-      role="status"
-      aria-busy="true"
-    >
-      <span className="visually-hidden">Loading record</span>
+    <div className="record-skeleton" role="status" aria-busy="true">
+      <span className="visually-hidden">
+        <Translate text="Loading record" />
+      </span>
       {[0, 1].map((section) => (
         <div className="skeleton-panel" key={section}>
           <Skeleton className="skeleton-title" />
@@ -94,14 +91,16 @@ export function RecordSkeleton() {
   );
 }
 
-export function DashboardSkeleton({ overview = false }: { overview?: boolean }) {
+export function DashboardSkeleton({
+  overview = false,
+}: {
+  overview?: boolean;
+}) {
   return (
-    <section
-      className="dashboard-skeleton"
-      role="status"
-      aria-busy="true"
-    >
-      <span className="visually-hidden">Loading dashboard</span>
+    <section className="dashboard-skeleton" role="status" aria-busy="true">
+      <span className="visually-hidden">
+        <Translate text="Loading dashboard" />
+      </span>
       {overview ? (
         <>
           <div className="skeleton-heading">

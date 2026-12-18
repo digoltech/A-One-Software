@@ -1134,7 +1134,10 @@
   font-size: 13px;
   outline: none;
 }
-.public-site-shell.ops-home .footer-new-grid .ops-footer-news-field input:focus-visible {
+.public-site-shell.ops-home
+  .footer-new-grid
+  .ops-footer-news-field
+  input:focus-visible {
   outline: none;
 }
 .footer-new-grid .ops-footer-news-field button {
@@ -1150,7 +1153,10 @@
 .footer-new-grid .ops-footer-news-field button:hover {
   background: #92242d;
 }
-.public-site-shell.ops-home .footer-new-grid .ops-footer-news-field button:focus-visible {
+.public-site-shell.ops-home
+  .footer-new-grid
+  .ops-footer-news-field
+  button:focus-visible {
   outline: 2px solid #b62d36;
   outline-offset: 2px;
 }
@@ -1666,13 +1672,12 @@
 }
 .public-site-shell.is-landing :is(h1, h2, h3) {
   font-family:
-    var(--font-fraunces), var(--font-hindi), var(--font-gujarati), Georgia,
-    serif;
+    var(--font-inter), var(--font-hindi), var(--font-gujarati), sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .public-site-shell :is(.site-header, .site-footer-new) .digol-brand strong {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--font-inter), sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -1683,7 +1688,9 @@
   font-family: var(--font-manrope), sans-serif;
   font-weight: 600;
 }
-.public-site-shell :is(.site-header, .site-footer-new) :is(button, .ops-button) {
+.public-site-shell
+  :is(.site-header, .site-footer-new)
+  :is(button, .ops-button) {
   font-family: var(--font-manrope), sans-serif;
   font-weight: 600;
 }
@@ -1730,13 +1737,12 @@
 .auth-shell :is(h1, h2, h3),
 .admin-auth-page :is(h1, h2, h3) {
   font-family:
-    var(--font-fraunces), var(--font-hindi), var(--font-gujarati), Georgia,
-    serif;
+    var(--font-inter), var(--font-hindi), var(--font-gujarati), sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 .auth-shell .digol-brand strong {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--font-inter), sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }

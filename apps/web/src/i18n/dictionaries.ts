@@ -3733,13 +3733,9 @@ export const translations = {
 
 export type TranslationKey = keyof typeof translations;
 
-const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
-const GUJARATI_DIGITS = ["૦", "૧", "૨", "૩", "૪", "૫", "૬", "૭", "૮", "૯"];
-
-export function localizeDigits(text: string, locale: Locale): string {
-  if (locale === "en" || !/[0-9]/.test(text)) return text;
-  const digits = locale === "hi" ? DEVANAGARI_DIGITS : GUJARATI_DIGITS;
-  return text.replace(/[0-9]/g, (d) => digits[Number(d)] ?? d);
+export function localizeDigits(text: string, _locale?: Locale): string {
+  void _locale;
+  return text;
 }
 
 function lookupExact(locale: Locale, key: string): string | undefined {
@@ -3881,10 +3877,9 @@ export function formatLocalizedDate(
   value: Date | string | number,
   options?: Intl.DateTimeFormatOptions,
 ) {
-  const formatted = new Intl.DateTimeFormat(`${locale}-IN`, options).format(
+  return new Intl.DateTimeFormat(`${locale}-IN-u-nu-latn`, options).format(
     new Date(value),
   );
-  return localizeDigits(formatted, locale);
 }
 
 export function formatLocalizedNumber(
@@ -3892,8 +3887,5 @@ export function formatLocalizedNumber(
   value: number,
   options?: Intl.NumberFormatOptions,
 ) {
-  const formatted = new Intl.NumberFormat(`${locale}-IN`, options).format(
-    value,
-  );
-  return localizeDigits(formatted, locale);
+  return new Intl.NumberFormat(`${locale}-IN-u-nu-latn`, options).format(value);
 }

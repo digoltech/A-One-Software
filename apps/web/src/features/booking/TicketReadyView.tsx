@@ -10,7 +10,7 @@ import type { BookingRecord } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
-import { createTripBrochurePdf } from "../transport/TripBrochure";
+import { downloadPublicBrochurePdf } from "../transport/brochure-export";
 import {
   formatBookingWhatsAppMessage,
   getWhatsAppShareUrl,
@@ -111,11 +111,40 @@ export function TicketReadyView({
         ? "Advance paid"
         : "Pay later";
 
+  const paymentModeLabels: Record<string, string> = {
+    CASH: "Cash",
+    UPI: "UPI",
+    BANK_TRANSFER: "Bank",
+    CARD: "Card",
+    CHEQUE: "Cheque",
+    OTHER: "Other",
+  };
+  const paymentModeText = Array.from(
+    new Set(
+      (booking.payments ?? [])
+        .map((p) => {
+          const code = p.method?.toUpperCase() ?? "";
+          return code
+            ? (paymentModeLabels[code] ?? code.replaceAll("_", " "))
+            : "";
+        })
+        .filter(Boolean),
+    ),
+  ).join(", ");
+
   const packageTitle =
     booking.trip.route?.name?.trim() ||
     `${booking.trip.route?.source ?? ""} → ${booking.trip.route?.destination ?? ""}`.trim() ||
     booking.trip.tripCode;
   const dateRangeText = formatConfirmedDateRange(booking);
+  const departureTimeText = booking.trip.departureTime
+    ? new Intl.DateTimeFormat("en-IN", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata",
+      }).format(new Date(booking.trip.departureTime))
+    : "";
   const primaryPhone = booking.passengers[0]?.phone || "—";
   const busNumber = booking.trip.bus?.busNumber || "Assigned before departure";
   const resolvedPickup =
@@ -151,39 +180,12 @@ export function TicketReadyView({
     setBusyAction("brochure");
     setActionError("");
     try {
-      const pdf = await createTripBrochurePdf({
-        type: "TOUR",
-        agencyName: booking.agency?.name || "A-One Tourism",
-        contact: booking.agency?.phone || undefined,
-        agencyAddress: booking.agency?.address || undefined,
-        tripCode: booking.trip.tripCode,
-        routeName: packageTitle,
-        source: booking.trip.route?.source || "",
-        destination: booking.trip.route?.destination || "",
-        travelDate: booking.trip.travelDate,
-        returnDate: booking.trip.returnDate || undefined,
-        durationDays: booking.trip.durationDays ?? undefined,
-        capacity: booking.trip.capacity ?? undefined,
-        prices: booking.trip.prices,
-        itinerary: (booking.trip.itinerary ?? []).map((stop) => ({
-          kind: stop.kind ?? undefined,
-          title: stop.title ?? undefined,
-          city: stop.city ?? undefined,
-          place: stop.place ?? undefined,
-          dayNumber: stop.dayNumber ?? undefined,
-          visitDate: stop.visitDate ?? undefined,
-          arrivalTime: stop.arrivalTime ?? undefined,
-          departureTime: stop.departureTime ?? undefined,
-          overnight: stop.overnight ?? undefined,
-          notes: stop.notes ?? undefined,
-        })),
-      });
-      pdf.save(`${booking.trip.tripCode || "tour-package"}-info.pdf`);
+      await downloadPublicBrochurePdf(booking.trip.tripCode);
     } catch (cause) {
       setActionError(
         cause instanceof Error
           ? cause.message
-          : "Unable to download tour package info",
+          : "Unable to download tour brochure",
       );
     } finally {
       setBusyAction(null);
@@ -289,6 +291,10 @@ export function TicketReadyView({
               <dd>{dateRangeText}</dd>
             </div>
             <div>
+              <dt>Departure time</dt>
+              <dd>{departureTimeText || "—"}</dd>
+            </div>
+            <div>
               <dt>Pickup</dt>
               <dd>{resolvedPickup}</dd>
             </div>
@@ -305,6 +311,10 @@ export function TicketReadyView({
               <dd>
                 ₹{totalNum.toLocaleString("en-IN")} ({paymentStatusText})
               </dd>
+            </div>
+            <div>
+              <dt>Payment mode</dt>
+              <dd>{paymentModeText || "—"}</dd>
             </div>
           </dl>
 
@@ -349,33 +359,61 @@ export function TicketReadyView({
           <h2>Download &amp; share</h2>
 
           <div className="ticket-ready-actions">
-            <button
-              type="button"
-              className="places-next-cta"
-              disabled={Boolean(busyAction)}
-              onClick={() => void handleDownloadTicket()}
-            >
-              <Download size={16} aria-hidden="true" />
-              <span>
-                {busyAction === "ticket"
-                  ? "Preparing PDF…"
-                  : "Download ticket PDF"}
-              </span>
-            </button>
+            <div className="ticket-ready-action-row">
+              <button
+                type="button"
+                className="places-next-cta"
+                disabled={Boolean(busyAction)}
+                onClick={() => void handleDownloadTicket()}
+              >
+                <Download size={16} aria-hidden="true" />
+                <span>
+                  {busyAction === "ticket"
+                    ? "Preparing PDF…"
+                    : "Download ticket PDF"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              className="ticket-action-blush"
-              disabled={Boolean(busyAction)}
-              onClick={() => void handleDownloadBrochure()}
-            >
-              <FileText size={16} aria-hidden="true" />
-              <span>
-                {busyAction === "brochure"
-                  ? "Preparing PDF…"
-                  : "Tour package info (PDF)"}
-              </span>
-            </button>
+              <a
+                href={`/pub-ticket/pub-${encodeURIComponent(booking.pnr)}?share=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ticket-ready-view-btn"
+                aria-label="View shared ticket in new tab"
+                title="View shared ticket"
+              >
+                <Eye size={15} aria-hidden="true" />
+                <span>View ticket</span>
+              </a>
+            </div>
+
+            <div className="ticket-ready-action-row">
+              <button
+                type="button"
+                className="ticket-action-blush"
+                disabled={Boolean(busyAction)}
+                onClick={() => void handleDownloadBrochure()}
+              >
+                <FileText size={16} aria-hidden="true" />
+                <span>
+                  {busyAction === "brochure"
+                    ? "Preparing PDF…"
+                    : "Tour brochure (PDF)"}
+                </span>
+              </button>
+
+              <a
+                href={`/pub-trip/pub-${encodeURIComponent(booking.trip.tripCode)}?share=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ticket-ready-view-btn"
+                aria-label="View tour brochure in new tab"
+                title="View tour brochure"
+              >
+                <Eye size={15} aria-hidden="true" />
+                <span>View brochure</span>
+              </a>
+            </div>
 
             <a
               href={whatsappUrl}
@@ -397,16 +435,7 @@ export function TicketReadyView({
               <span>{busyAction === "print" ? "Opening…" : "Print"}</span>
             </button>
 
-            {onBack ? (
-              <button
-                type="button"
-                onClick={onBack}
-                className="places-back-cta"
-              >
-                <ArrowLeft size={15} aria-hidden="true" />
-                <span>Back to booking</span>
-              </button>
-            ) : (
+            {!onBack && (
               <Link
                 href={`/dashboard/bookings/${encodeURIComponent(booking.pnr)}`}
                 className="places-back-cta"

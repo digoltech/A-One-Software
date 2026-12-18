@@ -11,8 +11,7 @@ export const standardRoleDescriptions: Record<string, string> = {
     "Full operational and system administration over the company, all branches, and staff.",
   AGENCY_ADMIN:
     "Full operational and system administration over the company, all branches, and staff.",
-  BRANCH_ADMIN:
-    "Runs this branch and manages its employees.",
+  BRANCH_ADMIN: "Runs this branch and manages its employees.",
   AGENT:
     "Works with bookings, customers, finance, trips, and fleet in this branch. Cannot manage staff or company settings.",
 };
@@ -48,7 +47,6 @@ export const standardRolePermissions: Record<string, readonly string[]> = {
   AGENT: operations,
   BRANCH_ADMIN: [
     ...operations,
-    "finance:settlement",
     "agent:read",
     "agent:create",
     "agent:update",

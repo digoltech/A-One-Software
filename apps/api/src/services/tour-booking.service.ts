@@ -293,12 +293,12 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     : (trip.prices ?? []).filter(
         (price) => price.kind === "DISCOUNT" && price.audience !== "CUSTOM",
       );
-  const seatFares = passengerFares.filter(
-    (_, index) => input.passengers[index].age >= 5,
+  const adultFares = passengerFares.filter(
+    (_, index) => input.passengers[index].age > 12,
   );
   const couplePairs: number[] = [];
-  for (let i = 0; i + 1 < seatFares.length; i += 2) {
-    couplePairs.push(seatFares[i] + seatFares[i + 1]);
+  for (let i = 0; i + 1 < adultFares.length; i += 2) {
+    couplePairs.push(adultFares[i] + adultFares[i + 1]);
   }
   const configuredDiscount = activeDiscounts.reduce((sum, price) => {
     const eligibleFares =
