@@ -1216,24 +1216,29 @@
 }
 
 .booking-seat-decks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 16px;
 }
 
 .booking-seat-deck {
-  padding: 14px;
+  padding: 14px 16px;
   border: 1px solid #e7e1da;
   border-radius: 14px;
   background: #fcfaf9;
   display: grid;
   gap: 10px;
+  min-width: 240px;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .booking-seat-deck-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding-bottom: 8px;
   border-bottom: 1px dashed #e6dedc;
   font-size: 12.5px;
@@ -1253,13 +1258,14 @@
 .booking-seat-rows {
   display: grid;
   gap: 8px;
+  justify-content: center;
 }
 
 .booking-seat-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: center;
+  gap: 28px;
 }
 
 .booking-seat-side {

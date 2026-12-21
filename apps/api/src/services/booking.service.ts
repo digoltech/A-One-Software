@@ -94,23 +94,6 @@ export async function searchTrips(
           },
     deletedAt: null,
     branch: { status: "ACTIVE", deletedAt: null },
-    ...(isBranchScoped(context)
-      ? {
-          AND: [
-            {
-              OR: context.branchIds?.length
-                ? [
-                    { branchId: { in: context.branchIds } },
-                    { branchIds: { hasSome: context.branchIds } },
-                  ]
-                : [
-                    { branchId: context.branchId ?? "__missing__" },
-                    { branchIds: { has: context.branchId ?? "__missing__" } },
-                  ],
-            },
-          ],
-        }
-      : {}),
     route: { status: "ACTIVE", deletedAt: null },
   };
   const include = {
@@ -278,7 +261,7 @@ export async function updateDiscountCap(
 export async function getBookingByPnr(context: AuthContext, pnr: string) {
   const [booking, companyProfile] = await Promise.all([
     prisma.booking.findFirst({
-      where: { pnr: pnr.toUpperCase(), deletedAt: null },
+      where: { pnr: pnr.toUpperCase() },
       include: {
         payments: {
           select: {

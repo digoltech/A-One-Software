@@ -4,16 +4,12 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import {
   Check,
-  CheckCircle2,
-  Clock,
   Copy,
   Download,
-  MapPin,
   Printer,
   Receipt,
   Share2,
   ShieldCheck,
-  User,
   X,
   XCircle,
 } from "lucide-react";
@@ -23,16 +19,20 @@ import {
   type BookingRecord,
 } from "../../../src/features/auth/services/api-client";
 import { QrCode } from "../../../src/ui/QrCode";
-import { createTicketDocument } from "@traos/shared/ticket";
+import { createTicketDocument, renderTicketMarkup } from "@traos/shared/ticket";
 import {
   downloadTicketPdf,
   printTicket,
 } from "../../../src/features/booking/ticket-export";
 import { useFormattingLocale } from "../../../src/i18n/format-client";
-import { getWhatsAppShareUrl } from "../../../src/utils/whatsapp";
+import {
+  formatBookingWhatsAppMessage,
+  getWhatsAppShareUrl,
+} from "../../../src/utils/whatsapp";
 import { PublicSecurityFooter } from "../../../src/features/public/PublicSecurityFooter";
 import "../../../src/styles/public-share.css";
 import "../../../src/styles/share-modal.css";
+import "../../../src/styles/ticket.css";
 
 export default function PublicTicketSharePage({
   params,
@@ -134,16 +134,16 @@ export default function PublicTicketSharePage({
   }
 
   const pnr = booking.pnr || cleanPnr;
-  const agencyName = booking.agency?.name || "Traos Transport";
-  const source = booking.trip?.route?.source || "Origin";
-  const destination = booking.trip?.route?.destination || "Destination";
-  const isConfirmed = booking.status === "CONFIRMED";
+  const agencyName = booking.agency?.name || "AOne Transport";
   const publicUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/pub-ticket/pub-${pnr}?share=true`
-      : `https://traos.in/pub-ticket/pub-${pnr}?share=true`;
+      : `https://aone.in/pub-ticket/pub-${pnr}?share=true`;
+  const brochureUrl = booking.trip?.tripCode
+    ? `/pub-trip/pub-${encodeURIComponent(booking.trip.tripCode)}?share=true`
+    : "";
 
-  const shareText = `🎫 *E-Ticket: ${pnr}*\n${agencyName}\n*Route:* ${source} ➔ ${destination}\n*Date:* ${new Date(booking.trip?.travelDate).toLocaleDateString(locale)}\n*Passengers:* ${booking.passengers?.map((p) => p.firstName).join(", ")}\n*View & Download Ticket:* ${publicUrl}`;
+  const shareText = formatBookingWhatsAppMessage(booking);
   const whatsappUrl = getWhatsAppShareUrl({ message: shareText });
 
   const handleDownloadPdf = async () => {
@@ -211,302 +211,22 @@ export default function PublicTicketSharePage({
           </span>
         </div>
 
-        {/* E-Ticket Card */}
+        {/* E-Ticket Card — Exact same format as downloaded PDF ticket */}
         <article className="public-share-card">
-          {/* Header Banner */}
-          <div className="public-card-header">
-            <div className="public-card-header-left">
-              <span className="public-card-subtitle">Confirmed Booking</span>
-              <h1 className="public-card-title">PNR: {pnr}</h1>
-              <span className="public-card-subtitle">
-                Booked on{" "}
-                {booking.createdAt
-                  ? new Date(booking.createdAt).toLocaleDateString(locale)
-                  : "—"}
-              </span>
-            </div>
-            <div className="public-card-header-right">
-              <span
-                className={`public-status-badge ${!isConfirmed ? "cancelled" : ""}`}
-              >
-                {isConfirmed ? (
-                  <CheckCircle2 size={14} />
-                ) : (
-                  <XCircle size={14} />
-                )}
-                {booking.status}
-              </span>
-            </div>
-          </div>
-
-          {/* Journey Bar */}
-          <div className="public-journey-bar">
-            <div className="public-journey-station">
-              <span className="label">Origin</span>
-              <span className="city">{source}</span>
-              <span className="sub">
-                {new Date(booking.trip?.travelDate).toLocaleDateString(locale, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-
-            <div className="public-journey-arrow">
-              <span>➔</span>
-              {booking.trip?.departureTime && (
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 3,
-                    marginTop: 4,
-                  }}
-                >
-                  <Clock size={12} />
-                  {new Date(booking.trip.departureTime).toLocaleTimeString(
-                    locale,
-                    {
-                      hour: "numeric",
-                      minute: "2-digit",
-                      hour12: true,
-                    },
-                  )}
-                </span>
-              )}
-            </div>
-
-            <div
-              className="public-journey-station"
-              style={{ textAlign: "right" }}
-            >
-              <span className="label">Destination</span>
-              <span className="city">{destination}</span>
-              <span className="sub">
-                {booking.trip?.route?.name || "Direct Route"}
-              </span>
-            </div>
-          </div>
-
-          {/* Origin & Destination Grid */}
-          <div className="public-points-grid">
-            <div className="public-point-card">
-              <div className="public-point-card-header">
-                <MapPin size={13} color="#2563eb" /> Departure
-              </div>
-              <strong>{source}</strong>
-              <span>Please arrive 15 minutes before departure</span>
-            </div>
-
-            <div className="public-point-card">
-              <div className="public-point-card-header">
-                <MapPin size={13} color="#16a34a" /> Destination
-              </div>
-              <strong>{destination}</strong>
-              <span>Tour destination</span>
-            </div>
-          </div>
-
-          {/* Passengers Section (PII Protected) */}
-          <section className="public-section">
-            <h2 className="public-section-title">
-              <User size={18} /> Passengers ({booking.passengers?.length || 0})
-            </h2>
-            <div className="public-table-wrap">
-              <table className="public-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Passenger Name</th>
-                    <th>Gender / Age</th>
-                    <th>Contact (PII Masked)</th>
-                    <th>Seat</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {booking.passengers?.map((pax, idx) => (
-                    <tr key={pax.id || idx}>
-                      <td>{idx + 1}</td>
-                      <td>
-                        <strong>
-                          {`${pax.firstName} ${pax.lastName || ""}`.trim()}
-                        </strong>
-                      </td>
-                      <td>
-                        {pax.gender ? `${pax.gender}` : "—"}
-                        {pax.age ? ` · ${pax.age} yrs` : ""}
-                      </td>
-                      <td>
-                        <span
-                          style={{
-                            fontFamily: "monospace",
-                            fontSize: "0.85rem",
-                            color: "#475569",
-                          }}
-                        >
-                          {pax.phone || "—"}
-                        </span>
-                        {pax.email && (
-                          <div
-                            style={{ fontSize: "0.75rem", color: "#64748b" }}
-                          >
-                            {pax.email}
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <span className="public-seat-badge">
-                          {pax.seatName || "—"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Coach & Vehicle Details */}
-          <section className="public-section">
-            <h2 className="public-section-title">Vehicle & Coach Details</h2>
-            <div className="public-details-grid">
-              <div className="public-detail-item">
-                <span className="label">Vehicle Number</span>
-                <span className="value">
-                  {booking.trip?.bus?.registrationNumber ||
-                    booking.trip?.bus?.busNumber ||
-                    "Assigned Coach"}
-                </span>
-              </div>
-              <div className="public-detail-item">
-                <span className="label">Bus Type</span>
-                <span className="value">
-                  {booking.trip?.bus?.busType?.replaceAll("_", " ") ||
-                    "Standard Express"}
-                </span>
-              </div>
-              <div className="public-detail-item">
-                <span className="label">Climate</span>
-                <span className="value">
-                  {booking.trip?.bus?.climate === "AC"
-                    ? "Air Conditioned (AC)"
-                    : "Non-AC"}
-                </span>
-              </div>
-              <div className="public-detail-item">
-                <span className="label">Trip Code</span>
-                <span className="value">{booking.trip?.tripCode}</span>
-              </div>
-            </div>
-          </section>
-
-          {/* QR Code & Payment Breakdown */}
-          <section className="public-section">
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "auto 1fr",
-                gap: "1.5rem",
-                alignItems: "center",
-              }}
-            >
-              <div
-                style={{
-                  padding: "0.75rem",
-                  background: "#f8fafc",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: 12,
-                }}
-              >
-                <QrCode value={publicUrl} size={110} />
-                <div
-                  style={{
-                    fontSize: "0.7rem",
-                    color: "#64748b",
-                    textAlign: "center",
-                    marginTop: 6,
-                  }}
-                >
-                  Scan to verify
-                </div>
-              </div>
-
-              <div className="public-fare-box">
-                <div className="public-fare-row">
-                  <span>
-                    Base Fare ({booking.passengers?.length || 1} seats)
-                  </span>
-                  <span>
-                    ₹
-                    {Number(
-                      booking.baseFare || booking.totalAmount,
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                {Number(booking.taxAmount || 0) > 0 && (
-                  <div className="public-fare-row">
-                    <span>GST / Taxes</span>
-                    <span>
-                      ₹
-                      {Number(booking.taxAmount).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
-                )}
-                {Number(booking.discountAmount || 0) > 0 && (
-                  <div className="public-fare-row" style={{ color: "#16a34a" }}>
-                    <span>Discount Applied</span>
-                    <span>
-                      -₹
-                      {Number(booking.discountAmount).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
-                )}
-                <div className="public-fare-row total">
-                  <span>Total Paid</span>
-                  <span>
-                    ₹
-                    {Number(booking.totalAmount).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </span>
-                </div>
-                {(() => {
-                  const labels: Record<string, string> = {
-                    CASH: "Cash",
-                    UPI: "UPI",
-                    BANK_TRANSFER: "Bank",
-                    CARD: "Card",
-                    CHEQUE: "Cheque",
-                    OTHER: "Other",
-                  };
-                  const modes = Array.from(
-                    new Set(
-                      (booking.payments ?? [])
-                        .map((p) => {
-                          const code = p.method?.toUpperCase() ?? "";
-                          return code
-                            ? (labels[code] ?? code.replaceAll("_", " "))
-                            : "";
-                        })
-                        .filter(Boolean),
-                    ),
-                  ).join(", ");
-                  return modes ? (
-                    <div className="public-fare-row">
-                      <span>Payment mode</span>
-                      <span>{modes}</span>
-                    </div>
-                  ) : null;
-                })()}
-              </div>
-            </div>
-          </section>
+          <div
+            className="ticket-document"
+            style={{ margin: 0, maxWidth: "100%", borderRadius: 0 }}
+            dangerouslySetInnerHTML={{
+              __html: renderTicketMarkup(
+                createTicketDocument(booking),
+                "receipt",
+                locale,
+                (k: string) => k,
+                false,
+                true,
+              ),
+            }}
+          />
 
           {/* Action Toolbar */}
           <div className="public-action-bar">
@@ -536,6 +256,17 @@ export default function PublicTicketSharePage({
             >
               <Printer size={16} /> Print
             </button>
+
+            {brochureUrl && (
+              <Link
+                href={brochureUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="public-btn public-btn-secondary"
+              >
+                Tour Brochure
+              </Link>
+            )}
 
             <a
               href={whatsappUrl}

@@ -1447,8 +1447,146 @@ html:not([data-theme="dark"]) .app-shell:has(.trips-page) .dashboard-footer {
 }
 
 .trips-cell-actions {
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
+}
+
+.trip-status-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.trip-deleted-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+}
+.trip-deleted-meta small {
+  font-size: 11px;
+  color: inherit;
+}
+.table-restore-control {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.table-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid #bbf7d0;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #15803d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.table-restore-btn:hover:not(:disabled) {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+.table-restore-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.table-restore-error {
+  font-size: 11px;
+  color: #b91c1c;
+}
+html[data-theme="dark"] .table-restore-btn {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+html[data-theme="dark"] .table-restore-btn:hover:not(:disabled) {
+  background: rgba(22, 163, 74, 0.24);
+}
+
+.trips-icon-actions {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 34px);
+  align-items: center;
+  justify-items: center;
+  gap: 6px;
+}
+.trips-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #e6dad7;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2b2626;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.trips-icon-btn:hover {
+  background: #f8f4f3;
+  border-color: #d5c5c1;
+}
+.trips-icon-btn.is-whatsapp {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+.trips-icon-btn.is-whatsapp:hover {
+  background: #dcfce7;
+  border-color: #86efac;
+}
+.trips-icon-btn.is-danger {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #c8102e;
+}
+.trips-icon-btn.is-danger:hover {
+  background: #ffe4e6;
+  border-color: #fda4af;
+}
+.trips-icon-btn:focus-visible {
+  outline: 2px solid #d60a22;
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .trips-icon-btn {
+  background: var(--surface, #17282f);
+  border-color: var(--line, #2a3e47);
+  color: var(--ink, #f4f7f8);
+}
+html[data-theme="dark"] .trips-icon-btn:hover {
+  background: var(--surface-subtle, #243841);
+}
+html[data-theme="dark"] .trips-icon-btn.is-whatsapp {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+html[data-theme="dark"] .trips-icon-btn.is-danger {
+  background: rgba(215, 25, 33, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
 }
 
 .trips-row-actions-stack {

@@ -73,6 +73,6 @@ bookingRouter.post(
 bookingRouter.get("/bookings/discount-cap", controller.getDiscountCap);
 bookingRouter.put(
   "/bookings/discount-cap",
-  requireRole("AGENCY_ADMIN"),
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
   controller.updateDiscountCap,
 );

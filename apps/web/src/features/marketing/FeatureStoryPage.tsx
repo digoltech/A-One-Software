@@ -61,7 +61,7 @@ export function FeatureStoryPage({
           >
             <span className="feature-chapter-number">
               <Lightbulb size={18} aria-hidden="true" />
-              02 / THE Traos WAY
+              02 / THE AOne WAY
             </span>
             <h2>Give the team one connected workflow.</h2>
             <p>{story.solution}</p>
@@ -73,7 +73,7 @@ export function FeatureStoryPage({
           </span>
           <h2>{story.example.title}</h2>
           <p className="feature-example-note">
-            An illustrative workflow using the tools in Traos.
+            An illustrative workflow using the tools in AOne.
           </p>
           <ol>
             {story.example.steps.map((step, index) => (

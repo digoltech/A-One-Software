@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, LoaderCircle, Mail } from "lucide-react";
+import { ArrowLeft, Check, Mail } from "lucide-react";
 import {
   getBranches,
   getTeamMemberProfile,
@@ -19,6 +19,7 @@ import {
 } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { RecordSkeleton } from "../../ui/Skeleton";
 
 export function MemberEditForm({ id }: { id: string }) {
   const router = useRouter();
@@ -138,10 +139,7 @@ export function MemberEditForm({ id }: { id: string }) {
         )}
 
         {loading ? (
-          <div className="team-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <RecordSkeleton />
         ) : (
           <>
             <div className="team-editor-grid">

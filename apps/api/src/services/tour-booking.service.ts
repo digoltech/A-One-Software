@@ -2,10 +2,7 @@ import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
-import {
-  canAccessTenant,
-  isBranchScoped,
-} from "../middleware/tenant-policy.js";
+import { canAccessTenant } from "../middleware/tenant-policy.js";
 import type { AuthContext } from "../types/auth.js";
 import {
   calculateCommission,
@@ -34,18 +31,6 @@ async function tour(context: AuthContext, tripId: string) {
   });
   if (!trip || trip.deletedAt || trip.route.deletedAt)
     fail(404, "NOT_FOUND", "Tour package not found");
-  if (
-    !canAccessTenant(context, undefined, trip.branchId) ||
-    (isBranchScoped(context) &&
-      !(
-        context.branchIds?.length
-          ? context.branchIds
-          : context.branchId
-            ? [context.branchId]
-            : []
-      ).some((id) => trip.branchId === id || trip.branchIds.includes(id)))
-  )
-    fail(403, "FORBIDDEN", "You cannot access this tour package");
   if (
     trip.status !== "SCHEDULED" ||
     trip.travelDate <
@@ -172,7 +157,11 @@ export async function hold(
         });
         return { holdToken: token, expiresAt };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 10_000,
+        timeout: 25_000,
+      },
     );
   } catch (error) {
     if (isTransactionConflict(error))
@@ -200,6 +189,7 @@ export type TourBookingInput = {
   customerPhone?: string;
   discountType?: DiscountType;
   discountValue?: number;
+  applyCoupleDiscount?: boolean;
   couponCode?: string;
   initialPayment?: {
     mode: "FULL" | "PARTIAL";
@@ -224,6 +214,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const existing = await prisma.booking.findUnique({
     where: { idempotencyKey: input.idempotencyKey },
     include: {
+      payments: { orderBy: { receivedAt: "asc" } },
       passengers: true,
       trip: { include: { route: true, itinerary: true, bus: true } },
     },
@@ -240,13 +231,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const company = await prisma.companyProfile.findUnique({
     where: { id: "default" },
   });
-  const bookingBranchId =
-    isBranchScoped(context) &&
-    context.branchId &&
-    (trip.branchId === context.branchId ||
-      trip.branchIds.includes(context.branchId))
-      ? context.branchId
-      : trip.branchId;
+  const bookingBranchId = context.branchId ?? trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
   const seatPassengers = input.passengers.filter((p) => p.age >= 5);
@@ -291,7 +276,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const activeDiscounts = matchedCoupon
     ? [matchedCoupon]
     : (trip.prices ?? []).filter(
-        (price) => price.kind === "DISCOUNT" && price.audience !== "CUSTOM",
+        (price) =>
+          price.kind === "DISCOUNT" &&
+          (price.audience === "CHILD" ||
+            (input.applyCoupleDiscount && price.audience === "COUPLE")),
       );
   const adultFares = passengerFares.filter(
     (_, index) => input.passengers[index].age > 12,
@@ -336,33 +324,44 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
     (input.discountType === "PERCENTAGE" && discountValue > 100)
   )
     fail(400, "INVALID_DISCOUNT", "Discount is invalid");
-  if (
-    input.discountType &&
-    (!company?.discountEnabled ||
-      input.discountType !== company.maxDiscountType ||
-      discountValue > Number(company.maxDiscountValue))
-  )
-    fail(
-      400,
-      "DISCOUNT_CAP_EXCEEDED",
-      "Discount is disabled or exceeds the limit",
-    );
   if (matchedCoupon && input.discountType && discountValue > 0)
     fail(
       400,
       "INVALID_DISCOUNT",
       "Only one coupon or discount can be applied to a booking",
     );
+  const remainingAfterTourDiscount = Math.max(
+    0,
+    money(baseFare - tourDiscountAmount),
+  );
   const operatorDiscount = matchedCoupon
     ? 0
     : input.discountType === "PERCENTAGE"
       ? Math.min(
-          money(baseFare - tourDiscountAmount),
-          money((baseFare * discountValue) / 100),
+          remainingAfterTourDiscount,
+          money((remainingAfterTourDiscount * discountValue) / 100),
         )
       : input.discountType === "FIXED"
         ? discountValue
         : 0;
+  const maxAllowedOperatorDiscount = !company?.discountEnabled
+    ? 0
+    : company.maxDiscountType === "PERCENTAGE"
+      ? money(
+          (remainingAfterTourDiscount * Number(company.maxDiscountValue)) / 100,
+        )
+      : Number(company.maxDiscountValue);
+  if (
+    input.discountType &&
+    discountValue > 0 &&
+    (!company?.discountEnabled ||
+      operatorDiscount > maxAllowedOperatorDiscount + 0.01)
+  )
+    fail(
+      400,
+      "DISCOUNT_CAP_EXCEEDED",
+      "Discount is disabled or exceeds the limit",
+    );
   if (operatorDiscount > baseFare - tourDiscountAmount)
     fail(400, "INVALID_DISCOUNT", "Discount exceeds fare");
   const discountAmount = money(tourDiscountAmount + operatorDiscount);
@@ -546,8 +545,21 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
             const parts = rawCustName.split(/\s+/).filter(Boolean);
             const firstName = (parts[0] ?? rawCustName).slice(0, 80);
             const lastName = parts.slice(1).join(" ").slice(0, 80);
-            const createdCust = await tx.customer.create({
-              data: {
+            const createdCust = await tx.customer.upsert({
+              where: {
+                firstName_lastName_phone: {
+                  firstName,
+                  lastName,
+                  phone: rawCustPhone,
+                },
+              },
+              update: {
+                deletedAt: null,
+                email: input.passengers[0]?.email || undefined,
+                branchId: bookingBranchId,
+                tripId: trip.id,
+              },
+              create: {
                 firstName,
                 lastName,
                 phone: rawCustPhone,
@@ -644,9 +656,21 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           type: "BOOKING_CONFIRMED",
           bookingId: created.id,
         });
-        return created;
+        const withPayments = await tx.booking.findUnique({
+          where: { id: created.id },
+          include: {
+            payments: { orderBy: { receivedAt: "asc" } },
+            passengers: true,
+            trip: { include: { route: true, itinerary: true, bus: true } },
+          },
+        });
+        return withPayments ?? created;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        maxWait: 10_000,
+        timeout: 25_000,
+      },
     );
     return booking;
   } catch (error) {
@@ -663,6 +687,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       const retried = await prisma.booking.findUnique({
         where: { idempotencyKey: input.idempotencyKey },
         include: {
+          payments: { orderBy: { receivedAt: "asc" } },
           passengers: true,
           trip: { include: { route: true, itinerary: true, bus: true } },
         },

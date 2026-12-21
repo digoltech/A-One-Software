@@ -2,15 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Download,
-  LoaderCircle,
-  Printer,
-  Ticket,
-} from "lucide-react";
+import { ArrowLeft, Download, Printer, Ticket } from "lucide-react";
 import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import { Translate } from "../../i18n/Translate";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import { useFormattingLocale } from "../../i18n/format-client";
 import {
   getFinanceVoucher,
@@ -145,14 +140,7 @@ export function FinanceVoucherView({
       )}
 
       {loading ? (
-        <div className="finance-table-card">
-          <div className="finance-loading-state" role="status">
-            <LoaderCircle size={22} className="spin" aria-hidden="true" />
-            <span>
-              <Translate text="Loading voucher…" />
-            </span>
-          </div>
-        </div>
+        <RecordSkeleton />
       ) : (
         voucher && (
           <div className="finance-voucher-layout">

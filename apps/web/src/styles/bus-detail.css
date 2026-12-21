@@ -494,17 +494,19 @@ html[data-theme="dark"] .bus-detail-desc {
 }
 
 .bus-seatmap-decks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 16px;
 }
 
 .bus-seatmap-deck {
   display: grid;
   gap: 12px;
-  min-width: 0;
+  min-width: 240px;
+  width: fit-content;
   max-width: 100%;
-  padding: 16px;
+  padding: 14px 16px;
   border: 1px solid #ece5e2;
   border-radius: 16px;
   background: #fcfaf9;
@@ -515,7 +517,7 @@ html[data-theme="dark"] .bus-detail-desc {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   padding-bottom: 10px;
   border-bottom: 1px dashed #e5dfdd;
   font-size: 13px;
@@ -535,13 +537,14 @@ html[data-theme="dark"] .bus-detail-desc {
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+  justify-content: center;
 }
 
 .bus-seatmap-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  gap: 0;
 }
 
 .bus-seatmap-side {
@@ -550,8 +553,8 @@ html[data-theme="dark"] .bus-detail-desc {
 }
 
 .bus-seatmap-aisle {
-  flex: 1;
-  min-width: 14px;
+  width: 28px;
+  flex: 0 0 28px;
 }
 
 .bus-seatmap-tile {

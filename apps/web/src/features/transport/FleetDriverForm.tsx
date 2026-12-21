@@ -30,7 +30,11 @@ import "../../styles/fleet-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { AddOperatorModal } from "./AddOperatorModal";
-import { isValidLicenseNumber } from "@traos/shared";
+import {
+  isValidLicenseNumber,
+  sanitizeLicenseNumberInput,
+  sanitizePhoneInput,
+} from "@traos/shared";
 import {
   deleteEntityDraft,
   getEntityDraft,
@@ -360,7 +364,7 @@ export function FleetDriverForm({
                 pattern="[0-9]{10}"
                 value={phone}
                 onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                  setPhone(sanitizePhoneInput(event.target.value, 10))
                 }
                 required
                 placeholder="9825040011"
@@ -379,7 +383,9 @@ export function FleetDriverForm({
                 type="text"
                 value={licenseNumber}
                 onChange={(event) =>
-                  setLicenseNumber(event.target.value.toUpperCase())
+                  setLicenseNumber(
+                    sanitizeLicenseNumberInput(event.target.value),
+                  )
                 }
                 required
                 placeholder="GJ23 2019 0012345"

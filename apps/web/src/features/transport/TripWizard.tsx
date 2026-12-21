@@ -952,6 +952,14 @@ export function TripWizard({
         message: "Select a route.",
       });
     }
+    if (!draft.busId) {
+      found.push({
+        key: "busId",
+        step: 1,
+        label: "Bus",
+        message: "Select a bus and seat layout.",
+      });
+    }
     if (!draft.travelDate) {
       found.push({
         key: "travelDate",
@@ -1791,11 +1799,12 @@ export function TripWizard({
 
             <div className="twiz-grid-2">
               <label className="twiz-field">
-                <span className="twiz-field-label">Bus (optional)</span>
+                <span className="twiz-field-label">Bus *</span>
                 <CustomSelect
                   name="busId"
                   className="twiz-control"
                   value={draft.busId}
+                  required
                   onChange={(e) => {
                     if (e.target.value === "__add_new__") {
                       setQuickCreateKind("bus");
@@ -1804,7 +1813,7 @@ export function TripWizard({
                     selectBus(e.target.value);
                   }}
                 >
-                  <option value="">Select bus (optional)</option>
+                  <option value="">Select bus</option>
                   <option value="__add_new__">+ Add new bus</option>
                   {availableBuses.map((bus) => {
                     const seatLabel =

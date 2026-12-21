@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { authenticate, requirePermission } from "../middleware/auth.js";
+import {
+  authenticate,
+  requirePermission,
+  requireRole,
+} from "../middleware/auth.js";
 import * as controller from "../controllers/finance.controller.js";
 
 export const financeRouter = Router();
@@ -51,11 +55,13 @@ financeRouter.post(
 );
 financeRouter.get(
   "/finance/commissions",
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN"),
   requirePermission("finance:read"),
   controller.commissionReport,
 );
 financeRouter.get(
   "/finance/commissions/settlements",
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN"),
   requirePermission("finance:read"),
   controller.commissionHistory,
 );

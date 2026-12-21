@@ -9,11 +9,11 @@ import {
   Ban,
   Activity,
   MapPin,
-  LoaderCircle,
 } from "lucide-react";
 import { formatDecimal, useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
+import { SkeletonCards } from "../../ui/Skeleton";
 import {
   type BookingRecord,
   type Trip,
@@ -200,21 +200,7 @@ export function TripStatsTab({ trip }: { trip: Trip }) {
   }, [stats.timeline]);
 
   if (loading) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "4rem 1rem",
-          gap: "0.75rem",
-          color: "var(--muted, #64748b)",
-        }}
-      >
-        <LoaderCircle size={22} className="spin" />
-        <span>Loading tour statistics…</span>
-      </div>
-    );
+    return <SkeletonCards count={3} />;
   }
 
   if (error) {

@@ -23,7 +23,7 @@ export default function FaqPage() {
       <PublicLayout
         eyebrow="HELP & ANSWERS"
         title="Frequently asked questions"
-        intro="Clear answers about plans, bookings, branch teams and getting started with Traos."
+        intro="Clear answers about plans, bookings, branch teams and getting started with AOne."
       >
         <section
           className="ops-faq faq-full-section"
@@ -53,8 +53,8 @@ export default function FaqPage() {
             <span>NEED A HAND?</span>
             <h2 id="faq-contact-title">Still have a question?</h2>
             <p>
-              Tell us what you need help with and the Traos team will get back
-              to you.
+              Tell us what you need help with and the AOne team will get back to
+              you.
             </p>
           </div>
           <ContactInquiry />

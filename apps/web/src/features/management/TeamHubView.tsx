@@ -39,11 +39,14 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
 import { getInitials } from "./team-roles-helpers";
 import "../../styles/team-roles-hub.css";
 
@@ -56,7 +59,10 @@ export function TeamHubView() {
   const locale = useLocale();
   const searchParams = useSearchParams();
   const branchParam = searchParams.get("branchId") ?? "";
-  const confirm = useConfirmation();
+  const [deleteTarget, setDeleteTarget] = useState<ManagementRecord | null>(
+    null,
+  );
+  const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
 
@@ -93,7 +99,6 @@ export function TeamHubView() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [visibility, setVisibility] = useState<RecordVisibility>("active");
   const [memberDrafts, setMemberDrafts] = useState<EntityDraft[]>([]);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
@@ -316,43 +321,6 @@ export function TeamHubView() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: ManagementRecord[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getAgentsPage(
-          agencyId,
-          nextPage,
-          search.trim(),
-          "",
-          branchFilter,
-          "active",
-          {
-            limit: 100,
-            roleId: roleFilter || undefined,
-            inviteStatus: inviteStatusFilter || undefined,
-            sortBy: sort.id,
-            sortDirection: sort.direction,
-          },
-        );
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -364,15 +332,13 @@ export function TeamHubView() {
     }
   }
 
-  async function handleBulkDelete() {
+  function handleBulkDelete() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: `${t("Yes, remove")} (${selectedRecords.length})`,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+    setConfirmBulkOpen(true);
+  }
+
+  async function confirmBulkDelete() {
+    if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
@@ -380,37 +346,33 @@ export function TeamHubView() {
         await deleteAgent(member.id);
       }
       setSelectedIds([]);
+      setConfirmBulkOpen(false);
       await loadMembers();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove members",
       );
+      setConfirmBulkOpen(false);
       await loadMembers();
     } finally {
       setBulkDeleting(false);
     }
   }
 
-  async function handleDeleteSingleMember(member: ManagementRecord) {
-    if (bulkDeleting) return;
-    const name = `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim();
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: name || member.email || "",
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+  async function confirmDeleteSingleMember() {
+    if (!deleteTarget || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
-      await deleteAgent(member.id);
-      setSelectedIds((prev) => prev.filter((id) => id !== member.id));
+      await deleteAgent(deleteTarget.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      setDeleteTarget(null);
       await loadMembers();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove member",
       );
+      setDeleteTarget(null);
     } finally {
       setBulkDeleting(false);
     }
@@ -497,31 +459,41 @@ export function TeamHubView() {
               <Download size={17} aria-hidden="true" />
             )}
           </button>
-          {downloadMenuOpen && (
-            <div className="team-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Team"
+            fileName="team"
+            rows={rows}
+            selectedRows={rows.filter((r) => selectedIds.includes(r.id))}
+            columns={[
+              {
+                id: "member",
+                label: "Member",
+                value: (r) => `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim(),
+              },
+              {
+                id: "email",
+                label: "Email",
+                value: (r) => String(r.email ?? ""),
+              },
+              {
+                id: "role",
+                label: "Role",
+                value: (r) => String(r.roleName ?? ""),
+              },
+              {
+                id: "branch",
+                label: "Branch",
+                value: (r) => branchDisplayOf(r),
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (r) => statusMeta(r).label,
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -719,10 +691,7 @@ export function TeamHubView() {
             }}
           />
         ) : loading ? (
-          <div className="team-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="team-empty">
             <Users size={24} aria-hidden="true" />
@@ -848,33 +817,15 @@ export function TeamHubView() {
                         <div className="icon-actions-group">
                           {member.deletedAt ? (
                             canDeleteMember && (
-                              <button
-                                type="button"
-                                className="tickets-view-btn"
-                                disabled={restoringId === member.id}
-                                onClick={async () => {
-                                  setRestoringId(member.id);
-                                  try {
-                                    await restoreManagementRecord(
-                                      "agents",
-                                      member.id,
-                                    );
-                                    await loadMembers();
-                                  } catch (cause) {
-                                    setError(
-                                      cause instanceof Error
-                                        ? cause.message
-                                        : "Unable to restore member",
-                                    );
-                                  } finally {
-                                    setRestoringId(null);
-                                  }
+                              <RestoreRecordButton
+                                onRestore={async () => {
+                                  await restoreManagementRecord(
+                                    "agents",
+                                    member.id,
+                                  );
+                                  await loadMembers();
                                 }}
-                              >
-                                {restoringId === member.id
-                                  ? t("Restoring…")
-                                  : t("Restore")}
-                              </button>
+                              />
                             )
                           ) : (
                             <>
@@ -903,9 +854,7 @@ export function TeamHubView() {
                                   disabled={bulkDeleting}
                                   title={t("Delete")}
                                   aria-label={`${t("Delete")} ${fullName || member.email || ""}`}
-                                  onClick={() =>
-                                    void handleDeleteSingleMember(member)
-                                  }
+                                  onClick={() => setDeleteTarget(member)}
                                 >
                                   <Trash2 size={15} aria-hidden="true" />
                                 </button>
@@ -943,6 +892,34 @@ export function TeamHubView() {
           </div>
         </div>
       )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected members?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="member"
+        message="Past bookings and ledger history stay intact."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
+
+      <UnifiedDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete team member?"
+        name={
+          deleteTarget
+            ? `${deleteTarget.firstName ?? ""} ${deleteTarget.lastName ?? ""}`.trim() ||
+              String(deleteTarget.email ?? "")
+            : ""
+        }
+        kind="member"
+        message="Past bookings and ledger history stay intact."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmDeleteSingleMember()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

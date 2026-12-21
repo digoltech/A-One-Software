@@ -492,7 +492,7 @@ const tripPayload = z.object({
         .optional(),
     })
     .optional(),
-  busId: id.nullish(),
+  busId: id,
   driverId: id.nullish(),
   capacity: z.coerce.number().int().positive().nullish(),
   itinerary: z
@@ -602,7 +602,7 @@ const recurringTripPayload = z.object({
   branchId: id,
   branchIds: z.array(id).min(1).optional(),
   routeId: id,
-  busId: id.nullish(),
+  busId: id,
   driverId: id.nullish(),
   tripCode: z.string().trim().min(1).max(60),
   startDate: z.iso.date(),

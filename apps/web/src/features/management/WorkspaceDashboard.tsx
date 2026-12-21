@@ -4,10 +4,7 @@ import Link from "next/link";
 import { Bus, CreditCard, Ticket, Users } from "lucide-react";
 import { PageHeader } from "../../ui/PageHeader";
 import { useAuth } from "../auth/components/AuthProvider";
-import {
-  formatPendingDuration,
-  useFormattingLocale,
-} from "../../i18n/format-client";
+import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import type { Trip } from "../auth/services/api-client";
@@ -156,7 +153,7 @@ export function WorkspaceDashboard({
     {
       key: "pending-collection",
       label: "Pending collection",
-      period: formatPendingDuration(summary?.pendingCollectionSince),
+      period: "All time",
       value:
         summary == null
           ? "—"

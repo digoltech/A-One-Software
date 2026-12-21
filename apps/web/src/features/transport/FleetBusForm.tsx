@@ -3,7 +3,27 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  GlassWater,
+  Layers,
+  Lightbulb,
+  MapPin,
+  Plug,
+  Tv,
+  Wifi,
+} from "lucide-react";
+
+const AMENITY_OPTIONS = [
+  { label: "Wi-Fi", Icon: Wifi },
+  { label: "USB charging", Icon: Plug },
+  { label: "Reading lights", Icon: Lightbulb },
+  { label: "Water bottle", Icon: GlassWater },
+  { label: "Blanket", Icon: Layers },
+  { label: "Entertainment", Icon: Tv },
+  { label: "GPS tracking", Icon: MapPin },
+] as const;
 import {
   createBus,
   getBusById,
@@ -30,7 +50,7 @@ import "../../styles/fleet-hub.css";
 import { RequiredMark } from "../../ui/RequiredMark";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { AddOperatorModal } from "./AddOperatorModal";
-import { isValidBusNumber } from "@traos/shared";
+import { isValidBusNumber, sanitizeBusNumberInput } from "@traos/shared";
 import {
   deleteEntityDraft,
   getEntityDraft,
@@ -401,7 +421,7 @@ export function FleetBusForm({
                 type="text"
                 value={busNumber}
                 onChange={(event) =>
-                  setBusNumber(event.target.value.toUpperCase())
+                  setBusNumber(sanitizeBusNumberInput(event.target.value))
                 }
                 required
                 placeholder="GJ-23-AT-4417"
@@ -528,20 +548,6 @@ export function FleetBusForm({
             </div>
           </label>
 
-          <label className="fleet-editor-field is-full">
-            <span className="fleet-field-caption">
-              {t("Facilities & amenities")} ({t("optional")})
-            </span>
-            <div className="fleet-input-shell">
-              <input
-                type="text"
-                value={amenitiesInput}
-                onChange={(event) => setAmenitiesInput(event.target.value)}
-                placeholder="Wi-Fi, Charging Port, Water Bottle, Blanket"
-              />
-            </div>
-          </label>
-
           <label className="fleet-editor-field">
             <span className="fleet-field-caption">
               {t("Insurance expiry")} ({t("optional")})
@@ -592,6 +598,53 @@ export function FleetBusForm({
               ))}
             </CustomSelect>
           </label>
+
+          <div className="fleet-editor-field is-full">
+            <span className="fleet-field-caption">
+              {t("Facilities & amenities")} ({t("optional")})
+            </span>
+            {(() => {
+              const selectedList = amenitiesInput
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean);
+              const selectedLower = new Set(
+                selectedList.map((item) => item.toLowerCase()),
+              );
+              const toggleAmenity = (label: string) => {
+                const lower = label.toLowerCase();
+                const next = selectedLower.has(lower)
+                  ? selectedList.filter((item) => item.toLowerCase() !== lower)
+                  : [...selectedList, label];
+                setAmenitiesInput(next.join(", "));
+              };
+              return (
+                <div
+                  className="fleet-amenities-grid"
+                  role="group"
+                  aria-label={t("Facilities & amenities")}
+                >
+                  {AMENITY_OPTIONS.map(({ label, Icon }) => {
+                    const checked = selectedLower.has(label.toLowerCase());
+                    return (
+                      <label
+                        key={label}
+                        className={`fleet-amenity-chip${checked ? " is-selected" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAmenity(label)}
+                        />
+                        <Icon size={16} aria-hidden="true" />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
 
           {busId && (
             <label className="fleet-editor-field is-full">

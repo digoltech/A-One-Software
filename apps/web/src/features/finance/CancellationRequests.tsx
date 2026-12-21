@@ -7,13 +7,13 @@ import {
   ChevronRight,
   Download,
   Eye,
-  LoaderCircle,
   RotateCcw,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { Translate } from "../../i18n/Translate";
+import { TableSkeleton } from "../../ui/Skeleton";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -875,12 +875,7 @@ export function CancellationRequests({
 
       <div className="finance-table-card">
         {loading ? (
-          <div className="finance-loading-state" role="status">
-            <LoaderCircle size={20} className="spin" aria-hidden="true" />
-            <span>
-              <Translate text="Loading cancellation requests…" />
-            </span>
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : pagedRows.length === 0 ? (
           <div className="finance-empty-state">
             <RotateCcw size={24} aria-hidden="true" />

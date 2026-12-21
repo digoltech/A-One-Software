@@ -1,8 +1,8 @@
 export const faqs = [
   {
-    question: "Who is Traos built for?",
+    question: "Who is AOne built for?",
     answer:
-      "Traos is for bus operators and travel agencies that manage scheduled trips, seat bookings, branch teams and day-to-day travel operations.",
+      "AOne is for bus operators and travel agencies that manage scheduled trips, seat bookings, branch teams and day-to-day travel operations.",
   },
   {
     question: "Can each branch and team have different access?",
@@ -10,9 +10,9 @@ export const faqs = [
       "Yes. Assign people to branches and use roles for agency owners, branch admins and employees. Agency owners can also manage custom roles and permissions.",
   },
   {
-    question: "What does Traos cost?",
+    question: "What does AOne cost?",
     answer:
-      "Traos offers Plus and Pro plans with monthly and yearly billing. The pricing page shows the current prices, included features and annual savings.",
+      "AOne offers Plus and Pro plans with monthly and yearly billing. The pricing page shows the current prices, included features and annual savings.",
   },
   {
     question: "Is there a free trial?",
@@ -30,14 +30,14 @@ export const faqs = [
       "You can cancel automatic renewal. Your subscription workspace shows your current plan and billing status; contact the team if you need help with a billing question.",
   },
   {
-    question: "Does Traos collect online payments from passengers?",
+    question: "Does AOne collect online payments from passengers?",
     answer:
-      "Passenger booking payments and refunds are recorded by your team; Traos does not process passenger card payments. Agency subscription billing is handled separately through the configured billing provider.",
+      "Passenger booking payments and refunds are recorded by your team; AOne does not process passenger card payments. Agency subscription billing is handled separately through the configured billing provider.",
   },
   {
     question: "Can I manage tours as well as bus trips?",
     answer:
-      "Yes. Traos supports whole-tour trips with traveller capacity and multi-day itineraries, as well as scheduled bus journeys and seat bookings.",
+      "Yes. AOne supports whole-tour trips with traveller capacity and multi-day itineraries, as well as scheduled bus journeys and seat bookings.",
   },
   {
     question: "How can staff find a booking if a passenger loses the PNR?",
@@ -45,12 +45,12 @@ export const faqs = [
       "Staff can search ticket history using the passenger’s PNR, email address or phone number, then check the booking and passenger details.",
   },
   {
-    question: "What can I manage in Traos?",
+    question: "What can I manage in AOne?",
     answer:
-      "Traos brings together agencies, branches, staff access, vehicles, routes, stops, trip schedules, bookings, passenger details and finance records such as payments, refunds and settlements.",
+      "AOne brings together agencies, branches, staff access, vehicles, routes, stops, trip schedules, bookings, passenger details and finance records such as payments, refunds and settlements.",
   },
   {
-    question: "Can I move my existing data into Traos?",
+    question: "Can I move my existing data into AOne?",
     answer:
       "Contact us before starting a migration. We can discuss your current records and the setup needed for your agency and branches.",
   },

@@ -176,3 +176,114 @@ export function isValidBusNumber(value: string): boolean {
 export function isValidLicenseNumber(value: string): boolean {
   return LICENSE_NUMBER_REGEX.test(normalizeRegistrationCode(value));
 }
+
+export function sanitizeBusNumberInput(raw: string): string {
+  const chars = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!chars) return "";
+  // BH series: DD BH DDDD AA
+  if (/[0-9]/.test(chars[0])) {
+    let out = "";
+    for (const ch of chars) {
+      const len = out.length;
+      if (len < 2) {
+        if (/[0-9]/.test(ch)) out += ch;
+      } else if (len === 2) {
+        if (ch === "B") out += ch;
+      } else if (len === 3) {
+        if (ch === "H") out += ch;
+      } else if (len < 8) {
+        if (/[0-9]/.test(ch)) out += ch;
+      } else if (len < 10) {
+        if (/[A-Z]/.test(ch)) out += ch;
+      } else break;
+    }
+    return out;
+  }
+  // Standard RC: AA D(D) A{0,3} DDDD
+  let out = "";
+  let stage: "state" | "rto" | "series" | "num" = "state";
+  let rtoCount = 0;
+  let seriesCount = 0;
+  let numCount = 0;
+  for (const ch of chars) {
+    if (stage === "state") {
+      if (/[A-Z]/.test(ch)) {
+        out += ch;
+        if (out.length === 2) stage = "rto";
+      }
+    } else if (stage === "rto") {
+      if (/[0-9]/.test(ch)) {
+        out += ch;
+        rtoCount += 1;
+        if (rtoCount === 2) stage = "series";
+      } else if (rtoCount >= 1 && /[A-Z]/.test(ch)) {
+        out += ch;
+        seriesCount = 1;
+        stage = "series";
+      }
+    } else if (stage === "series") {
+      if (/[A-Z]/.test(ch) && seriesCount < 3) {
+        out += ch;
+        seriesCount += 1;
+      } else if (/[0-9]/.test(ch)) {
+        out += ch;
+        numCount = 1;
+        stage = "num";
+      }
+    } else if (stage === "num") {
+      if (/[0-9]/.test(ch) && numCount < 4) {
+        out += ch;
+        numCount += 1;
+      }
+    }
+  }
+  return out;
+}
+
+export function sanitizeLicenseNumberInput(raw: string): string {
+  const chars = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let out = "";
+  for (const ch of chars) {
+    const len = out.length;
+    if (len < 2) {
+      if (/[A-Z]/.test(ch)) out += ch;
+    } else if (len < 4) {
+      if (/[0-9]/.test(ch)) out += ch;
+    } else if (len < 17) {
+      out += ch;
+    } else break;
+  }
+  return out;
+}
+
+export function sanitizeGstInput(raw: string): string {
+  const chars = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let out = "";
+  for (const ch of chars) {
+    const len = out.length;
+    if (len < 2) {
+      if (/[0-9]/.test(ch)) out += ch;
+    } else if (len < 7) {
+      if (/[A-Z]/.test(ch)) out += ch;
+    } else if (len < 11) {
+      if (/[0-9]/.test(ch)) out += ch;
+    } else if (len === 11) {
+      if (/[A-Z]/.test(ch)) out += ch;
+    } else if (len === 12) {
+      out += ch;
+    } else if (len === 13) {
+      if (ch === "Z") out += ch;
+    } else if (len === 14) {
+      out += ch;
+    } else break;
+  }
+  return out;
+}
+
+export function sanitizePhoneInput(raw: string, maxDigits = 10): string {
+  return raw.replace(/\D/g, "").slice(0, maxDigits);
+}
+
+export function sanitizeEmailInput(raw: string): string {
+  return raw.replace(/\s+/g, "").toLowerCase();
+}

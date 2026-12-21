@@ -1,8 +1,8 @@
 import { publicMetadata } from "../../src/lib/seo";
 export const metadata = publicMetadata({
-  title: "Talk to the Traos Team",
+  title: "Talk to the AOne Team",
   description:
-    "Tell us how you run your bus or travel business. Get help with Traos by DigolTech rollout, pricing, migration, branch setup or support.",
+    "Tell us how you run your bus or travel business. Get help with AOne by DigolTech rollout, pricing, migration, branch setup or support.",
   path: "/contact",
 });
 export default function PageLayout({

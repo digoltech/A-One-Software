@@ -32,6 +32,9 @@ async function run(
         "Request inputs are invalid",
       );
     const item = error as { statusCode?: number; code?: string };
+    if (!item.statusCode || item.statusCode >= 500) {
+      console.error("Booking API error:", error);
+    }
     return sendError(
       response,
       item.statusCode ?? 500,
@@ -167,6 +170,7 @@ const tourBookingPayload = z.object({
   customerPhone: z.string().trim().max(25).optional(),
   discountType: z.enum(["FIXED", "PERCENTAGE"]).optional(),
   discountValue: z.number().min(0).optional(),
+  applyCoupleDiscount: z.boolean().optional().default(false),
   couponCode: z.string().trim().max(80).optional(),
   applyGst: z.boolean().optional().default(false),
   categoryPriceId: id.optional(),

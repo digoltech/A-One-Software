@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FileClock, Search } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { getAuditLogs } from "../auth/services/api-client";
+import { SkeletonList } from "../../ui/Skeleton";
 
 type AuditRow = Awaited<ReturnType<typeof getAuditLogs>>[number] & {
   agency?: { id: string; name: string } | null;
@@ -84,7 +85,7 @@ export function PlatformAudit() {
       </section>
       <section className="platform-panel">
         {loading ? (
-          <div className="platform-loading">Loading audit history…</div>
+          <SkeletonList rows={6} />
         ) : rows.length ? (
           <div className="platform-audit-list">
             {rows.map((row) => (

@@ -24,6 +24,7 @@ const gujarati = Noto_Sans_Gujarati({
 });
 import "../src/index.css";
 import "../src/styles/custom-select.css";
+import "../src/styles/restore-button.css";
 import { LocaleProvider } from "../src/i18n/LocaleProvider";
 import { AppearanceSettings } from "../src/ui/AppearanceSettings";
 import { getLocale } from "../src/i18n/server";

@@ -138,7 +138,7 @@ export async function authorizeCheckout(checkout: Checkout) {
     const instance = new window.Razorpay({
       key: checkout.keyId,
       subscription_id: checkout.subscriptionId,
-      name: "Traos by DigolTech",
+      name: "AOne by DigolTech",
       description: `${checkout.planName} · ${checkout.interval}`,
       prefill: { name: checkout.name, email: checkout.email },
       theme: { color: "#c62828" },

@@ -218,7 +218,6 @@ export async function invitationDetails(request: Request, response: Response) {
         email: true,
         firstName: true,
         lastName: true,
-        agency: { select: { name: true } },
         branch: { select: { name: true } },
         role: { select: { code: true, name: true } },
         acceptedAt: true,

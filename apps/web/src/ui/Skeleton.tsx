@@ -68,6 +68,32 @@ export function SkeletonTableRows({
   ));
 }
 
+export function TableSkeleton({
+  columns = 5,
+  rows = 6,
+}: {
+  columns?: number;
+  rows?: number;
+}) {
+  return (
+    <div
+      className="skeleton-panel"
+      role="status"
+      aria-busy="true"
+      style={{ padding: "14px 16px", overflow: "hidden" }}
+    >
+      <span className="visually-hidden">
+        <Translate text="Loading records" />
+      </span>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <tbody>
+          <SkeletonTableRows columns={columns} rows={rows} />
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function RecordSkeleton() {
   return (
     <div className="record-skeleton" role="status" aria-busy="true">

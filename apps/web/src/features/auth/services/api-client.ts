@@ -1506,6 +1506,7 @@ export function confirmTourBooking(data: {
   customerPhone?: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
+  applyCoupleDiscount?: boolean;
   couponCode?: string;
   initialPayment?: {
     mode: "FULL" | "PARTIAL";

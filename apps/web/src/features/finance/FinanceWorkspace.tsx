@@ -16,11 +16,7 @@ import {
 } from "lucide-react";
 import { Translate } from "../../i18n/Translate";
 import { localizeText } from "../../i18n/errors";
-import {
-  formatDecimal,
-  formatPendingDuration,
-  useFormattingLocale,
-} from "../../i18n/format-client";
+import { formatDecimal, useFormattingLocale } from "../../i18n/format-client";
 import {
   useConfirmation,
   type ConfirmationOptions,
@@ -202,6 +198,7 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     user?.role === "SUPER_ADMIN" ||
     user?.permissions.includes("finance:cancel"),
   );
+  const canViewCommission = Boolean(user && user.role !== "AGENT");
   const selectedPolicyAgencyId = user?.agencyId ?? agencyId;
   const policyReady = Boolean(
     selectedPolicyAgencyId && loadedSettingsAgency === selectedPolicyAgencyId,
@@ -572,7 +569,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
     ...(canCancellations
       ? [{ id: "cancellations" as const, label: "Cancellations / Refunds" }]
       : []),
-    { id: "commission", label: "Commission" },
+    ...(canViewCommission
+      ? [{ id: "commission" as const, label: "Commission" }]
+      : []),
     { id: "ledger", label: "Ledger & reports" },
   ];
 
@@ -788,16 +787,9 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
             >
               <span className="finance-kpi-label">
                 <Translate text="Pending collections" />
-                {!overviewLoading &&
-                formatPendingDuration(overview?.pendingCollectionsSince) ? (
-                  <span className="finance-kpi-period">
-                    <Translate
-                      text={formatPendingDuration(
-                        overview?.pendingCollectionsSince,
-                      )!}
-                    />
-                  </span>
-                ) : null}
+                <span className="finance-kpi-period">
+                  <Translate text="All time" />
+                </span>
               </span>
               <strong className="finance-kpi-value">
                 {overviewLoading
@@ -891,31 +883,33 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
               </div>
             </button>
 
-            <button
-              type="button"
-              className="finance-nav-card"
-              onClick={() => handleTabChange("commission")}
-            >
-              <div className="finance-nav-card-top">
-                <span className="finance-nav-icon is-blue" aria-hidden="true">
-                  <Tag size={20} />
-                </span>
-                <span
-                  className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
-                  aria-hidden="true"
-                >
-                  <ArrowRight size={17} />
-                </span>
-              </div>
-              <div>
-                <strong>
-                  <Translate text="Commission" />
-                </strong>
-                <span>
-                  <Translate text="View commission and settle payouts" />
-                </span>
-              </div>
-            </button>
+            {canViewCommission && (
+              <button
+                type="button"
+                className="finance-nav-card"
+                onClick={() => handleTabChange("commission")}
+              >
+                <div className="finance-nav-card-top">
+                  <span className="finance-nav-icon is-blue" aria-hidden="true">
+                    <Tag size={20} />
+                  </span>
+                  <span
+                    className="icon-action-btn is-lg is-soft-brand finance-nav-arrow"
+                    aria-hidden="true"
+                  >
+                    <ArrowRight size={17} />
+                  </span>
+                </div>
+                <div>
+                  <strong>
+                    <Translate text="Commission" />
+                  </strong>
+                  <span>
+                    <Translate text="View commission and settle payouts" />
+                  </span>
+                </div>
+              </button>
+            )}
 
             <button
               type="button"
@@ -970,17 +964,22 @@ export function FinanceWorkspace({ initialTab }: { initialTab?: string } = {}) {
       )}
 
       {/* SCREENSHOTS 4 & 7: COMMISSION */}
-      {tab === "commission" && (
-        <CommissionWorkspace
-          agencies={agencies}
-          branches={branches}
-          agents={agents}
-          onViewLedger={() => handleTabChange("ledger")}
-          onSettled={() => {
-            void loadOverview();
-          }}
-        />
-      )}
+      {tab === "commission" &&
+        (canViewCommission ? (
+          <CommissionWorkspace
+            agencies={agencies}
+            branches={branches}
+            agents={agents}
+            onViewLedger={() => handleTabChange("ledger")}
+            onSettled={() => {
+              void loadOverview();
+            }}
+          />
+        ) : (
+          <div className="state-message state-error" role="alert">
+            <Translate text="You do not have access to view commissions." />
+          </div>
+        ))}
 
       {/* SCREENSHOT 5: LEDGER & REPORTS */}
       {tab === "ledger" && (

@@ -62,8 +62,8 @@ export function MarketingContentPage({
     <PublicLayout
       eyebrow={
         kind === "guides"
-          ? "OPERATIONS GUIDE / Traos by DigolTech"
-          : "PRODUCT FEATURE / Traos by DigolTech"
+          ? "OPERATIONS GUIDE / AOne by DigolTech"
+          : "PRODUCT FEATURE / AOne by DigolTech"
       }
       title={page.heading}
       intro={page.definition}
@@ -79,7 +79,7 @@ export function MarketingContentPage({
         </nav>
         {kind === "guides" && (
           <p className="seo-byline">
-            Written by the Traos by DigolTech product team · Reviewed October 9,
+            Written by the AOne by DigolTech product team · Reviewed October 9,
             2026
           </p>
         )}
@@ -158,7 +158,7 @@ export function MarketingContentPage({
           </ul>
         </section>
         <section className="seo-limits" data-reveal>
-          <h2>Where Traos stops</h2>
+          <h2>Where AOne stops</h2>
           <p>{page.limits}</p>
         </section>
         <section id="faq" className="seo-section" data-reveal>

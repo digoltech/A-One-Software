@@ -99,13 +99,11 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
 
   const [name, setName] = useState(initialDraft?.name ?? "");
   const [code, setCode] = useState(initialDraft?.code ?? "");
-  const [codeTouched, setCodeTouched] = useState(
-    Boolean(branchId || initialDraft?.code),
-  );
   const [city, setCity] = useState(initialDraft?.city ?? "");
   const [phone, setPhone] = useState(initialDraft?.phone ?? "");
   const [address, setAddress] = useState(initialDraft?.address ?? "");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [step, setStep] = useState<1 | 2>(1);
   const [existingCodes, setExistingCodes] = useState<string[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMemberDraft[]>(
     Array.isArray(initialDraft?.teamMembers) &&
@@ -169,10 +167,14 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
       if (!active) return;
       const adminRoles = new Set(
         rolesRes.roles
-          .filter((role) => /admin|owner/i.test(role.name))
+          .filter(
+            (role) => role.code === "BRANCH_ADMIN" || /branch/i.test(role.name),
+          )
           .map((role) => role.id),
       );
-      const adminRole = rolesRes.roles.find((role) => /admin/i.test(role.name));
+      const adminRole =
+        rolesRes.roles.find((role) => role.code === "BRANCH_ADMIN") ??
+        rolesRes.roles.find((role) => /branch/i.test(role.name));
       setAdminRoleId(adminRole?.id);
 
       const merged = new Map<
@@ -433,249 +435,333 @@ export function BranchFormView({ branchId }: { branchId?: string }) {
           </div>
         )}
 
+        <div
+          role="tablist"
+          aria-label={t("Branch steps")}
+          style={{
+            display: "flex",
+            gap: 8,
+            marginBottom: 18,
+            paddingBottom: 14,
+            borderBottom: "1px solid var(--line, #ece5e2)",
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={step === 1}
+            className={
+              step === 1 ? "branches-primary-pill" : "branches-cancel-pill"
+            }
+            onClick={() => setStep(1)}
+          >
+            <span>1. {t("Branch details")}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={step === 2}
+            className={
+              step === 2 ? "branches-primary-pill" : "branches-cancel-pill"
+            }
+            onClick={() => {
+              if (name.trim().length < 2) {
+                setError(t("Enter a valid branch name."));
+                return;
+              }
+              setError("");
+              setStep(2);
+            }}
+          >
+            <span>2. {t("Team members")}</span>
+          </button>
+        </div>
+
         <div className="branches-editor-grid">
-          <label className="branches-editor-field">
-            <span className="branches-field-caption">
-              {t("Branch name")}
-              <RequiredMark required />
-            </span>
-            <div
-              className={`branches-input-shell ${nameValid ? "is-valid" : ""}`}
-            >
-              <input
-                type="text"
-                value={name}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setName(next);
-                  if (!codeTouched && !branchId) {
-                    setCode(suggestBranchCode(next, existingCodes));
-                  }
-                }}
-                required
-                placeholder="Surat"
-              />
-              {nameValid && (
-                <Check
-                  size={16}
-                  className="branches-valid-check"
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-          </label>
-
-          <label className="branches-editor-field">
-            <span className="branches-field-caption">
-              {t("Code")}
-              <RequiredMark required />
-            </span>
-            <div className="branches-input-shell">
-              <input
-                type="text"
-                value={code}
-                onChange={(event) => {
-                  setCodeTouched(true);
-                  setCode(event.target.value.toUpperCase());
-                }}
-                required
-                maxLength={12}
-                placeholder="SUR"
-              />
-            </div>
-          </label>
-
-          <label className="branches-editor-field">
-            <span className="branches-field-caption">
-              {t("City")} ({t("optional")})
-            </span>
-            <div className="branches-input-shell">
-              <MapPin size={16} aria-hidden="true" />
-              <LocationInput
-                kind="city"
-                value={city}
-                onValueChange={setCity}
-                placeholder="Surat"
-              />
-            </div>
-          </label>
-
-          <label className="branches-editor-field">
-            <span className="branches-field-caption">
-              {t("Phone")} ({t("optional")})
-            </span>
-            <div className="branches-input-shell">
-              <span className="branches-phone-prefix">+91</span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                pattern={phone ? "[0-9]{10}" : undefined}
-                value={phone}
-                onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
-                }
-                placeholder="9825012345"
-                autoComplete="tel-national"
-              />
-            </div>
-          </label>
-
-          <label className="branches-editor-field is-full">
-            <span className="branches-field-caption">
-              {t("Address")} ({t("optional")})
-            </span>
-            <textarea
-              className="branches-editor-textarea"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              placeholder="Ring Road, Surat"
-            />
-          </label>
-
-          <div className="branches-editor-field is-full">
-            <span className="branches-field-caption">
-              {t("Team members")}
-              <RequiredMark required />
-            </span>
-            <datalist id="branch-existing-team-members">
-              {existingEmployees.map((emp) => {
-                const fullName = `${emp.firstName} ${emp.lastName}`.trim();
-                return (
-                  <option key={emp.id} value={fullName} label={emp.email} />
-                );
-              })}
-            </datalist>
-            <div className="branches-team-list">
-              {teamMembers.map((member, index) => (
-                <div className="branches-team-row" key={index}>
-                  <span
-                    className={`branches-role-badge${index === 0 ? " is-admin" : ""}`}
-                  >
-                    {index === 0 ? t("Admin") : t("Member")}
-                  </span>
-                  <div className="branches-input-shell">
-                    <UserPlus size={15} aria-hidden="true" />
-                    <input
-                      type="text"
-                      list="branch-existing-team-members"
-                      required={index === 0}
-                      value={member.name}
-                      onChange={(event) => {
-                        const nextName = event.target.value;
-                        const matched = existingEmployees.find(
-                          (emp) =>
-                            `${emp.firstName} ${emp.lastName}`
-                              .trim()
-                              .toLowerCase() === nextName.trim().toLowerCase(),
-                        );
-                        setTeamMembers((prev) =>
-                          prev.map((item, idx) =>
-                            idx === index
-                              ? {
-                                  name: nextName,
-                                  email: matched ? matched.email : item.email,
-                                }
-                              : item,
-                          ),
-                        );
-                      }}
-                      placeholder={
-                        index === 0 ? t("Admin name") : t("Team member name")
+          {step === 1 && (
+            <>
+              <label className="branches-editor-field">
+                <span className="branches-field-caption">
+                  {t("Branch name")}
+                  <RequiredMark required />
+                </span>
+                <div
+                  className={`branches-input-shell ${nameValid ? "is-valid" : ""}`}
+                >
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setName(next);
+                      if (!branchId) {
+                        setCode(suggestBranchCode(next, existingCodes));
                       }
-                      aria-label={
-                        index === 0
-                          ? t("Branch admin name")
-                          : `${t("Team member")} ${index + 1} ${t("name")}`
-                      }
+                    }}
+                    required
+                    placeholder="Surat"
+                  />
+                  {nameValid && (
+                    <Check
+                      size={16}
+                      className="branches-valid-check"
+                      aria-hidden="true"
                     />
-                  </div>
-                  <div className="branches-input-shell">
-                    <input
-                      type="email"
-                      required={index === 0}
-                      value={member.email}
-                      onChange={(event) => {
-                        const nextEmail = event.target.value;
-                        setTeamMembers((prev) =>
-                          prev.map((item, idx) =>
-                            idx === index
-                              ? { ...item, email: nextEmail }
-                              : item,
-                          ),
-                        );
-                      }}
-                      placeholder={t("Email address")}
-                      aria-label={
-                        index === 0
-                          ? t("Branch admin email")
-                          : `${t("Team member")} ${index + 1} ${t("email")}`
-                      }
-                    />
-                  </div>
-                  {index === 0 ? (
-                    <button
-                      type="button"
-                      className="branches-add-member-btn"
-                      onClick={() =>
-                        setTeamMembers((prev) => [
-                          ...prev,
-                          { name: "", email: "" },
-                        ])
-                      }
-                    >
-                      <Plus size={15} aria-hidden="true" />
-                      <span>{t("Add")}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="branches-remove-member-btn"
-                      onClick={() =>
-                        setTeamMembers((prev) =>
-                          prev.filter((_, idx) => idx !== index),
-                        )
-                      }
-                      aria-label={t("Remove team member")}
-                      title={t("Remove team member")}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                    </button>
                   )}
                 </div>
-              ))}
-            </div>
-          </div>
+              </label>
 
-          {branchId && (
-            <label className="branches-editor-field is-full">
-              <span className="branches-field-caption">{t("Status")}</span>
-              <CustomSelect
-                className="branches-editor-select"
-                value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as "ACTIVE" | "INACTIVE")
-                }
-              >
-                <option value="ACTIVE">{t("Active")}</option>
-                <option value="INACTIVE">{t("Closed")}</option>
-              </CustomSelect>
-            </label>
+              <label className="branches-editor-field">
+                <span className="branches-field-caption">
+                  {t("Code")} ({t("Auto-generated")})
+                </span>
+                <div className="branches-input-shell">
+                  <input
+                    type="text"
+                    value={code}
+                    readOnly
+                    tabIndex={-1}
+                    required
+                    maxLength={12}
+                    placeholder="SUR"
+                    aria-readonly="true"
+                    style={{ cursor: "not-allowed", opacity: 0.78 }}
+                  />
+                </div>
+              </label>
+
+              <label className="branches-editor-field">
+                <span className="branches-field-caption">
+                  {t("City")} ({t("optional")})
+                </span>
+                <div className="branches-input-shell">
+                  <MapPin size={16} aria-hidden="true" />
+                  <LocationInput
+                    kind="city"
+                    value={city}
+                    onValueChange={setCity}
+                    placeholder="Surat"
+                  />
+                </div>
+              </label>
+
+              <label className="branches-editor-field">
+                <span className="branches-field-caption">
+                  {t("Phone")} ({t("optional")})
+                </span>
+                <div className="branches-input-shell">
+                  <span className="branches-phone-prefix">+91</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern={phone ? "[0-9]{10}" : undefined}
+                    value={phone}
+                    onChange={(event) =>
+                      setPhone(
+                        event.target.value.replace(/\D/g, "").slice(0, 10),
+                      )
+                    }
+                    placeholder="9825012345"
+                    autoComplete="tel-national"
+                  />
+                </div>
+              </label>
+
+              <label className="branches-editor-field is-full">
+                <span className="branches-field-caption">
+                  {t("Address")} ({t("optional")})
+                </span>
+                <textarea
+                  className="branches-editor-textarea"
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                  placeholder="Ring Road, Surat"
+                />
+              </label>
+
+              {branchId && (
+                <label className="branches-editor-field is-full">
+                  <span className="branches-field-caption">{t("Status")}</span>
+                  <CustomSelect
+                    className="branches-editor-select"
+                    value={status}
+                    onChange={(event) =>
+                      setStatus(event.target.value as "ACTIVE" | "INACTIVE")
+                    }
+                  >
+                    <option value="ACTIVE">{t("Active")}</option>
+                    <option value="INACTIVE">{t("Closed")}</option>
+                  </CustomSelect>
+                </label>
+              )}
+            </>
+          )}
+
+          {step === 2 && (
+            <div className="branches-editor-field is-full">
+              <span className="branches-field-caption">
+                {t("Team members")}
+                <RequiredMark required />
+              </span>
+              <datalist id="branch-existing-team-members">
+                {existingEmployees.map((emp) => {
+                  const fullName = `${emp.firstName} ${emp.lastName}`.trim();
+                  return (
+                    <option key={emp.id} value={fullName} label={emp.email} />
+                  );
+                })}
+              </datalist>
+              <div className="branches-team-list">
+                {teamMembers.map((member, index) => (
+                  <div className="branches-team-row" key={index}>
+                    <span
+                      className={`branches-role-badge${index === 0 ? " is-admin" : ""}`}
+                    >
+                      {index === 0 ? t("Admin") : t("Member")}
+                    </span>
+                    <div className="branches-input-shell">
+                      <UserPlus size={15} aria-hidden="true" />
+                      <input
+                        type="text"
+                        list="branch-existing-team-members"
+                        required={index === 0}
+                        value={member.name}
+                        onChange={(event) => {
+                          const nextName = event.target.value;
+                          const matched = existingEmployees.find(
+                            (emp) =>
+                              `${emp.firstName} ${emp.lastName}`
+                                .trim()
+                                .toLowerCase() ===
+                              nextName.trim().toLowerCase(),
+                          );
+                          setTeamMembers((prev) =>
+                            prev.map((item, idx) =>
+                              idx === index
+                                ? {
+                                    name: nextName,
+                                    email: matched ? matched.email : item.email,
+                                  }
+                                : item,
+                            ),
+                          );
+                        }}
+                        placeholder={
+                          index === 0 ? t("Admin name") : t("Team member name")
+                        }
+                        aria-label={
+                          index === 0
+                            ? t("Branch admin name")
+                            : `${t("Team member")} ${index + 1} ${t("name")}`
+                        }
+                      />
+                    </div>
+                    <div className="branches-input-shell">
+                      <input
+                        type="email"
+                        required={index === 0}
+                        value={member.email}
+                        onChange={(event) => {
+                          const nextEmail = event.target.value;
+                          setTeamMembers((prev) =>
+                            prev.map((item, idx) =>
+                              idx === index
+                                ? { ...item, email: nextEmail }
+                                : item,
+                            ),
+                          );
+                        }}
+                        placeholder={t("Email address")}
+                        aria-label={
+                          index === 0
+                            ? t("Branch admin email")
+                            : `${t("Team member")} ${index + 1} ${t("email")}`
+                        }
+                      />
+                    </div>
+                    {index === 0 ? (
+                      <button
+                        type="button"
+                        className="branches-add-member-btn"
+                        onClick={() =>
+                          setTeamMembers((prev) => [
+                            ...prev,
+                            { name: "", email: "" },
+                          ])
+                        }
+                      >
+                        <Plus size={15} aria-hidden="true" />
+                        <span>{t("Add")}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="branches-remove-member-btn"
+                        onClick={() =>
+                          setTeamMembers((prev) =>
+                            prev.filter((_, idx) => idx !== index),
+                          )
+                        }
+                        aria-label={t("Remove team member")}
+                        title={t("Remove team member")}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
 
         <div className="branches-editor-actions">
-          <button
-            type="submit"
-            className="branches-primary-pill"
-            disabled={busy}
-          >
-            <Check size={16} aria-hidden="true" />
-            <span>{busy ? t("Loading…") : t("Save branch")}</span>
-          </button>
-          <Link href={backHref} className="branches-cancel-pill">
-            {t("Cancel")}
-          </Link>
+          {step === 1 ? (
+            <>
+              <button
+                type="button"
+                className="branches-primary-pill"
+                onClick={() => {
+                  if (name.trim().length < 2) {
+                    setError(t("Enter a valid branch name."));
+                    return;
+                  }
+                  const cleanedCode = code.trim().toUpperCase();
+                  if (cleanedCode.length < 2) {
+                    setError(t("Enter a valid branch code."));
+                    return;
+                  }
+                  setError("");
+                  setStep(2);
+                }}
+              >
+                <span>{t("Next: Team members")} →</span>
+              </button>
+              <Link href={backHref} className="branches-cancel-pill">
+                {t("Cancel")}
+              </Link>
+            </>
+          ) : (
+            <>
+              <button
+                type="submit"
+                className="branches-primary-pill"
+                disabled={busy}
+              >
+                <Check size={16} aria-hidden="true" />
+                <span>{busy ? t("Loading…") : t("Save branch")}</span>
+              </button>
+              <button
+                type="button"
+                className="branches-cancel-pill"
+                disabled={busy}
+                onClick={() => setStep(1)}
+              >
+                ← {t("Back")}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </div>

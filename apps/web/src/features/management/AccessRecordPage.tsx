@@ -9,7 +9,6 @@ import {
   Check,
   Download,
   Eye,
-  LoaderCircle,
   Pencil,
   Plus,
   Search,
@@ -27,6 +26,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   getInitials,
   isCellGranted,
@@ -339,10 +339,7 @@ export function AccessRecordPage({
         )}
 
         {loading ? (
-          <div className="team-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <RecordSkeleton />
         ) : (
           <>
             <div className="team-card">
@@ -561,10 +558,7 @@ export function AccessRecordPage({
         )}
 
         {loading ? (
-          <div className="team-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <RecordSkeleton />
         ) : (
           <>
             <div className="team-editor-grid">

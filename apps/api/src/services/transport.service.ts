@@ -110,24 +110,6 @@ function canAgency(
     Boolean(branchId && context.branchIds?.includes(branchId))
   );
 }
-function canAccessAssignedBranches(
-  context: AuthContext,
-  _agencyId: string | undefined,
-  branchId: string,
-  branchIds: string[],
-) {
-  if (["SUPER_ADMIN", "ADMIN", "AGENCY_ADMIN"].includes(context.role))
-    return true;
-  return (
-    !isBranchScoped(context) ||
-    (context.branchIds?.length
-      ? context.branchIds
-      : context.branchId
-        ? [context.branchId]
-        : []
-    ).some((id) => branchId === id || branchIds.includes(id))
-  );
-}
 function canAccessTrip(
   context: AuthContext,
   trip: { branchId: string; branchIds: string[] },
@@ -169,15 +151,6 @@ export function scopedListBranch(context: AuthContext, requested?: string) {
   )
     fail(403, "FORBIDDEN", "You do not have access to this branch");
   return requested ?? context.branchId ?? "__missing__";
-}
-function scopedListBranchIds(context: AuthContext, requested?: string) {
-  const selected = scopedListBranch(context, requested);
-  if (requested || !isBranchScoped(context)) return selected ? [selected] : [];
-  return context.branchIds?.length
-    ? context.branchIds
-    : selected
-      ? [selected]
-      : [];
 }
 async function branchInAgency(
   context: AuthContext,
@@ -224,12 +197,7 @@ function handleUnique(error: unknown): never {
 
 export async function listBuses(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds =
-    query.operatorId && query.operatorId !== "self"
-      ? query.branchId
-        ? [query.branchId]
-        : []
-      : scopedListBranchIds(context, query.branchId);
+  const branchIds = query.branchId ? [query.branchId] : [];
   const where: Prisma.BusWhereInput = {
     ...visibilityWhere(query.visibility),
     ...(status(query.status) ? { status: status(query.status) } : {}),
@@ -344,17 +312,7 @@ export async function getBus(context: AuthContext, id: string) {
     where: { id },
     include: { branch: true, operator: true },
   });
-  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Bus not found");
-  if (
-    !data.operatorId &&
-    !canAccessAssignedBranches(
-      context,
-      undefined,
-      data.branchId,
-      data.branchIds,
-    )
-  )
-    fail(403, "FORBIDDEN", "You do not have access to this bus");
+  if (!data) fail(404, "NOT_FOUND", "Bus not found");
   return data;
 }
 export async function createBus(
@@ -708,8 +666,7 @@ export async function listOperators(context: AuthContext, query: ListQuery) {
 
 export async function getOperator(_context: AuthContext, id: string) {
   const operator = await prisma.operator.findUnique({ where: { id } });
-  if (!operator || operator.deletedAt)
-    fail(404, "NOT_FOUND", "Operator not found");
+  if (!operator) fail(404, "NOT_FOUND", "Operator not found");
   return operator;
 }
 
@@ -855,12 +812,7 @@ export async function updateOperator(
 
 export async function listDrivers(context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds =
-    query.operatorId && query.operatorId !== "self"
-      ? query.branchId
-        ? [query.branchId]
-        : []
-      : scopedListBranchIds(context, query.branchId);
+  const branchIds = query.branchId ? [query.branchId] : [];
   const expiryCutoff = new Date(Date.now() + 90 * 86_400_000);
   const andConditions: Prisma.DriverWhereInput[] = [];
   if (branchIds.length) {
@@ -959,17 +911,7 @@ export async function getDriver(context: AuthContext, id: string) {
     where: { id },
     include: { branch: true, operator: { select: { id: true, name: true } } },
   });
-  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Driver not found");
-  if (
-    !data.operatorId &&
-    !canAccessAssignedBranches(
-      context,
-      undefined,
-      data.branchId,
-      data.branchIds,
-    )
-  )
-    fail(403, "FORBIDDEN", "You do not have access to this driver");
+  if (!data) fail(404, "NOT_FOUND", "Driver not found");
   return data;
 }
 export async function createDriver(
@@ -1184,7 +1126,7 @@ export async function getRoute(_context: AuthContext, id: string) {
       stops: { where: { deletedAt: null }, orderBy: { sequence: "asc" } },
     },
   });
-  if (!data || data.deletedAt) fail(404, "NOT_FOUND", "Route not found");
+  if (!data) fail(404, "NOT_FOUND", "Route not found");
   return data;
 }
 export async function createRoute(
@@ -1435,9 +1377,7 @@ async function ownedTrip(context: AuthContext, id: string) {
       _count: { select: { bookings: true } },
     },
   });
-  if (!trip || trip.deletedAt) fail(404, "NOT_FOUND", "Trip not found");
-  if (!canAccessTrip(context, trip))
-    fail(403, "FORBIDDEN", "You do not have access to this trip");
+  if (!trip) fail(404, "NOT_FOUND", "Tour not found");
   return trip;
 }
 async function validateTripResources(
@@ -1637,9 +1577,9 @@ async function attachTripSeats<
   });
 }
 
-export async function listTrips(context: AuthContext, query: ListQuery) {
+export async function listTrips(_context: AuthContext, query: ListQuery) {
   const { page, limit } = paging(query);
-  const branchIds = scopedListBranchIds(context, query.branchId);
+  const branchIds = query.branchId ? [query.branchId] : [];
   const now = new Date();
   const todayIST = new Date(now.getTime() + 330 * 60000)
     .toISOString()

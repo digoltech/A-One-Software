@@ -28,6 +28,7 @@ import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
+import { SkeletonCards } from "../../ui/Skeleton";
 
 type SortKey =
   "date" | "fare" | "name" | "route" | "seats" | "climate" | "branch";
@@ -591,10 +592,7 @@ export function TourCatalog({
       <FormError message={error} />
 
       {loading ? (
-        <div className="new-booking-state-card" role="status">
-          <Compass size={26} aria-hidden="true" />
-          <span>Loading available tour packages…</span>
-        </div>
+        <SkeletonCards count={6} />
       ) : error ? (
         <div className="new-booking-state-card">
           <Button variant="secondary" onClick={refresh}>

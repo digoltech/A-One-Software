@@ -194,10 +194,10 @@ export function TourPricingEditor({
     );
   }
   function addDiscount() {
-    const audience = (["COUPLE", "CHILD", "CUSTOM"] as const).find(
-      (value) => !discounts.some((price) => price.audience === value),
-    );
-    if (!audience) return;
+    const audience =
+      (["COUPLE", "CHILD"] as const).find(
+        (value) => !discounts.some((price) => price.audience === value),
+      ) ?? "CUSTOM";
     setPrices((rows) => [
       ...rows,
       {
@@ -412,7 +412,6 @@ export function TourPricingEditor({
               type="button"
               className="tour-pricing-outline-button"
               onClick={addDiscount}
-              disabled={discounts.length >= 3}
             >
               <Plus size={15} /> Add discount
             </button>
@@ -473,14 +472,7 @@ export function TourPricingEditor({
                   >
                     Children
                   </option>
-                  <option
-                    value="CUSTOM"
-                    disabled={discounts.some(
-                      (other) => other !== price && other.audience === "CUSTOM",
-                    )}
-                  >
-                    Custom
-                  </option>
+                  <option value="CUSTOM">Custom</option>
                 </CustomSelect>
                 <CustomSelect
                   aria-label={`Discount type for ${price.label || "custom discount"}`}

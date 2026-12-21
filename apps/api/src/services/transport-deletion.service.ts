@@ -39,7 +39,7 @@ const kinds: Record<DeletionResource, string> = {
   drivers: "driver",
   routes: "route",
   stops: "stop",
-  trips: "trip",
+  trips: "tour",
   operators: "operator",
 };
 function fail(statusCode: number, code: string, message: string): never {
@@ -91,7 +91,7 @@ export async function buildDeletionPlan(
       kind: "operator",
       mode: "delete",
       message:
-        "Remove this operator and its assignments. Linked buses, drivers, and their trip history will be retained.",
+        "Remove this operator and its assignments. Linked buses, drivers, and their tour history will be retained.",
       associations: [
         {
           label: "Linked buses",
@@ -211,10 +211,10 @@ export async function buildDeletionPlan(
       `${tourHolds} active tour hold(s) are still reserved. Wait until reservations expire or are released.`,
     );
   if (trips.some((trip) => trip.status === "IN_PROGRESS"))
-    warnings.push("A linked trip is currently in progress.");
+    warnings.push("A linked tour is currently in progress.");
   if (confirmedBookings && trips.some((trip) => trip.status === "SCHEDULED"))
     warnings.push(
-      "Cancel or mark scheduled trips as completed (or cancel their confirmed bookings) before deleting.",
+      "Cancel or mark scheduled tours as completed (or cancel their confirmed bookings) before deleting.",
     );
   if (
     resource !== "trips" &&
@@ -223,7 +223,7 @@ export async function buildDeletionPlan(
     !context.permissions.includes("trip:cancel")
   )
     warnings.push(
-      "Deleting linked trips also requires trip cancellation permission.",
+      "Deleting linked tours also requires tour cancellation permission.",
     );
   const mode: DeletionPreview["mode"] =
     tourHolds ||
@@ -252,15 +252,15 @@ export async function buildDeletionPlan(
         effect: mode === "blocked" ? "Retained" : effect,
       });
   };
-  if (resource !== "trips") add("Linked trips", trips.length, "Soft deleted");
+  if (resource !== "trips") add("Linked tours", trips.length, "Soft deleted");
   add("Bookings", bookings, "Retained");
-  add("Tour reservation records", totalTourHolds, "Retained with trips");
-  add("Itinerary stops", itineraryCount, "Retained with trips");
+  add("Tour reservation records", totalTourHolds, "Retained with tours");
+  add("Itinerary stops", itineraryCount, "Retained with tours");
   if (resource !== "stops") add("Route stops", stops.length, "Soft deleted");
   add(
-    "Customer trip links",
+    "Customer tour links",
     customers.length,
-    "Trip link removed; customer records retained",
+    "Tour link removed; customer records retained",
   );
   const preview: DeletionPreview = {
     resource,

@@ -83,12 +83,12 @@ pushRouter.post(
         "PUSH_UNAVAILABLE",
         "Browser notifications have not been configured yet.",
       );
-    if (!req.auth!.agencyId || !req.auth!.sessionId)
+    if (!req.auth!.sessionId)
       return sendError(
         res,
         403,
         "FORBIDDEN",
-        "Sign in to an agency account to enable browser notifications.",
+        "Sign in to enable browser notifications.",
       );
     const input = z
       .object({ endpoint, keys: z.object({ p256dh: key(65), auth: key(16) }) })
@@ -135,7 +135,7 @@ pushRouter.delete(
 );
 pushRouter.post(
   "/test",
-  rateLimit("push-test", 5, 3600, (req) => req.auth!.userId),
+  rateLimit("push-test", 30, 300, (req) => req.auth!.userId),
   run(async (req, res) => {
     if (!pushConfigured())
       return sendError(
@@ -152,7 +152,7 @@ pushRouter.post(
         sessionId: req.auth!.sessionId ?? "__missing__",
       },
     });
-    if (!device || !req.auth!.agencyId)
+    if (!device)
       return sendError(
         res,
         404,
@@ -170,7 +170,7 @@ pushRouter.post(
         recipientCanReceive(
           req.auth!,
           category,
-          req.auth!.agencyId!,
+          req.auth!.agencyId ?? "default",
           req.auth!.branchId,
         ),
     );

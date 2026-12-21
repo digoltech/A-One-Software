@@ -37,7 +37,7 @@ export function decryptSecret(value: string) {
 export const newSecret = () => new Secret({ size: 20 }).base32;
 export const authenticator = (secret: string, email = "Super admin") =>
   new TOTP({
-    issuer: "Traos by DigolTech Admin",
+    issuer: "AOne by DigolTech Admin",
     label: email,
     algorithm: "SHA1",
     digits: 6,

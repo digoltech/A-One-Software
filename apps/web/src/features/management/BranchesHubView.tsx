@@ -34,9 +34,11 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import "../../styles/branches-hub.css";
 
@@ -48,7 +50,6 @@ const PAGE_SIZE = 15;
 export function BranchesHubView() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
   const { user, refreshUser } = useAuth();
 
   const [rows, setRows] = useState<ManagementRecord[]>([]);
@@ -79,6 +80,9 @@ export function BranchesHubView() {
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ManagementRecord | null>(
+    null,
+  );
 
   const downloadRef = useRef<HTMLDivElement>(null);
   const selectedDownloadRef = useRef<HTMLDivElement>(null);
@@ -259,45 +263,6 @@ export function BranchesHubView() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: ManagementRecord[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getBranchesPage(
-          agencyId,
-          nextPage,
-          search.trim(),
-          statusFilter,
-          "active",
-          {
-            limit: 100,
-            city: cityFilter || undefined,
-            sortBy: sort.id,
-            sortDirection: sort.direction,
-          },
-        );
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export branches",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -338,25 +303,20 @@ export function BranchesHubView() {
     }
   }
 
-  async function handleDeleteSingleBranch(branch: ManagementRecord) {
-    if (bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: String(branch.name ?? ""),
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+  async function confirmDeleteSingleBranch() {
+    if (!deleteTarget || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
-      await deleteManagementRecord("branches", branch.id);
-      setSelectedIds((prev) => prev.filter((id) => id !== branch.id));
+      await deleteManagementRecord("branches", deleteTarget.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      setDeleteTarget(null);
       await Promise.all([loadBranches(), refreshUser()]);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove branch",
       );
+      setDeleteTarget(null);
     } finally {
       setBulkDeleting(false);
     }
@@ -438,31 +398,33 @@ export function BranchesHubView() {
               <Download size={17} aria-hidden="true" />
             )}
           </button>
-          {downloadMenuOpen && (
-            <div className="branches-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Branches"
+            fileName="branches"
+            rows={rows}
+            selectedRows={rows.filter((b) => selectedIds.includes(b.id))}
+            columns={[
+              { id: "name", label: "Name", value: (b) => String(b.name ?? "") },
+              { id: "code", label: "Code", value: (b) => String(b.code ?? "") },
+              {
+                id: "city",
+                label: "City",
+                value: (b) => String(b.city ?? "—"),
+              },
+              {
+                id: "team",
+                label: "Team",
+                value: (b) => String(memberCountOf(b)),
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (b) => (b.status === "ACTIVE" ? "Active" : "Closed"),
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -626,10 +588,7 @@ export function BranchesHubView() {
             }}
           />
         ) : loading ? (
-          <div className="branches-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="branches-empty">
             <Building2 size={24} aria-hidden="true" />
@@ -797,7 +756,7 @@ export function BranchesHubView() {
                               canDelete && (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === branch.id}
                                   onClick={async () => {
                                     setRestoringId(branch.id);
@@ -850,9 +809,7 @@ export function BranchesHubView() {
                                     disabled={bulkDeleting}
                                     title={t("Delete")}
                                     aria-label={`${t("Delete")} ${name}`}
-                                    onClick={() =>
-                                      void handleDeleteSingleBranch(branch)
-                                    }
+                                    onClick={() => setDeleteTarget(branch)}
                                   >
                                     <Trash2 size={15} aria-hidden="true" />
                                   </button>
@@ -944,48 +901,29 @@ export function BranchesHubView() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="branches-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-branch-delete-title"
-        >
-          <div className="branches-delete-dialog">
-            <div className="branches-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-branch-delete-title">{t("Remove selected?")}</h3>
-              <p>
-                {t(
-                  "Bookings and team records stay intact. Unused branches are removed safely.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="branches-delete-actions">
-              <button
-                type="button"
-                className="branches-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="branches-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected branches?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="branch"
+        message="Bookings and team records stay intact. Unused branches are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
+
+      <UnifiedDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete branch?"
+        name={deleteTarget ? String(deleteTarget.name ?? "") : ""}
+        kind="branch"
+        message="Bookings and team records stay intact. Unused branches are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmDeleteSingleBranch()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -59,7 +59,7 @@ function decrypt(value: string) {
 }
 function totp(secret: string, email: string) {
   return new TOTP({
-    issuer: "Traos by DigolTech",
+    issuer: "AOne by DigolTech",
     label: email,
     algorithm: "SHA1",
     digits: 6,
@@ -102,8 +102,8 @@ async function challenge(
         purpose: "auth",
         sensitive: true,
         to: options.sendTo,
-        subject: "Your Traos security code",
-        text: `Your Traos security code is ${code}. It expires in 10 minutes. Never share this code.`,
+        subject: "Your AOne security code",
+        text: `Your AOne security code is ${code}. It expires in 10 minutes. Never share this code.`,
       });
     } catch (error) {
       await prisma.accountSecurityChallenge.delete({

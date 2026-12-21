@@ -20,6 +20,7 @@ export function DeleteRecordButton({
   onDeleted,
   triggerClassName,
   triggerAriaLabel,
+  triggerIconOnly = false,
 }: {
   resource: DeletionResource;
   id: string;
@@ -27,6 +28,7 @@ export function DeleteRecordButton({
   onDeleted?: () => void | Promise<void>;
   triggerClassName?: string;
   triggerAriaLabel?: string;
+  triggerIconOnly?: boolean;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<DeletionPreview | null>(null);
@@ -138,10 +140,21 @@ export function DeleteRecordButton({
           type="button"
           className={triggerClassName}
           aria-label={triggerAriaLabel}
+          title={triggerAriaLabel}
           disabled={busy === "preview" && !plan}
           onClick={() => void preview()}
         >
-          {busy === "preview" && !plan ? "Checking…" : "Delete"}
+          {triggerIconOnly ? (
+            busy === "preview" && !plan ? (
+              <RefreshCw size={14} aria-hidden="true" />
+            ) : (
+              <Trash2 size={15} aria-hidden="true" />
+            )
+          ) : busy === "preview" && !plan ? (
+            "Checking…"
+          ) : (
+            "Delete"
+          )}
         </button>
       ) : (
         <Button

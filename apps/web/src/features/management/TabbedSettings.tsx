@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { sanitizeGstInput } from "@traos/shared";
 import { useRouter } from "next/navigation";
 import { Camera, Check, Mail, MapPin, Upload } from "lucide-react";
 import { AdvancedSoftwareControls } from "./AdvancedSoftwareControls";
@@ -98,14 +99,12 @@ export function SettingsWorkspace({
 
   const canSeeAdvanced =
     userRole === "AGENCY_ADMIN" ||
-    userRole === "BRANCH_ADMIN" ||
     userRole === "ADMIN" ||
     userRole === "SUPER_ADMIN";
   const canEditAgency = Boolean(
     userRole === "SUPER_ADMIN" ||
     userRole === "ADMIN" ||
     userRole === "AGENCY_ADMIN" ||
-    userRole === "BRANCH_ADMIN" ||
     userPermissions?.includes("company:update") ||
     userPermissions?.includes("agency:update"),
   );
@@ -458,10 +457,6 @@ export function SettingsWorkspace({
     setDisplayNotice(translate(draftLocale, "Preferences saved"));
   };
 
-  if (active === "notifications") {
-    return <NotificationsPage preferencesOnly />;
-  }
-
   if (active === "billing") {
     return userRole === "SUPER_ADMIN" ? (
       <SubscriptionAdmin />
@@ -497,6 +492,16 @@ export function SettingsWorkspace({
       .join("") || "RO";
 
   const gstValid = GSTIN_PATTERN.test(gstNumber.trim().toUpperCase());
+
+  if (userRole === "AGENT") {
+    return (
+      <div className="settings-hub">
+        <div className="state-message state-error" role="alert">
+          {t("You do not have access to settings.")}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="settings-hub">
@@ -550,6 +555,15 @@ export function SettingsWorkspace({
           onClick={() => selectTab("security")}
         >
           {t("Security")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === "notifications"}
+          className={`settings-pill-tab${active === "notifications" ? " is-active" : ""}`}
+          onClick={() => selectTab("notifications")}
+        >
+          {t("Notifications")}
         </button>
         {canSeeAdvanced && (
           <button
@@ -731,7 +745,9 @@ export function SettingsWorkspace({
                   className="settings-input"
                   value={gstNumber}
                   disabled={!canEditAgency || !agencyLoaded}
-                  onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
+                  onChange={(e) =>
+                    setGstNumber(sanitizeGstInput(e.target.value))
+                  }
                 />
                 {gstValid && (
                   <Check
@@ -1063,7 +1079,10 @@ export function SettingsWorkspace({
         />
       )}
 
-      {/* Tab 5: Advanced */}
+      {/* Tab 5: Notifications */}
+      {active === "notifications" && <NotificationsPage preferencesOnly />}
+
+      {/* Tab 6: Advanced */}
       {active === "access" && <AdvancedSoftwareControls />}
     </div>
   );

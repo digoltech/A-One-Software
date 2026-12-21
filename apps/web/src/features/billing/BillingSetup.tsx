@@ -143,10 +143,10 @@ export function BillingSetup({
     >
       <aside
         className="billing-welcome-art"
-        aria-label="A welcome gift from Traos"
+        aria-label="A welcome gift from AOne"
       >
         <span className="billing-welcome-brand">
-          traos<span>by DigolTech</span>
+          AOne<span>by DigolTech</span>
         </span>
         <div className="billing-gift-art" aria-hidden="true">
           <span className="billing-gift-spark spark-one">

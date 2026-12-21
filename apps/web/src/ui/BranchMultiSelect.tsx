@@ -27,23 +27,64 @@ export function BranchMultiSelect({
   describedBy?: string;
   disabled?: boolean;
 }) {
-  const allSelected = branches.length > 0 && branches.every((branch) => selectedIds.includes(branch.id));
+  const allSelected =
+    branches.length > 0 &&
+    branches.every((branch) => selectedIds.includes(branch.id));
   const selectedSummary = selectedIds.length
     ? `${selectedIds.length} ${selectedIds.length === 1 ? "branch" : "branches"} selected`
     : "Choose branches";
 
+  const selectedBranchNames = branches
+    .filter((branch) => selectedIds.includes(branch.id))
+    .map((branch) => branch.name)
+    .join(", ");
+
   function toggleBranch(id: string, checked: boolean) {
-    onChange(checked
-      ? [...new Set([...selectedIds, id])]
-      : selectedIds.filter((selectedId) => selectedId !== id));
+    onChange(
+      checked
+        ? [...new Set([...selectedIds, id])]
+        : selectedIds.filter((selectedId) => selectedId !== id),
+    );
   }
 
   return (
-    <div className={`trip-branches-field ${className}`.trim()} role="group" aria-label={label} aria-describedby={describedBy} aria-required={required}>
-      <span className="field-caption">
-        {label}<RequiredMark required={required} />
-      </span>
-      <details className="trip-branches-dropdown" onClick={disabled ? (event) => event.preventDefault() : undefined}>
+    <div
+      className={`trip-branches-field ${className}`.trim()}
+      role="group"
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-required={required}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+        }}
+      >
+        <span className="field-caption">
+          {label}
+          <RequiredMark required={required} />
+        </span>
+        {selectedBranchNames && (
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 500,
+              color: "var(--muted, #6b7280)",
+              textAlign: "right",
+            }}
+          >
+            {selectedBranchNames}
+          </span>
+        )}
+      </div>
+      <details
+        className="trip-branches-dropdown"
+        onClick={disabled ? (event) => event.preventDefault() : undefined}
+      >
         <summary aria-label={`${label}: ${selectedSummary}`}>
           <span>{selectedSummary}</span>
           <ChevronDown size={16} aria-hidden="true" />
@@ -54,7 +95,13 @@ export function BranchMultiSelect({
               type="checkbox"
               disabled={disabled}
               checked={allSelected}
-              onChange={(event) => onChange(event.target.checked ? branches.map((branch) => branch.id) : [])}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? branches.map((branch) => branch.id)
+                    : [],
+                )
+              }
             />
             <span>Select all branches</span>
           </label>
@@ -66,9 +113,14 @@ export function BranchMultiSelect({
                 name="branchIds"
                 value={branch.id}
                 checked={selectedIds.includes(branch.id)}
-                onChange={(event) => toggleBranch(branch.id, event.target.checked)}
+                onChange={(event) =>
+                  toggleBranch(branch.id, event.target.checked)
+                }
               />
-              <span>{branch.name}{branch.id === currentBranchId ? " · Current branch" : ""}</span>
+              <span>
+                {branch.name}
+                {branch.id === currentBranchId ? " · Current branch" : ""}
+              </span>
             </label>
           ))}
         </div>

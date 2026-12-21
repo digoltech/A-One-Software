@@ -39,10 +39,13 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import {
   driverFullName,
@@ -60,7 +63,6 @@ const PAGE_SIZE = 15;
 export function DriversHubView() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
 
@@ -302,43 +304,6 @@ export function DriversHubView() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: Driver[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getDrivers({
-          page: String(nextPage),
-          limit: "50",
-          search: search.trim() || undefined,
-          status: statusFilter || undefined,
-          licenseStatus: licenseFilter || undefined,
-          operatorId: operatorFilter || undefined,
-          branchId: branchFilter || undefined,
-          sortBy: sort.id,
-          sortDirection: sort.direction,
-        });
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export drivers",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -376,32 +341,6 @@ export function DriversHubView() {
       await loadDrivers();
     } finally {
       setConfirmBulkOpen(false);
-      setBulkDeleting(false);
-    }
-  }
-
-  async function handleDeleteSingleDriver(driver: Driver) {
-    if (bulkDeleting) return;
-    const fullName = driverFullName(driver);
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: fullName || driver.licenseNumber,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
-    setBulkDeleting(true);
-    setError("");
-    try {
-      const preview = await getDeletionPreview("drivers", driver.id);
-      await deleteTransportRecord("drivers", driver.id, preview.version);
-      setSelectedIds((prev) => prev.filter((id) => id !== driver.id));
-      await loadDrivers();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to remove driver",
-      );
-    } finally {
       setBulkDeleting(false);
     }
   }
@@ -488,31 +427,38 @@ export function DriversHubView() {
               <Download size={17} aria-hidden="true" />
             )}
           </button>
-          {downloadMenuOpen && (
-            <div className="fleet-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Drivers"
+            fileName="drivers"
+            rows={rows}
+            selectedRows={rows.filter((d) => selectedIds.includes(d.id))}
+            columns={[
+              { id: "name", label: "Name", value: (d) => driverFullName(d) },
+              { id: "phone", label: "Phone", value: (d) => d.phone },
+              {
+                id: "bus",
+                label: "Bus",
+                value: (d) => d.assignedBus?.busNumber ?? "—",
+              },
+              {
+                id: "licenseNumber",
+                label: "License number",
+                value: (d) => d.licenseNumber,
+              },
+              {
+                id: "licenseExpiry",
+                label: "License expiry",
+                value: (d) => d.licenseExpiryDate?.slice(0, 10) ?? "—",
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (d) => statusMeta(d).label,
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -726,10 +672,7 @@ export function DriversHubView() {
             }}
           />
         ) : loading ? (
-          <div className="fleet-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="fleet-empty">
             <UserRound size={24} aria-hidden="true" />
@@ -892,7 +835,7 @@ export function DriversHubView() {
                               canDeleteDriver && (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === driver.id}
                                   onClick={async () => {
                                     setRestoringId(driver.id);
@@ -939,18 +882,14 @@ export function DriversHubView() {
                                   </Link>
                                 )}
                                 {canDeleteDriver && (
-                                  <button
-                                    type="button"
-                                    className="icon-action-btn is-danger"
-                                    disabled={bulkDeleting}
-                                    title={t("Delete")}
-                                    aria-label={`${t("Delete")} ${fullName}`}
-                                    onClick={() =>
-                                      void handleDeleteSingleDriver(driver)
-                                    }
-                                  >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                  </button>
+                                  <DeleteRecordButton
+                                    resource="drivers"
+                                    id={driver.id}
+                                    triggerClassName="icon-action-btn is-danger"
+                                    triggerAriaLabel={`${t("Delete")} ${fullName}`}
+                                    triggerIconOnly
+                                    onDeleted={loadDrivers}
+                                  />
                                 )}
                               </>
                             )}
@@ -1041,48 +980,17 @@ export function DriversHubView() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="fleet-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-driver-delete-title"
-        >
-          <div className="fleet-delete-dialog">
-            <div className="fleet-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-driver-delete-title">{t("Remove selected?")}</h3>
-              <p>
-                {t(
-                  "Trips and bookings stay intact. Unused records are removed or archived safely.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="fleet-delete-actions">
-              <button
-                type="button"
-                className="fleet-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="fleet-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected drivers?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="driver"
+        message="Tours and bookings stay intact. Unused drivers are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
     </div>
   );
 }

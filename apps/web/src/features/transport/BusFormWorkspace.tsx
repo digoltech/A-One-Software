@@ -50,7 +50,7 @@ import { RecordPage } from "../../ui/RecordPage";
 import { RecordSkeleton } from "../../ui/Skeleton";
 import { BranchMultiSelect } from "../../ui/BranchMultiSelect";
 import { cn } from "../../lib/utils";
-import { isValidBusNumber } from "@traos/shared";
+import { isValidBusNumber, sanitizeBusNumberInput } from "@traos/shared";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   createBus,
@@ -729,9 +729,7 @@ export function BusFormWorkspace({
                         onChange={(event) =>
                           setField(
                             "busNumber",
-                            editing
-                              ? event.target.value
-                              : event.target.value.toUpperCase(),
+                            sanitizeBusNumberInput(event.target.value),
                           )
                         }
                         placeholder="e.g. AT-204"
