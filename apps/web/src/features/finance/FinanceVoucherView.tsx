@@ -153,6 +153,13 @@ export function FinanceVoucherView({
                       "/aone-logo.png"
                     }
                     alt={voucher.agency.name}
+                    onError={(event) => {
+                      const img = event.currentTarget;
+                      if (!img.dataset.fallbackApplied) {
+                        img.dataset.fallbackApplied = "1";
+                        img.src = "/aone-logo.png";
+                      }
+                    }}
                   />
                 </div>
                 <div className="finance-voucher-code-box">
