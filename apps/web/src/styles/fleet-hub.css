@@ -1260,3 +1260,73 @@ html[data-theme="dark"] .app-shell .fleet-next-btn:hover:not(:disabled) {
     border-radius: 18px 18px 10px 10px;
   }
 }
+
+.fleet-amenities-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.fleet-amenity-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--line, #e6dad7);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #181414);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+.fleet-amenity-chip input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #d60a22;
+  flex-shrink: 0;
+}
+.fleet-amenity-chip svg {
+  flex-shrink: 0;
+  color: var(--muted, #6b7280);
+}
+.fleet-amenity-chip:hover {
+  border-color: #d3b8bc;
+  background: #fff9f9;
+}
+.fleet-amenity-chip.is-selected {
+  border-color: #d60a22;
+  background: #fdf2f3;
+  color: #b71921;
+  font-weight: 600;
+}
+.fleet-amenity-chip.is-selected svg {
+  color: #d60a22;
+}
+html[data-theme="dark"] .fleet-amenity-chip {
+  background: var(--surface, #17282f);
+  border-color: var(--line, #2a3e47);
+  color: var(--ink, #f4f7f8);
+}
+html[data-theme="dark"] .fleet-amenity-chip:hover {
+  background: rgba(214, 10, 34, 0.08);
+  border-color: #d3b8bc;
+}
+html[data-theme="dark"] .fleet-amenity-chip.is-selected {
+  border-color: #d60a22;
+  background: rgba(214, 10, 34, 0.16);
+  color: #ffffff;
+}
+html[data-theme="dark"] .fleet-amenity-chip.is-selected svg {
+  color: #fca5a5;
+}
+@media (max-width: 720px) {
+  .fleet-amenities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -28,7 +28,7 @@ type TripShareModalProps = {
 
 export function TripShareModal({
   trip,
-  agencyName: _agencyName = "Traos Transport",
+  agencyName: _agencyName = "AOne Transport",
   onClose,
 }: TripShareModalProps) {
   void _agencyName;

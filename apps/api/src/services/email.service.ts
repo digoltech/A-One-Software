@@ -52,12 +52,43 @@ export async function sendEmail(input: EmailInput) {
       error && typeof error === "object" && "status" in error
         ? error.status
         : undefined;
+    const providerBody =
+      error &&
+      typeof error === "object" &&
+      "body" in error &&
+      error.body &&
+      typeof error.body === "object"
+        ? (error.body as { message?: unknown })
+        : undefined;
+    const isSuppressed =
+      status === 400 &&
+      typeof providerBody?.message === "string" &&
+      providerBody.message.toLowerCase().includes("suppression list");
     console.error("Reloop email delivery failed", {
       ...(typeof status === "number" ? { status } : {}),
+      ...(isSuppressed ? { reason: "suppressed" } : {}),
     });
+    if (isSuppressed) {
+      throw Object.assign(
+        new Error(
+          "This email address is on the provider suppression list due to a previous bounce.",
+        ),
+        { statusCode: 400, code: "EMAIL_SUPPRESSED" },
+      );
+    }
+    if (status === 429) {
+      throw Object.assign(
+        new Error(
+          "Email provider rate limit reached. Please wait a moment and try again.",
+        ),
+        { statusCode: 429, code: "RATE_LIMITED" },
+      );
+    }
     // Provider errors may contain message content; do not expose them as causes.
-    // eslint-disable-next-line preserve-caught-error
-    throw new Error("Email delivery failed");
+    throw Object.assign(new Error("Email delivery failed"), {
+      statusCode: 502,
+      code: "EMAIL_DELIVERY_FAILED",
+    });
   } finally {
     clearTimeout(timeout);
   }
@@ -73,12 +104,12 @@ export function sendPasswordResetOtp(
     to: email,
     sensitive: admin,
     subject: admin
-      ? "Your Traos by DigolTech admin password reset code"
-      : "Your Traos by DigolTech password reset code",
+      ? "Your AOne by DigolTech admin password reset code"
+      : "Your AOne by DigolTech password reset code",
     text: `Your password reset code is ${otp}. It expires in 10 minutes. Never share this code. If you did not request a reset, ignore this email.`,
     html: emailLayout(
       "Reset your password",
-      `<p>We received a request to reset your Traos by DigolTech password. Enter this one-time code to continue:</p><div style="padding:20px;background:#fbeaea;border:1px solid #f2cbcb;border-radius:10px;text-align:center;margin:24px 0"><span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#c62828">${escapeHtml(otp)}</span></div><p><strong>Expires in 10 minutes.</strong> Never share this code with anyone, including someone claiming to be support.</p>`,
+      `<p>We received a request to reset your AOne by DigolTech password. Enter this one-time code to continue:</p><div style="padding:20px;background:#fbeaea;border:1px solid #f2cbcb;border-radius:10px;text-align:center;margin:24px 0"><span style="font-size:32px;font-weight:700;letter-spacing:8px;color:#c62828">${escapeHtml(otp)}</span></div><p><strong>Expires in 10 minutes.</strong> Never share this code with anyone, including someone claiming to be support.</p>`,
       {
         eyebrow: "ACCOUNT SECURITY",
         preheader: "Your password reset code expires in 10 minutes.",
@@ -98,11 +129,11 @@ export function sendRegistrationConfirmation(input: {
     purpose: "auth",
     to: input.email,
     idempotencyKey: input.idempotencyKey,
-    subject: "Confirm your Traos by DigolTech account",
-    text: `Hi ${input.firstName}, welcome to Traos by DigolTech. Confirm your email here: ${input.verificationUrl}. This link expires in 24 hours.`,
+    subject: "Confirm your AOne by DigolTech account",
+    text: `Hi ${input.firstName}, welcome to AOne by DigolTech. Confirm your email here: ${input.verificationUrl}. This link expires in 24 hours.`,
     html: emailLayout(
       `Welcome, ${input.firstName}`,
-      `<p>Thank you for joining Traos by DigolTech. Confirm your email address to secure your account and set up your travel business.</p>${emailButton("Confirm email address", input.verificationUrl)}<p style="font-size:12px;color:#647780">This verification link expires in 24 hours.</p>`,
+      `<p>Thank you for joining AOne by DigolTech. Confirm your email address to secure your account and set up your travel business.</p>${emailButton("Confirm email address", input.verificationUrl)}<p style="font-size:12px;color:#647780">This verification link expires in 24 hours.</p>`,
       {
         eyebrow: "WELCOME ABOARD",
         preheader: "Verify your email to get your travel workspace ready.",
@@ -120,7 +151,7 @@ export function sendEmailChangeConfirmation(input: {
   return sendEmail({
     purpose: "auth",
     to: input.email,
-    subject: "Confirm your new Traos by DigolTech email address",
+    subject: "Confirm your new AOne by DigolTech email address",
     text: `Hi ${input.firstName}, confirm your new email address here: ${input.verificationUrl}. The link expires in 24 hours. After confirmation, sign in again with this address.`,
     html: emailLayout(
       "Confirm your new email address",
@@ -144,10 +175,10 @@ export function sendTeamInvitation(input: {
     purpose: "auth",
     to: input.email,
     subject: `${input.inviterName} invited you to ${input.agencyName}`,
-    text: `Hi ${input.firstName}, ${input.inviterName} invited you to join ${input.agencyName} on Traos by DigolTech. Accept here: ${input.invitationUrl}. This invitation expires in 7 days.`,
+    text: `Hi ${input.firstName}, ${input.inviterName} invited you to join ${input.agencyName} on AOne by DigolTech. Accept here: ${input.invitationUrl}. This invitation expires in 7 days.`,
     html: emailLayout(
       `Join ${input.agencyName}`,
-      `<p>Hi ${escapeHtml(input.firstName)}, <strong>${escapeHtml(input.inviterName)}</strong> invited you to join <strong>${escapeHtml(input.agencyName)}</strong> on Traos by DigolTech.</p><p>Accept the invitation, choose a secure password, and start coordinating bookings and travel operations with your team.</p>${emailButton("Accept invitation", input.invitationUrl)}<p style="font-size:12px;color:#647780">Your invitation expires in 7 days. Your access is determined by your agency administrator.</p>`,
+      `<p>Hi ${escapeHtml(input.firstName)}, <strong>${escapeHtml(input.inviterName)}</strong> invited you to join <strong>${escapeHtml(input.agencyName)}</strong> on AOne by DigolTech.</p><p>Accept the invitation, choose a secure password, and start coordinating bookings and travel operations with your team.</p>${emailButton("Accept invitation", input.invitationUrl)}<p style="font-size:12px;color:#647780">Your invitation expires in 7 days. Your access is determined by your agency administrator.</p>`,
       {
         eyebrow: "TEAM INVITATION",
         footer:

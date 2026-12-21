@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import {
+  getAgents,
   getBranch,
   getBuses,
   getTrips,
@@ -25,6 +26,16 @@ import {
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
 import { Translate } from "../../../../../src/i18n/Translate";
 import "../../../../../src/styles/branches-hub.css";
+
+type BranchMember = {
+  id: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  status?: string | null;
+  role?: { name?: string | null; code?: string | null } | string | null;
+};
 
 type BranchProfile = Branch & {
   email?: string | null;
@@ -44,6 +55,7 @@ export default function BranchProfilePage() {
   const [branch, setBranch] = useState<BranchProfile | null>(null);
   const [buses, setBuses] = useState<Bus[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [members, setMembers] = useState<BranchMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -55,13 +67,24 @@ export default function BranchProfilePage() {
       getTrips({ branchId: id, limit: "5" }),
     ]).then(([branchResult, busResult, tripResult]) => {
       if (!active) return;
-      if (branchResult.status === "fulfilled") setBranch(branchResult.value);
-      else
+      if (branchResult.status === "fulfilled") {
+        setBranch(branchResult.value);
+        const agencyId = branchResult.value.agencyId || "default";
+        void getAgents(agencyId, "", "", id)
+          .then((list) => {
+            if (!active) return;
+            setMembers(Array.isArray(list) ? (list as BranchMember[]) : []);
+          })
+          .catch(() => {
+            // Keep count fallback when team listing is unavailable
+          });
+      } else {
         setError(
           branchResult.reason instanceof Error
             ? branchResult.reason.message
             : "Unable to load branch",
         );
+      }
       if (busResult.status === "fulfilled") setBuses(busResult.value.data);
       if (tripResult.status === "fulfilled") setTrips(tripResult.value.data);
       setLoading(false);
@@ -195,7 +218,9 @@ export default function BranchProfilePage() {
 
             <article className="branch-detail-card">
               <div className="branch-detail-card-head">
-                <h2>Branch team</h2>
+                <h2>
+                  Branch team ({members.length || branch._count?.users || 0})
+                </h2>
                 <Link
                   href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
                   className="branch-detail-link"
@@ -203,22 +228,58 @@ export default function BranchProfilePage() {
                   View all <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
-              <p className="branch-detail-card-sub">
-                View staff members and roles assigned to this branch.
-              </p>
-              <Link
-                href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
-                className="branch-detail-item"
-              >
-                <span className="branch-detail-item-icon">
-                  <Users size={16} aria-hidden="true" />
-                </span>
-                <span className="branch-detail-item-copy">
-                  <strong>{branch._count?.users ?? 0} team members</strong>
-                  <small>Manage branch staff &amp; permissions</small>
-                </span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
+              {members.length > 0 ? (
+                <div className="branch-detail-items">
+                  {members.map((member) => {
+                    const name =
+                      `${member.firstName ?? ""} ${member.lastName ?? ""}`.trim() ||
+                      member.email ||
+                      "Team member";
+                    const roleLabel =
+                      typeof member.role === "string"
+                        ? member.role
+                        : member.role?.name || member.role?.code || "";
+                    const meta = [roleLabel, member.email, member.phone]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <Link
+                        key={member.id}
+                        href={`/dashboard/team/${encodeURIComponent(member.id)}`}
+                        className="branch-detail-item"
+                      >
+                        <span className="branch-detail-item-icon">
+                          <Users size={16} aria-hidden="true" />
+                        </span>
+                        <span className="branch-detail-item-copy">
+                          <strong>{name}</strong>
+                          <small>{meta || "Branch staff"}</small>
+                        </span>
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  <p className="branch-detail-card-sub">
+                    View staff members and roles assigned to this branch.
+                  </p>
+                  <Link
+                    href={`/dashboard/team?agencyId=${branch.agencyId}&branchId=${id}`}
+                    className="branch-detail-item"
+                  >
+                    <span className="branch-detail-item-icon">
+                      <Users size={16} aria-hidden="true" />
+                    </span>
+                    <span className="branch-detail-item-copy">
+                      <strong>{branch._count?.users ?? 0} team members</strong>
+                      <small>Manage branch staff &amp; permissions</small>
+                    </span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </>
+              )}
             </article>
 
             <article className="branch-detail-card">

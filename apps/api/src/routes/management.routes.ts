@@ -157,7 +157,7 @@ managementRouter.get(
 managementRouter.post(
   "/agencies/:agencyId/agents",
   authenticate,
-  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN"),
   requirePermission("agent:create"),
   requireTenantAccess((request) => ({
     agencyId: passId(request.params.agencyId),
@@ -167,14 +167,14 @@ managementRouter.post(
 managementRouter.patch(
   "/agents/:id",
   authenticate,
-  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN"),
   requirePermission("agent:update"),
   updateAgentController,
 );
 managementRouter.delete(
   "/agents/:id",
   authenticate,
-  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"),
+  requireRole("ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN", "BRANCH_ADMIN"),
   requirePermission("agent:delete"),
   deleteAgentController,
 );

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { useConfirmation } from "../../ui/ConfirmationModal";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   getAgency,
   getAgents,
@@ -112,7 +113,7 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
     }
   }
 
-  if (loading) return <div className="platform-loading">Loading agency…</div>;
+  if (loading) return <RecordSkeleton />;
   if (!agency)
     return (
       <>
@@ -273,7 +274,12 @@ export function PlatformAgencyDetail({ agencyId }: { agencyId: string }) {
           <span className="platform-readonly-chip">Read only</span>
         </div>
         {members.length ? (
-          <div className="platform-table-wrap" role="region" aria-label="Agency team table" tabIndex={0}>
+          <div
+            className="platform-table-wrap"
+            role="region"
+            aria-label="Agency team table"
+            tabIndex={0}
+          >
             <SortableTable className="platform-table">
               <thead>
                 <tr>

@@ -36,8 +36,11 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
@@ -51,7 +54,6 @@ const PAGE_SIZE = 15;
 export function RoutesHubView() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches, employees } = useAgencyBranchesAndEmployees();
 
@@ -330,42 +332,6 @@ export function RoutesHubView() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: Route[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getRoutes({
-          page: String(nextPage),
-          limit: "50",
-          search: search.trim() || undefined,
-          status: statusFilter || undefined,
-          branchId: branchFilter || undefined,
-          employee: employeeFilter || undefined,
-          sortBy: sort.id,
-          sortDirection: sort.direction,
-        });
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export routes",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -387,12 +353,28 @@ export function RoutesHubView() {
     if (selectedRecords.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
+    const skipped: string[] = [];
+    const deletedIds: string[] = [];
     try {
       for (const item of selectedRecords) {
-        const preview = await getDeletionPreview("routes", item.id);
-        await deleteTransportRecord("routes", item.id, preview.version);
+        try {
+          const preview = await getDeletionPreview("routes", item.id);
+          if (preview.mode === "blocked") {
+            skipped.push(routeDisplayLabel(item));
+            continue;
+          }
+          await deleteTransportRecord("routes", item.id, preview.version);
+          deletedIds.push(item.id);
+        } catch {
+          skipped.push(routeDisplayLabel(item));
+        }
       }
-      setSelectedIds([]);
+      setSelectedIds((prev) => prev.filter((id) => !deletedIds.includes(id)));
+      if (skipped.length > 0) {
+        setError(
+          `Skipped ${skipped.length} linked route(s): ${skipped.join(", ")}.`,
+        );
+      }
       await loadRoutes();
     } catch (cause) {
       setError(
@@ -403,32 +385,6 @@ export function RoutesHubView() {
       await loadRoutes();
     } finally {
       setConfirmBulkOpen(false);
-      setBulkDeleting(false);
-    }
-  }
-
-  async function handleDeleteSingleRoute(route: Route) {
-    if (bulkDeleting) return;
-    const label = routeDisplayLabel(route);
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: label,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
-    setBulkDeleting(true);
-    setError("");
-    try {
-      const preview = await getDeletionPreview("routes", route.id);
-      await deleteTransportRecord("routes", route.id, preview.version);
-      setSelectedIds((prev) => prev.filter((id) => id !== route.id));
-      await loadRoutes();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to remove route",
-      );
-    } finally {
       setBulkDeleting(false);
     }
   }
@@ -454,7 +410,7 @@ export function RoutesHubView() {
         </div>
 
         {canManageRoutes && (
-          <Link href="/dashboard/routes/new" className="routes-primary-pill">
+          <Link href="/dashboard/routes/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New route")}</span>
           </Link>
@@ -493,7 +449,7 @@ export function RoutesHubView() {
         <div className="routes-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -501,36 +457,55 @@ export function RoutesHubView() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
-          {downloadMenuOpen && (
-            <div className="routes-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Routes"
+            fileName="routes"
+            rows={rows}
+            selectedRows={rows.filter((r) => selectedIds.includes(r.id))}
+            columns={[
+              {
+                id: "route",
+                label: "Route",
+                value: (r) => routeDisplayLabel(r),
+              },
+              {
+                id: "distance",
+                label: "Distance",
+                value: (r) => {
+                  const meta = parseRouteMeta(r.description);
+                  return meta.distanceKm ? `${meta.distanceKm} km` : "—";
+                },
+              },
+              {
+                id: "duration",
+                label: "Duration",
+                value: (r) => {
+                  const meta = parseRouteMeta(r.description);
+                  return meta.durationHours
+                    ? `${meta.durationHours} hours`
+                    : "—";
+                },
+              },
+              {
+                id: "stops",
+                label: "Stops",
+                value: (r) => String(r._count?.stops ?? 0),
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (r) => (r.status === "ACTIVE" ? "Active" : "Inactive"),
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -778,10 +753,7 @@ export function RoutesHubView() {
             }}
           />
         ) : loading ? (
-          <div className="routes-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="routes-empty">
             <MapPin size={24} aria-hidden="true" />
@@ -940,7 +912,7 @@ export function RoutesHubView() {
                               canManageRoutes && (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === route.id}
                                   onClick={async () => {
                                     setRestoringId(route.id);
@@ -987,18 +959,14 @@ export function RoutesHubView() {
                                   </Link>
                                 )}
                                 {canManageRoutes && (
-                                  <button
-                                    type="button"
-                                    className="icon-action-btn is-danger"
-                                    disabled={bulkDeleting}
-                                    title={t("Delete")}
-                                    aria-label={`${t("Delete")} ${label}`}
-                                    onClick={() =>
-                                      void handleDeleteSingleRoute(route)
-                                    }
-                                  >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                  </button>
+                                  <DeleteRecordButton
+                                    resource="routes"
+                                    id={route.id}
+                                    triggerClassName="icon-action-btn is-danger"
+                                    triggerAriaLabel={`${t("Delete")} ${label}`}
+                                    triggerIconOnly
+                                    onDeleted={loadRoutes}
+                                  />
                                 )}
                               </>
                             )}
@@ -1084,48 +1052,17 @@ export function RoutesHubView() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="routes-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-route-delete-title"
-        >
-          <div className="routes-delete-dialog">
-            <div className="routes-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-route-delete-title">{t("Remove selected?")}</h3>
-              <p>
-                {t(
-                  "Trips and bookings stay intact. Unused records are removed or archived safely.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="routes-delete-actions">
-              <button
-                type="button"
-                className="routes-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="routes-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected routes?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="route"
+        message="Tours and bookings stay intact. Unused routes are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
     </div>
   );
 }

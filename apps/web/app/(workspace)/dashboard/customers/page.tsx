@@ -1,4 +1,6 @@
 "use client";
+import { TableSkeleton } from "../../../../src/ui/Skeleton";
+import { TableExportModal } from "../../../../src/ui/TableExportModal";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -40,7 +42,7 @@ import {
 } from "../../../../src/i18n/LocaleProvider";
 import { useAgencyBranchesAndEmployees } from "../../../../src/ui/useAgencyBranchesAndEmployees";
 import { CustomSelect } from "../../../../src/ui/CustomSelect";
-import { useConfirmation } from "../../../../src/ui/ConfirmationModal";
+import { UnifiedDeleteModal } from "../../../../src/ui/UnifiedDeleteModal";
 import { WhatsAppIcon } from "../../../../src/ui/WhatsAppIcon";
 import { RecordOwnershipCell } from "../../../../src/ui/RecordOwnershipCell";
 import {
@@ -71,7 +73,6 @@ const PAGE_SIZE = 15;
 export default function CustomersPage() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
   const { user } = useAuth();
 
   const [rows, setRows] = useState<CustomerRecord[]>([]);
@@ -110,6 +111,7 @@ export default function CustomersPage() {
   const [selectedMenuOpen, setSelectedMenuOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CustomerRecord | null>(null);
 
   const downloadRef = useRef<HTMLDivElement>(null);
   const selectedDownloadRef = useRef<HTMLDivElement>(null);
@@ -313,44 +315,6 @@ export default function CustomersPage() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: CustomerRecord[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getCustomers({
-          search: search.trim() || undefined,
-          page: nextPage,
-          limit: 50,
-          sortBy: sort.id,
-          sortDirection: sort.direction,
-          type: typeFilter || undefined,
-          city: cityFilter || undefined,
-          leadStatus: leadFilter || undefined,
-          branch: branchFilter || undefined,
-          employee: employeeFilter || undefined,
-        });
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export customers",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -389,25 +353,20 @@ export default function CustomersPage() {
     }
   }
 
-  async function handleDeleteSingleCustomer(customer: CustomerRecord) {
-    if (bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove this customer?"),
-      description: fullNameOf(customer) || customer.phone || "",
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+  async function confirmDeleteSingleCustomer() {
+    if (!deleteTarget || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
-      await deleteCustomer(customer.id);
-      setSelectedIds((prev) => prev.filter((id) => id !== customer.id));
+      await deleteCustomer(deleteTarget.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      setDeleteTarget(null);
       await loadCustomers();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to remove customer",
       );
+      setDeleteTarget(null);
     } finally {
       setBulkDeleting(false);
     }
@@ -434,10 +393,7 @@ export default function CustomersPage() {
         </div>
 
         {canManage && (
-          <Link
-            href="/dashboard/customers/new"
-            className="customers-primary-btn"
-          >
+          <Link href="/dashboard/customers/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New customer")}</span>
           </Link>
@@ -476,7 +432,7 @@ export default function CustomersPage() {
         <div className="customers-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -484,36 +440,71 @@ export default function CustomersPage() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
-          {downloadMenuOpen && (
-            <div className="customers-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Customers"
+            fileName="customers"
+            rows={rows}
+            totalRecords={total}
+            selectedRows={selectedRecords}
+            fetchAllRows={async () => {
+              const collected: CustomerRecord[] = [];
+              let nextPage = 1;
+              let totalPagesToFetch: number;
+              do {
+                const res = await getCustomers({
+                  search: search.trim() || undefined,
+                  page: nextPage,
+                  limit: 50,
+                  sortBy: sort.id,
+                  sortDirection: sort.direction,
+                  type: typeFilter || undefined,
+                  city: cityFilter || undefined,
+                  leadStatus: leadFilter || undefined,
+                  branch: branchFilter || undefined,
+                  employee: employeeFilter || undefined,
+                });
+                collected.push(...res.data);
+                totalPagesToFetch = res.meta.totalPages;
+                nextPage += 1;
+              } while (nextPage <= totalPagesToFetch && nextPage <= 20);
+              return collected;
+            }}
+            columns={[
+              { id: "name", label: "Name", value: (r) => fullNameOf(r) },
+              {
+                id: "type",
+                label: "Type",
+                value: (r) =>
+                  r.customerType === "COMPANY" ? "Company" : "Individual",
+              },
+              { id: "phone", label: "Phone", value: (r) => r.phone },
+              { id: "email", label: "Email", value: (r) => r.email ?? "" },
+              {
+                id: "city",
+                label: "City / Address",
+                value: (r) => r.city ?? r.address ?? "",
+              },
+              {
+                id: "bookings",
+                label: "Bookings",
+                value: (r) => String(r.bookings),
+              },
+              {
+                id: "totalAmount",
+                label: "Total amount",
+                value: (r) => String(r.totalSpent ?? 0),
+              },
+              { id: "gst", label: "GST", value: (r) => r.gstNumber ?? "" },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -743,10 +734,7 @@ export default function CustomersPage() {
             }}
           />
         ) : loading ? (
-          <div className="customers-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : rows.length === 0 ? (
           <div className="customers-empty">
             <Users size={24} aria-hidden="true" />
@@ -948,7 +936,7 @@ export default function CustomersPage() {
                               (customer.deletedAt ? (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === customer.id}
                                   onClick={async () => {
                                     setRestoringId(customer.id);
@@ -977,9 +965,7 @@ export default function CustomersPage() {
                                   disabled={bulkDeleting}
                                   title={t("Delete")}
                                   aria-label={`${t("Delete")} ${name}`}
-                                  onClick={() =>
-                                    void handleDeleteSingleCustomer(customer)
-                                  }
+                                  onClick={() => setDeleteTarget(customer)}
                                 >
                                   <Trash2 size={15} aria-hidden="true" />
                                 </button>
@@ -1071,48 +1057,33 @@ export default function CustomersPage() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="customer-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-remove-title"
-        >
-          <div className="customer-delete-dialog">
-            <div className="customer-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-remove-title">{t("Remove this customer?")}</h3>
-              <p>
-                {t(
-                  "Booking records will stay intact. Only removed from customer list.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="customer-delete-actions">
-              <button
-                type="button"
-                className="customer-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="customer-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected customers?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="customer"
+        message="Booking records will stay intact. Only removed from customer list."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
+
+      <UnifiedDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete customer?"
+        name={
+          deleteTarget
+            ? fullNameOf(deleteTarget) || deleteTarget.phone || ""
+            : ""
+        }
+        kind="customer"
+        message="Booking records will stay intact. Only removed from customer list."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmDeleteSingleCustomer()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

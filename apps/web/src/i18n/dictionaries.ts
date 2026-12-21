@@ -169,10 +169,10 @@ export const translations = {
     hi: "यह ठिकाना नक्शे पर नहीं है।",
     gu: "આ સ્થાન નકશામાં નથી.",
   },
-  "The page may have moved, or the address may be incorrect. Let's get you back to the Traos home page.":
+  "The page may have moved, or the address may be incorrect. Let's get you back to the AOne home page.":
     {
-      hi: "यह पृष्ठ दूसरी जगह चला गया हो सकता है या पता गलत हो सकता है। आइए आपको Traos के मुख्य पृष्ठ पर वापस ले चलें।",
-      gu: "આ પાનું ખસેડાયું હોઈ શકે છે અથવા સરનામું ખોટું હોઈ શકે છે. ચાલો તમને Traosના મુખ્ય પાનાં પર પાછા લઈ જઈએ.",
+      hi: "यह पृष्ठ दूसरी जगह चला गया हो सकता है या पता गलत हो सकता है। आइए आपको AOne के मुख्य पृष्ठ पर वापस ले चलें।",
+      gu: "આ પાનું ખસેડાયું હોઈ શકે છે અથવા સરનામું ખોટું હોઈ શકે છે. ચાલો તમને AOneના મુખ્ય પાનાં પર પાછા લઈ જઈએ.",
     },
   "Back to home": { hi: "मुख्य पृष्ठ पर लौटें", gu: "મુખ્ય પાનાં પર પાછા જાઓ" },
   "Returning home in": {
@@ -187,10 +187,10 @@ export const translations = {
     hi: "अंतिम अपडेट 6 नवंबर 2026",
     gu: "છેલ્લે અપડેટ 6 નવેમ્બર 2026",
   },
-  "DigolTech provides Traos. For questions about how your information is handled, please":
+  "DigolTech provides AOne. For questions about how your information is handled, please":
     {
-      hi: "डिगोलटेक Traos उपलब्ध कराता है। आपकी जानकारी कैसे संभाली जाती है, इससे जुड़े सवालों के लिए कृपया",
-      gu: "ડિગોલટેક Traos પ્રદાન કરે છે. તમારી માહિતી કેવી રીતે સંભાળવામાં આવે છે તે અંગેના પ્રશ્નો માટે કૃપા કરીને",
+      hi: "डिगोलटेक AOne उपलब्ध कराता है। आपकी जानकारी कैसे संभाली जाती है, इससे जुड़े सवालों के लिए कृपया",
+      gu: "ડિગોલટેક AOne પ્રદાન કરે છે. તમારી માહિતી કેવી રીતે સંભાળવામાં આવે છે તે અંગેના પ્રશ્નો માટે કૃપા કરીને",
     },
   "We use service providers for hosting, database storage, transactional email and subscription payments. Messaging providers receive contact details when an agency uses a configured SMS or WhatsApp feature. Authorized agency staff can access information for their agency according to their permissions. Contact us for current provider and data location details.":
     {
@@ -721,17 +721,17 @@ export const translations = {
     gu: "આ સત્ર માટે પસંદગી લાગુ કરી. બ્રાઉઝર સંગ્રહ ઉપલબ્ધ નથી.",
   },
   Language: { hi: "भाषा", gu: "ભાષા" },
-  "Traos by DigolTech home": {
-    hi: "Traos by DigolTech होम",
-    gu: "Traos by DigolTech હોમ",
+  "AOne by DigolTech home": {
+    hi: "AOne by DigolTech होम",
+    gu: "AOne by DigolTech હોમ",
   },
   "Main navigation": { hi: "मुख्य नेविगेशन", gu: "મુખ્ય નેવિગેશન" },
   "Account navigation": { hi: "खाता नेविगेशन", gu: "ખાતા નેવિગેશન" },
   "Page navigation": { hi: "पृष्ठ नेविगेशन", gu: "પૃષ્ઠ નેવિગેશન" },
-  "Keep your routes, seats, team, and bookings moving together with Traos by DigolTech.":
+  "Keep your routes, seats, team, and bookings moving together with AOne by DigolTech.":
     {
-      hi: "Traos by DigolTech के साथ अपने मार्ग, सीटें, टीम और बुकिंग एक साथ सँभालें।",
-      gu: "Traos by DigolTech સાથે તમારા રૂટ, બેઠકો, ટીમ અને બુકિંગને એકસાથે સંચાલિત કરો.",
+      hi: "AOne by DigolTech के साथ अपने मार्ग, सीटें, टीम और बुकिंग एक साथ सँभालें।",
+      gu: "AOne by DigolTech સાથે તમારા રૂટ, બેઠકો, ટીમ અને બુકિંગને એકસાથે સંચાલિત કરો.",
     },
   Explore: { hi: "देखें", gu: "જુઓ" },
   Information: { hi: "जानकारी", gu: "માહિતી" },
@@ -786,9 +786,9 @@ export const translations = {
     hi: "यह लिंक उपलब्ध नहीं है।",
     gu: "આ લિંક ઉપલબ્ધ નથી.",
   },
-  "Thanks for joining. Watch your inbox for Traos by DigolTech updates.": {
-    hi: "जुड़ने के लिए धन्यवाद। Traos by DigolTech की खबरों के लिए अपना इनबॉक्स देखें।",
-    gu: "જોડાવા બદલ આભાર. Traos by DigolTechના સમાચાર માટે તમારું ઇનબૉક્સ તપાસો.",
+  "Thanks for joining. Watch your inbox for AOne by DigolTech updates.": {
+    hi: "जुड़ने के लिए धन्यवाद। AOne by DigolTech की खबरों के लिए अपना इनबॉक्स देखें।",
+    gu: "જોડાવા બદલ આભાર. AOne by DigolTechના સમાચાર માટે તમારું ઇનબૉક્સ તપાસો.",
   },
   "The link may be invalid. You can subscribe again from the home page.": {
     hi: "लिंक अमान्य हो सकता है। आप होम पेज से फिर सदस्यता ले सकते हैं।",
@@ -1004,9 +1004,9 @@ export const translations = {
   "Need help?": { hi: "मदद चाहिए?", gu: "મદદ જોઈએ છે?" },
   "Forgot password?": { hi: "पासवर्ड भूल गए?", gu: "પાસવર્ડ ભૂલી ગયા?" },
   "WELCOME BACK": { hi: "वापसी पर स्वागत है", gu: "પાછા આવવા બદલ સ્વાગત છે" },
-  "Sign in to Traos by DigolTech": {
-    hi: "Traos by DigolTech में साइन इन करें",
-    gu: "Traos by DigolTechમાં સાઇન ઇન કરો",
+  "Sign in to AOne by DigolTech": {
+    hi: "AOne by DigolTech में साइन इन करें",
+    gu: "AOne by DigolTechમાં સાઇન ઇન કરો",
   },
   "Pick up where your team left off.": {
     hi: "अपनी टीम का काम वहीं से आगे बढ़ाएँ।",
@@ -1432,10 +1432,10 @@ export const translations = {
   Guides: { hi: "मार्गदर्शिकाएँ", gu: "માર્ગદર્શિકાઓ" },
   "Bus booking": { hi: "बस बुकिंग", gu: "બસ બુકિંગ" },
   "software.": { hi: "सॉफ़्टवेयर।", gu: "સોફ્ટવેર." },
-  "Traos by DigolTech is bus booking and travel agency management software for trip schedules, seat reservations, fleet, branch teams and financial records.":
+  "AOne by DigolTech is bus booking and travel agency management software for trip schedules, seat reservations, fleet, branch teams and financial records.":
     {
-      hi: "Traos by DigolTech बस बुकिंग और यात्रा एजेंसी प्रबंधन का सॉफ़्टवेयर है, जिसमें यात्रा समय-सारणी, सीट आरक्षण, वाहन, शाखा की टीम और वित्तीय रिकॉर्ड शामिल हैं।",
-      gu: "Traos by DigolTech બસ બુકિંગ અને ટ્રાવેલ એજન્સી સંચાલનનું સોફ્ટવેર છે, જેમાં ટ્રિપ સમયપત્રક, સીટ આરક્ષણ, વાહનો, શાખાની ટીમ અને નાણાકીય રેકોર્ડ સામેલ છે.",
+      hi: "AOne by DigolTech बस बुकिंग और यात्रा एजेंसी प्रबंधन का सॉफ़्टवेयर है, जिसमें यात्रा समय-सारणी, सीट आरक्षण, वाहन, शाखा की टीम और वित्तीय रिकॉर्ड शामिल हैं।",
+      gu: "AOne by DigolTech બસ બુકિંગ અને ટ્રાવેલ એજન્સી સંચાલનનું સોફ્ટવેર છે, જેમાં ટ્રિપ સમયપત્રક, સીટ આરક્ષણ, વાહનો, શાખાની ટીમ અને નાણાકીય રેકોર્ડ સામેલ છે.",
     },
   "Give agency owners, branch admins and employees their own operational view, with data scoped to their work.":
     {

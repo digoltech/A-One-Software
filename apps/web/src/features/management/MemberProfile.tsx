@@ -2,14 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Check,
-  LoaderCircle,
-  Pencil,
-  Shield,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Check, Pencil, Shield, X } from "lucide-react";
 import {
   activateAgent,
   deactivateAgent,
@@ -23,6 +16,7 @@ import {
 import { useAuth } from "../auth/components/AuthProvider";
 import { formatLocalizedDate } from "../../i18n/dictionaries";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   formatCompactTeamRupees,
   formatTeamPhoneDisplay,
@@ -146,10 +140,7 @@ export function MemberProfile({ id }: { id: string }) {
       )}
 
       {loading ? (
-        <div className="team-loading" role="status">
-          <LoaderCircle size={18} className="spin" aria-hidden="true" />
-          <span>{t("Loading…")}</span>
-        </div>
+        <RecordSkeleton />
       ) : (
         member && (
           <>

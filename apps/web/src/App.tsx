@@ -35,7 +35,6 @@ import {
   Ellipsis,
   PanelLeft,
   Settings,
-  Sun,
   UserRound,
   X,
 } from "lucide-react";
@@ -77,9 +76,9 @@ type NavItem = {
 };
 
 function HeaderSearch({ user }: { user: AuthUser | null }) {
+  const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<HeaderSearchItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -340,7 +339,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const [workspaceHeading, setWorkspaceHeading] =
     useState<WorkspaceHeading | null>(null);
   const pathname = usePathname();
-  const router = useRouter();
   const { user, logout, refreshUser } = useAuth();
   const resolvedAvatarUrl =
     isClient && user?.avatarUrl ? resolveAssetUrl(user.avatarUrl) : "";
@@ -834,9 +832,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   const active = isWorkspaceNavActive(pathname, destination);
                   return (
                     <Link
-                      prefetch={false}
-                      onMouseEnter={() => router.prefetch(destination)}
-                      onFocus={() => router.prefetch(destination)}
+                      prefetch={true}
                       key={item.path}
                       data-walkthrough-link={item.path.split("/").at(-1)}
                       data-mobile-primary={
@@ -861,23 +857,29 @@ export function Shell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <nav className="sidebar-footer" aria-label={t("Account navigation")}>
-            <Link
-              href="/dashboard/settings"
-              data-walkthrough-link="settings"
-              className={cn(
-                "nav-item",
-                pathname.startsWith("/dashboard/settings") && "nav-item-active",
-              )}
-              title={sidebarCollapsed ? t("Settings") : t("Settings")}
-              aria-label={t("Settings")}
-              aria-current={
-                pathname.startsWith("/dashboard/settings") ? "page" : undefined
-              }
-              onClick={() => setMobileOpen(false)}
-            >
-              <Sun size={18} aria-hidden="true" />
-              <span>{t("Settings")}</span>
-            </Link>
+            {user?.role !== "AGENT" && (
+              <Link
+                prefetch={true}
+                href="/dashboard/settings"
+                data-walkthrough-link="settings"
+                className={cn(
+                  "nav-item",
+                  pathname.startsWith("/dashboard/settings") &&
+                    "nav-item-active",
+                )}
+                title={sidebarCollapsed ? t("Settings") : t("Settings")}
+                aria-label={t("Settings")}
+                aria-current={
+                  pathname.startsWith("/dashboard/settings")
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => setMobileOpen(false)}
+              >
+                <Settings size={18} aria-hidden="true" />
+                <span>{t("Settings")}</span>
+              </Link>
+            )}
             <Link
               href="/dashboard/profile"
               className={cn(
@@ -1085,17 +1087,19 @@ export function Shell({ children }: { children: ReactNode }) {
                         {user.roleName ?? user.role.replaceAll("_", " ")}
                       </span>
                     </div>
+                    <ThemeMenu />
                     <div className="profile-dropdown-language">
                       <span>{t("Language")}</span>
                       <LanguageSelector />
                     </div>
-                    <ThemeMenu />
                     <Link href="/dashboard/profile">
                       <UserRound size={16} /> {t("My profile")}
                     </Link>
-                    <Link href="/dashboard/settings">
-                      <Settings size={16} /> {t("Settings")}
-                    </Link>
+                    {user?.role !== "AGENT" && (
+                      <Link href="/dashboard/settings">
+                        <Settings size={16} /> {t("Settings")}
+                      </Link>
+                    )}
                     <button type="button" onClick={openLogout}>
                       <LogOut size={15} /> {t("Log out")}
                     </button>

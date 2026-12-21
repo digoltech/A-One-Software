@@ -14,10 +14,13 @@ export async function GET(request: Request) {
   const numeric = /^\d+$/.test(query);
   if (!stateOnly && /^[1-9]\d{5}$/.test(query)) {
     try {
-      const response = await fetch(`https://api.postalpincode.in/pincode/${query}`, {
-        signal: AbortSignal.timeout(3000),
-        next: { revalidate: 86400 },
-      });
+      const response = await fetch(
+        `https://api.postalpincode.in/pincode/${query}`,
+        {
+          signal: AbortSignal.timeout(3000),
+          next: { revalidate: 86400 },
+        },
+      );
       if (!response.ok) throw new Error("Location lookup unavailable");
       locations = postalLocations(await response.json());
     } catch {
@@ -34,19 +37,38 @@ export async function GET(request: Request) {
       const response = await fetch(photonUrl, {
         signal: AbortSignal.timeout(2500),
         next: { revalidate: 86400 },
-        headers: { "User-Agent": "Traos location search (https://traos.digoltech.com)" },
+        headers: {
+          "User-Agent": "AOne location search (https://aone.digoltech.com)",
+        },
       });
       if (!response.ok) throw new Error("Photon search unavailable");
       const remote = photonLocations(await response.json());
       usesOpenStreetMap = remote.length > 0;
-      const seen = new Set(locations.map((location) => `${location.city.toLowerCase()}:${location.state.toLowerCase()}`));
-      locations = [...locations, ...remote.filter((location) => !seen.has(`${location.city.toLowerCase()}:${location.state.toLowerCase()}`))].slice(0, 12);
+      const seen = new Set(
+        locations.map(
+          (location) =>
+            `${location.city.toLowerCase()}:${location.state.toLowerCase()}`,
+        ),
+      );
+      locations = [
+        ...locations,
+        ...remote.filter(
+          (location) =>
+            !seen.has(
+              `${location.city.toLowerCase()}:${location.state.toLowerCase()}`,
+            ),
+        ),
+      ].slice(0, 12);
       if (!locations.length && !/^[1-9]\d{5}$/.test(query)) {
-        const postalResponse = await fetch(`https://api.postalpincode.in/postoffice/${encodeURIComponent(query)}`, {
-          signal: AbortSignal.timeout(3000),
-          next: { revalidate: 86400 },
-        });
-        if (postalResponse.ok) locations = postalLocations(await postalResponse.json());
+        const postalResponse = await fetch(
+          `https://api.postalpincode.in/postoffice/${encodeURIComponent(query)}`,
+          {
+            signal: AbortSignal.timeout(3000),
+            next: { revalidate: 86400 },
+          },
+        );
+        if (postalResponse.ok)
+          locations = postalLocations(await postalResponse.json());
       }
     } catch {
       unavailable = true;
@@ -56,16 +78,22 @@ export async function GET(request: Request) {
     {
       cities: [
         ...new Set(
-          locations.slice(0, 12).map((location) => location.city || location.state),
+          locations
+            .slice(0, 12)
+            .map((location) => location.city || location.state),
         ),
       ],
       locations: locations.slice(0, 12),
-      attribution: usesOpenStreetMap ? "© OpenStreetMap contributors" : undefined,
+      attribution: usesOpenStreetMap
+        ? "© OpenStreetMap contributors"
+        : undefined,
       unavailable,
     },
     {
       headers: {
-        "Cache-Control": unavailable ? "no-store" : "public, max-age=600, stale-while-revalidate=86400",
+        "Cache-Control": unavailable
+          ? "no-store"
+          : "public, max-age=600, stale-while-revalidate=86400",
       },
     },
   );

@@ -25,6 +25,7 @@ import {
   type CustomerStats,
 } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
+import { SkeletonCards } from "../../ui/Skeleton";
 import "../../styles/record-ownership.css";
 import "../../styles/customer-detail.css";
 
@@ -345,13 +346,7 @@ export function CustomerStatsTab({ id }: { id: string }) {
       </p>
     );
 
-  if (!stats)
-    return (
-      <div className="customer-chart-empty">
-        <Clock size={28} className="animate-spin text-slate-400" />
-        <p>{t("Loading statistics…")}</p>
-      </div>
-    );
+  if (!stats) return <SkeletonCards count={3} />;
 
   const maxMonth = Math.max(1, ...stats.monthly.map((item) => item.bookings));
   const statusTotal = stats.status.confirmed + stats.status.cancelled;

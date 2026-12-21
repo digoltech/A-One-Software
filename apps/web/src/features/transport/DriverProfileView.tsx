@@ -1,15 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  BusFront,
-  LoaderCircle,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, BusFront, Pencil, Trash2 } from "lucide-react";
 import {
   deleteTransportRecord,
   getDeletionPreview,
@@ -22,6 +17,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import { formatLocalizedDate } from "../../i18n/dictionaries";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { driverFullName, formatFleetPhone } from "./fleet-formatters";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import "../../styles/fleet-hub.css";
 
 export function DriverProfileView({ id }: { id: string }) {
@@ -144,10 +140,7 @@ export function DriverProfileView({ id }: { id: string }) {
       )}
 
       {loading ? (
-        <div className="fleet-loading" role="status">
-          <LoaderCircle size={18} className="spin" aria-hidden="true" />
-          <span>{t("Loading…")}</span>
-        </div>
+        <RecordSkeleton />
       ) : (
         driver && (
           <div className="fleet-detail-grid">
@@ -245,48 +238,17 @@ export function DriverProfileView({ id }: { id: string }) {
         )
       )}
 
-      {confirmOpen && driver && (
-        <div
-          className="fleet-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="remove-driver-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !deleting) {
-              setConfirmOpen(false);
-            }
-          }}
-        >
-          <div className="fleet-delete-dialog">
-            <div className="fleet-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="remove-driver-title">{t("Remove this driver?")}</h3>
-              <p>{fullName || driver.licenseNumber}</p>
-            </div>
-            <div className="fleet-delete-actions">
-              <button
-                type="button"
-                className="fleet-delete-confirm-btn"
-                disabled={deleting}
-                onClick={() => void confirmRemoveDriver()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{deleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="fleet-delete-keep-btn"
-                disabled={deleting}
-                onClick={() => setConfirmOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmOpen && Boolean(driver)}
+        title="Delete driver?"
+        name={fullName || driver?.licenseNumber}
+        kind="driver"
+        message="Tours and bookings stay intact. Unused drivers are removed safely."
+        confirmLabel="Delete"
+        busy={deleting}
+        onConfirm={() => void confirmRemoveDriver()}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }

@@ -31,8 +31,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  LoaderCircle,
+  Eye,
   MapPin,
+  Pencil,
   Plus,
   Save,
   Search,
@@ -54,7 +55,8 @@ import {
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { SectionHeader } from "../../ui/SectionHeader";
-import { RecordSkeleton } from "../../ui/Skeleton";
+import { RecordSkeleton, TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import "../../styles/experience.css";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
@@ -728,52 +730,7 @@ export function TripPage({
     setVisibility("active");
     setPage(1);
   }
-  async function handleExport(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const rows = await fetchAllPages((nextPage) =>
-        getTrips({
-          page: String(nextPage),
-          limit: "100",
-          search,
-          status,
-          period: period || undefined,
-          travelDate: travelDateFilter,
-          routeId: routeFilter,
-          visibility,
-          ...(branchFilter ? { branchId: branchFilter } : {}),
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        }),
-      );
-      await downloadTable(
-        "Tour-Packages",
-        [
-          { header: "Code", values: rows.map((row) => row.tripCode) },
-          {
-            header: "Package",
-            values: rows.map((row) => tripPackageName(row)),
-          },
-          { header: "Route", values: rows.map((row) => tripRouteLabel(row)) },
-          {
-            header: "Date",
-            values: rows.map((row) =>
-              formatTripShortDate(row.travelDate, formattingLocale),
-            ),
-          },
-          { header: "Places", values: rows.map((row) => tripPlacesLabel(row)) },
-          {
-            header: "Status",
-            values: rows.map((row) => tripStatusBadge(row).label),
-          },
-        ],
-        format,
-        todayInIndia(),
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
+
   const content = (
     <>
       {open && can(editingId ? "update" : "create") && recordReady && (
@@ -1195,31 +1152,62 @@ export function TripPage({
                   <Translate text={exporting ? "Downloading…" : "Download"} />
                 </span>
               </button>
-              {downloadMenuOpen && (
-                <div className="trips-download-menu" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("csv")}
-                  >
-                    CSV (.csv)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("xlsx")}
-                  >
-                    Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("pdf")}
-                  >
-                    PDF (.pdf)
-                  </button>
-                </div>
-              )}
+              <TableExportModal
+                open={downloadMenuOpen}
+                title="Tour packages"
+                fileName={todayInIndia()}
+                rows={trips}
+                totalRecords={total}
+                selectedRows={trips.filter((row) =>
+                  selectedIds.includes(row.id),
+                )}
+                fetchAllRows={() =>
+                  fetchAllPages((nextPage) =>
+                    getTrips({
+                      page: String(nextPage),
+                      limit: "100",
+                      search,
+                      status,
+                      period: period || undefined,
+                      travelDate: travelDateFilter,
+                      routeId: routeFilter,
+                      visibility,
+                      ...(branchFilter ? { branchId: branchFilter } : {}),
+                      ...(employeeFilter ? { employee: employeeFilter } : {}),
+                    }),
+                  )
+                }
+                columns={[
+                  { id: "code", label: "Code", value: (row) => row.tripCode },
+                  {
+                    id: "package",
+                    label: "Package",
+                    value: (row) => tripPackageName(row),
+                  },
+                  {
+                    id: "route",
+                    label: "Route",
+                    value: (row) => tripRouteLabel(row),
+                  },
+                  {
+                    id: "date",
+                    label: "Date",
+                    value: (row) =>
+                      formatTripShortDate(row.travelDate, formattingLocale),
+                  },
+                  {
+                    id: "places",
+                    label: "Places",
+                    value: (row) => tripPlacesLabel(row),
+                  },
+                  {
+                    id: "status",
+                    label: "Status",
+                    value: (row) => tripStatusBadge(row).label,
+                  },
+                ]}
+                onClose={() => setDownloadMenuOpen(false)}
+              />
             </div>
           </div>
 
@@ -1476,10 +1464,7 @@ export function TripPage({
                 }}
               />
             ) : loading ? (
-              <div className="trips-loading" role="status">
-                <LoaderCircle size={18} className="spin" aria-hidden="true" />
-                <span>Loading tour packages…</span>
-              </div>
+              <TableSkeleton columns={6} rows={6} />
             ) : sortedTrips.length === 0 ? (
               <div className="trips-empty">
                 <MapPin size={24} aria-hidden="true" />
@@ -1638,8 +1623,8 @@ export function TripPage({
                             {renderSortIcon("status")}
                           </button>
                         </th>
-                        <th scope="col" className="is-right">
-                          <span className="sr-only">Actions</span>
+                        <th scope="col" style={{ textAlign: "center" }}>
+                          <Translate text="Actions" />
                         </th>
                       </tr>
                     </thead>
@@ -1665,19 +1650,13 @@ export function TripPage({
                               />
                             </td>
                             <td>
-                              {trip.deletedAt ? (
-                                <span className="trips-code-link">
-                                  {trip.tripCode}
-                                </span>
-                              ) : (
-                                <Link
-                                  prefetch={false}
-                                  href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
-                                  className="trips-code-link"
-                                >
-                                  {trip.tripCode}
-                                </Link>
-                              )}
+                              <Link
+                                prefetch={false}
+                                href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
+                                className="trips-code-link"
+                              >
+                                {trip.tripCode}
+                              </Link>
                             </td>
                             <td className="trips-cell-package">
                               <div>{tripPackageName(trip)}</div>
@@ -1711,60 +1690,103 @@ export function TripPage({
                               />
                             </td>
                             <td>
-                              <span className={cn("trip-pill", pill.tone)}>
-                                {pill.label}
-                              </span>
+                              <div className="trip-status-stack">
+                                <span className={cn("trip-pill", pill.tone)}>
+                                  {pill.label}
+                                </span>
+                                {trip.deletedAt && (
+                                  <div className="trip-deleted-meta">
+                                    <small>
+                                      Deleted{" "}
+                                      {new Date(
+                                        trip.deletedAt,
+                                      ).toLocaleDateString()}
+                                    </small>
+                                    {trip.purgeAt && (
+                                      <small>
+                                        Auto delete{" "}
+                                        {new Date(
+                                          trip.purgeAt,
+                                        ).toLocaleDateString()}
+                                      </small>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </td>
                             <td className="trips-cell-actions">
                               <div className="trips-row-actions">
                                 {trip.deletedAt ? (
-                                  can("cancel") && (
-                                    <RestoreRecordButton
-                                      deletedAt={trip.deletedAt}
-                                      purgeAt={trip.purgeAt}
-                                      onRestore={async () => {
-                                        await restoreTransportRecord(
-                                          "trips",
-                                          trip.id,
-                                        );
-                                        await load();
-                                      }}
-                                    />
-                                  )
+                                  <div
+                                    className="trips-icon-actions"
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 6,
+                                    }}
+                                  >
+                                    <Link
+                                      prefetch={false}
+                                      href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
+                                      className="trips-icon-btn"
+                                      aria-label={`View ${trip.tripCode}`}
+                                      title="View"
+                                    >
+                                      <Eye size={15} aria-hidden="true" />
+                                    </Link>
+                                    {can("cancel") && (
+                                      <RestoreRecordButton
+                                        onRestore={async () => {
+                                          await restoreTransportRecord(
+                                            "trips",
+                                            trip.id,
+                                          );
+                                          await load();
+                                        }}
+                                      />
+                                    )}
+                                  </div>
                                 ) : (
-                                  <div className="trips-row-actions-stack">
-                                    {(can("update") || can("cancel")) && (
-                                      <div className="trips-row-actions">
-                                        {can("update") && (
-                                          <Link
-                                            prefetch={false}
-                                            href={`/dashboard/tours/${encodeURIComponent(trip.id)}/edit`}
-                                            className="trips-action-pill"
-                                            aria-label={`Edit ${trip.tripCode}`}
-                                          >
-                                            Edit
-                                          </Link>
-                                        )}
-                                        {can("cancel") && (
-                                          <DeleteRecordButton
-                                            resource="trips"
-                                            id={trip.id}
-                                            triggerClassName="trips-action-pill is-danger"
-                                            triggerAriaLabel={`Delete ${trip.tripCode}`}
-                                            onDeleted={load}
-                                          />
-                                        )}
-                                      </div>
+                                  <div className="trips-icon-actions">
+                                    <Link
+                                      prefetch={false}
+                                      href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
+                                      className="trips-icon-btn"
+                                      aria-label={`View ${trip.tripCode}`}
+                                      title="View"
+                                    >
+                                      <Eye size={15} aria-hidden="true" />
+                                    </Link>
+                                    {can("update") && (
+                                      <Link
+                                        prefetch={false}
+                                        href={`/dashboard/tours/${encodeURIComponent(trip.id)}/edit`}
+                                        className="trips-icon-btn"
+                                        aria-label={`Edit ${trip.tripCode}`}
+                                        title="Edit"
+                                      >
+                                        <Pencil size={14} aria-hidden="true" />
+                                      </Link>
                                     )}
                                     <button
                                       type="button"
-                                      className="trips-action-pill is-whatsapp"
+                                      className="trips-icon-btn is-whatsapp"
                                       onClick={() => setShareTrip(trip)}
                                       aria-label={`Share ${trip.tripCode}`}
+                                      title="Share on WhatsApp"
                                     >
-                                      <WhatsAppIcon size={14} />
-                                      <span>Share</span>
+                                      <WhatsAppIcon size={15} />
                                     </button>
+                                    {can("cancel") && (
+                                      <DeleteRecordButton
+                                        resource="trips"
+                                        id={trip.id}
+                                        triggerClassName="trips-icon-btn is-danger"
+                                        triggerAriaLabel={`Delete ${trip.tripCode}`}
+                                        triggerIconOnly
+                                        onDeleted={load}
+                                      />
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -1792,19 +1814,13 @@ export function TripPage({
                           />
                           <div className="trips-mobile-card-body">
                             <div className="trips-mobile-top">
-                              {trip.deletedAt ? (
-                                <span className="trips-code-link">
-                                  {trip.tripCode}
-                                </span>
-                              ) : (
-                                <Link
-                                  prefetch={false}
-                                  href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
-                                  className="trips-code-link"
-                                >
-                                  {trip.tripCode}
-                                </Link>
-                              )}
+                              <Link
+                                prefetch={false}
+                                href={`/dashboard/tours/${encodeURIComponent(trip.id)}`}
+                                className="trips-code-link"
+                              >
+                                {trip.tripCode}
+                              </Link>
                             </div>
                             <div className="trips-mobile-kv">
                               <span>Package</span>

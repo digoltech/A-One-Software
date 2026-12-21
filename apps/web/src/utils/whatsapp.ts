@@ -89,7 +89,7 @@ export function formatBookingWhatsAppMessage(
   customOrigin?: string,
 ): string {
   const origin = customOrigin || getAppOrigin();
-  const agencyName = booking.agency?.name || "Traos Transport";
+  const agencyName = booking.agency?.name || "AOne Transport";
   const source = booking.trip.route.source;
   const destination = booking.trip.route.destination;
   const travelDate = formatDate(booking.trip.travelDate, "UTC");
@@ -138,11 +138,16 @@ export function formatBookingWhatsAppMessage(
     `\n💰 *Total Amount:* ${currencySymbol}${Number(booking.totalAmount).toLocaleString("en-IN")}`,
   );
 
-  // Ticket link
+  // Ticket link & Tour brochure link
   if (origin) {
     const ticketUrl = `${origin}/pub-ticket/pub-${booking.pnr}?share=true`;
     lines.push(`\n📄 *View & Download E-Ticket:*`);
     lines.push(ticketUrl);
+    if (booking.trip?.tripCode) {
+      const brochureUrl = `${origin}/pub-trip/pub-${encodeURIComponent(booking.trip.tripCode)}?share=true`;
+      lines.push(`\n🗺️ *Tour Brochure & Details:*`);
+      lines.push(brochureUrl);
+    }
   }
 
   lines.push(`\nHave a safe and pleasant journey! 🙏`);

@@ -129,14 +129,14 @@ export default function PublicTripSharePage({
 
   const tripCode = trip.tripCode || cleanTripCode;
   const isTour = true;
-  const agencyName = trip.agency?.name || "Traos Holidays & Transport";
+  const agencyName = trip.agency?.name || "AOne Holidays & Transport";
   const title = trip.route?.name || "Tour Package";
   const source = trip.route?.source || "Origin";
   const destination = trip.route?.destination || "Destination";
   const publicUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/pub-trip/pub-${tripCode}?share=true`
-      : `https://traos.in/pub-trip/pub-${tripCode}?share=true`;
+      : `https://aone.in/pub-trip/pub-${tripCode}?share=true`;
 
   const shareText = `🌟 *${title}*\n${agencyName}\n*Route:* ${source} ➔ ${destination}\n*Depart:* ${new Date(trip.travelDate).toLocaleDateString(locale)}${trip.returnDate ? ` · *Return:* ${new Date(trip.returnDate).toLocaleDateString(locale)}` : ""}\n*Starting Fare:* ₹${Number(trip.fare || 0).toLocaleString("en-IN")}\n*View Brochure & Itinerary:* ${publicUrl}`;
   const whatsappUrl = getWhatsAppShareUrl({ message: shareText });
@@ -189,7 +189,15 @@ export default function PublicTripSharePage({
       <div className="public-share-container">
         {/* Brand Bar */}
         <div className="public-brand-bar">
-          <div className="public-brand-title">
+          <div
+            className="public-brand-title"
+            style={{ display: "flex", alignItems: "center", gap: 10 }}
+          >
+            <img
+              src="/aone-logo.png"
+              alt="A-One Tourism"
+              style={{ height: 30, width: "auto", objectFit: "contain" }}
+            />
             <span>{agencyName}</span>
           </div>
           <span className="public-brand-badge">

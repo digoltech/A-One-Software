@@ -4,12 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Check,
   ChevronLeft,
   ChevronRight,
   Download,
   Eye,
-  LoaderCircle,
   RefreshCw,
   Search,
   Tag,
@@ -17,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Translate } from "../../i18n/Translate";
+import { TableSkeleton } from "../../ui/Skeleton";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -25,6 +24,7 @@ import { useModalFocus } from "../../ui/useModalFocus";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { randomUuid } from "../../ui/random-id";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
+import { PaymentMethodLogo } from "../booking/PaymentMethodLogo";
 import { useAuth } from "../auth/components/AuthProvider";
 import {
   getBranches,
@@ -205,6 +205,10 @@ export function CommissionWorkspace({
     "CASH" | "BANK_TRANSFER" | "CARD" | "UPI" | "OTHER"
   >("BANK_TRANSFER");
   const [reference, setReference] = useState("");
+  const [payoutDate, setPayoutDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [payoutNote, setPayoutNote] = useState("");
   const [preview, setPreview] = useState<CommissionPreview | null>(null);
   const [periodReport, setPeriodReport] = useState<CommissionReport | null>(
     null,
@@ -800,6 +804,14 @@ export function CommissionWorkspace({
     setSaving(true);
     setModalError("");
     try {
+      const referenceParts = [
+        reference.trim(),
+        payoutDate ? `Date: ${payoutDate}` : "",
+        payoutNote.trim() ? `Note: ${payoutNote.trim()}` : "",
+      ].filter(Boolean);
+      const combinedReference = referenceParts.length
+        ? referenceParts.join(" · ").slice(0, 200)
+        : undefined;
       const settled = await settleCommission({
         agencyId: selectedAgency,
         branchId: settlementScope.branchId || undefined,
@@ -812,7 +824,7 @@ export function CommissionWorkspace({
         value: Number(value),
         payoutAmount: amount,
         method,
-        reference: reference.trim() || undefined,
+        reference: combinedReference,
         idempotencyKey: keyRef.current,
       });
       const agent = scopeAgents.find((a) => a.id === settlementScope.agentId);
@@ -821,6 +833,8 @@ export function CommissionWorkspace({
         (agent ? `${agent.firstName} ${agent.lastName}`.trim() : "Partner");
       setOpenModal(false);
       setReference("");
+      setPayoutDate(new Date().toISOString().slice(0, 10));
+      setPayoutNote("");
       setRecordedSuccess({
         agentName: agentDisplayName,
         amount,
@@ -1443,12 +1457,7 @@ export function CommissionWorkspace({
 
       <div className="finance-table-card">
         {loading ? (
-          <div className="finance-loading-state" role="status">
-            <LoaderCircle size={20} className="spin" aria-hidden="true" />
-            <span>
-              <Translate text="Loading commissions…" />
-            </span>
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : viewMode === "summary" ? (
           pagedSummary.length === 0 ? (
             <div className="finance-empty-state">
@@ -2009,19 +2018,71 @@ export function CommissionWorkspace({
             className="commission-modal"
             role="dialog"
             aria-modal="true"
-            style={{ maxWidth: 460 }}
+            style={{ maxWidth: 460, position: "relative" }}
           >
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => setRecordedSuccess(null)}
+              style={{
+                position: "absolute",
+                top: 14,
+                right: 14,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                border: "1px solid var(--line, #e6dad7)",
+                background: "var(--surface, #ffffff)",
+                color: "var(--ink, #181414)",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
             <div
               className="finance-success-screen"
               role="status"
               style={{ margin: 0, padding: "24px 16px" }}
             >
-              <span className="finance-success-check" aria-hidden="true">
-                <Check size={28} />
-              </span>
-              <h2>
-                <Translate text="Settlement recorded" />
-              </h2>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                }}
+              >
+                <span
+                  key={`${recordedSuccess.agentName}-${recordedSuccess.amount}`}
+                  className="commission-success-badge"
+                  aria-hidden="true"
+                >
+                  <svg
+                    className="commission-success-svg"
+                    viewBox="0 0 52 52"
+                    width="48"
+                    height="48"
+                  >
+                    <circle
+                      className="commission-success-circle"
+                      cx="26"
+                      cy="26"
+                      r="24"
+                      fill="none"
+                    />
+                    <path
+                      className="commission-success-tick"
+                      fill="none"
+                      d="M14.1 27.2l7.1 7.2 16.7-16.8"
+                    />
+                  </svg>
+                </span>
+                <h2 style={{ margin: 0 }}>
+                  <Translate text="Settlement recorded" />
+                </h2>
+              </div>
               <p>
                 {recordedSuccess.agentName} ·{" "}
                 {formatInr(recordedSuccess.amount)} ·{" "}
@@ -2163,18 +2224,18 @@ export function CommissionWorkspace({
                       </strong>
                     </div>
                     <div>
-                      <span>Eligible sales</span>
-                      <strong>
-                        {periodReport
-                          ? formatInr(periodReport.totals.eligibleBase)
-                          : "—"}
-                      </strong>
-                    </div>
-                    <div>
                       <span>Collected</span>
                       <strong>
                         {periodReport
                           ? formatInr(periodReport.totals.collected)
+                          : "—"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Eligible sales</span>
+                      <strong>
+                        {periodReport
+                          ? formatInr(periodReport.totals.eligibleBase)
                           : "—"}
                       </strong>
                     </div>
@@ -2325,6 +2386,50 @@ export function CommissionWorkspace({
                   aria-label="Payout details"
                 >
                   <h3>Payout details</h3>
+                  <div style={{ display: "grid", gap: 8, marginBottom: 14 }}>
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        color: "var(--muted, #6b615f)",
+                      }}
+                    >
+                      Payment method
+                    </span>
+                    <div
+                      className="payment-method-grid"
+                      role="group"
+                      aria-label="Payment method"
+                      style={{
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(120px, 1fr))",
+                      }}
+                    >
+                      {(
+                        [
+                          { id: "BANK_TRANSFER", label: "Bank transfer" },
+                          { id: "UPI", label: "UPI" },
+                          { id: "CASH", label: "Cash" },
+                          { id: "CARD", label: "Card" },
+                          { id: "OTHER", label: "Other" },
+                        ] as const
+                      ).map(({ id: methodId, label }) => {
+                        const selectedMethod = method === methodId;
+                        return (
+                          <button
+                            key={methodId}
+                            type="button"
+                            aria-pressed={selectedMethod}
+                            className={`payment-method-tile${selectedMethod ? " is-selected" : ""}`}
+                            onClick={() => setMethod(methodId)}
+                          >
+                            <PaymentMethodLogo method={methodId} />
+                            <span>{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <div className="commission-modal-fields">
                     <label>
                       Payout now (₹)
@@ -2339,27 +2444,29 @@ export function CommissionWorkspace({
                       />
                     </label>
                     <label>
-                      Payment method
-                      <CustomSelect
-                        value={method}
-                        onChange={(e) =>
-                          setMethod(e.target.value as typeof method)
-                        }
-                      >
-                        <option value="BANK_TRANSFER">Bank transfer</option>
-                        <option value="UPI">UPI</option>
-                        <option value="CASH">Cash</option>
-                        <option value="CARD">Card</option>
-                        <option value="OTHER">Other</option>
-                      </CustomSelect>
+                      Payment date
+                      <input
+                        type="date"
+                        value={payoutDate}
+                        onChange={(e) => setPayoutDate(e.target.value)}
+                      />
                     </label>
-                    <label className="wide">
+                    <label>
                       Payment reference (optional)
                       <input
                         value={reference}
                         maxLength={200}
                         onChange={(e) => setReference(e.target.value)}
-                        placeholder="Transfer ID, voucher, or note"
+                        placeholder="Transfer ID or voucher"
+                      />
+                    </label>
+                    <label>
+                      Note (optional)
+                      <input
+                        value={payoutNote}
+                        maxLength={140}
+                        onChange={(e) => setPayoutNote(e.target.value)}
+                        placeholder="Add payout note"
                       />
                     </label>
                   </div>

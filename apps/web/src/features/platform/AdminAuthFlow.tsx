@@ -57,7 +57,7 @@ export function AdminAuthFlow({ step }: { step: "login" | "forgot" }) {
       <span className="admin-auth-emblem">
         <ShieldCheck size={24} />
       </span>
-      <p className="admin-eyebrow">Traos by DigolTech · ADMINISTRATION</p>
+      <p className="admin-eyebrow">AOne by DigolTech · ADMINISTRATION</p>
       <h1>{forgot ? "Recover your password" : "Super-admin sign in"}</h1>
       <p>
         {forgot

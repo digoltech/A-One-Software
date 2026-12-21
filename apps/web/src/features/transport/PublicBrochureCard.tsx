@@ -24,6 +24,20 @@ export function PublicBrochureCard({
       {/* Header Banner */}
       <div className="public-card-header">
         <div className="public-card-header-left">
+          <img
+            src="/aone-logo.png"
+            alt="A-One Tourism"
+            style={{
+              height: 36,
+              width: "auto",
+              objectFit: "contain",
+              background: "#ffffff",
+              padding: "4px 10px",
+              borderRadius: 8,
+              marginBottom: 8,
+              alignSelf: "flex-start",
+            }}
+          />
           <span className="public-card-subtitle">
             {isTour ? "Official Tour Package" : "Scheduled Trip Service"}
           </span>

@@ -212,10 +212,11 @@ export function TourBookingFlow({
     () => initialDraft?.applyGst ?? false,
   );
   const [applyDiscount, setApplyDiscount] = useState(false);
+  const [discountMode, setDiscountMode] = useState<
+    "" | "PERCENTAGE" | "FIXED" | "COUPLE" | "COUPON"
+  >("");
   const [discountValue, setDiscountValue] = useState("");
-  const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
-  const [couponError, setCouponError] = useState("");
   const [passengers, setPassengers] = useState<BookingPassengerInput[]>(() =>
     initialDraft?.passengers?.length
       ? initialDraft.passengers.map((p) => ({
@@ -546,6 +547,12 @@ export function TourBookingFlow({
     if (step === 0) void reserve();
     else if (step === 1) continueToPayment();
     else if (step === 2) {
+      if (!discountValid) {
+        setError(
+          `Discount cannot exceed ${discountMode === "PERCENTAGE" ? `${discountInputCap}%` : `₹${discountInputCap.toLocaleString("en-IN")}`}.`,
+        );
+        return;
+      }
       setError("");
       goToStep(3);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -774,9 +781,15 @@ export function TourBookingFlow({
               appliedCoupon.trim().toLowerCase(),
         )
       : undefined;
+    const applyCoupleRule =
+      !matchedCoupon && applyDiscount && discountMode === "COUPLE";
     const activeDiscounts = matchedCoupon
       ? [matchedCoupon]
-      : tripDiscounts.filter((price) => price.audience !== "CUSTOM");
+      : tripDiscounts.filter(
+          (price) =>
+            price.audience === "CHILD" ||
+            (applyCoupleRule && price.audience === "COUPLE"),
+        );
     const adultFares = fares.filter((_, index) => {
       if (passengerSlots[index]?.key === "infant") return false;
       const enteredAge = passengers[index]?.age;
@@ -790,6 +803,7 @@ export function TourBookingFlow({
     for (let i = 0; i + 1 < adultFares.length; i += 2) {
       couplePairs.push(adultFares[i] + adultFares[i + 1]);
     }
+    let rawChildDiscount = 0;
     const rawPkgDiscount =
       Math.round(
         activeDiscounts.reduce((sum, price) => {
@@ -814,23 +828,29 @@ export function TourBookingFlow({
                     ? [gross]
                     : []
                   : [];
-          return (
-            sum +
-            eligibleFares.reduce(
-              (acc, fare) =>
-                acc +
-                (price.amountType === "PERCENTAGE"
-                  ? (fare * Number(price.amount)) / 100
-                  : Number(price.amount)),
-              0,
-            )
+          const discountForRule = eligibleFares.reduce(
+            (acc, fare) =>
+              acc +
+              (price.amountType === "PERCENTAGE"
+                ? (fare * Number(price.amount)) / 100
+                : Number(price.amount)),
+            0,
           );
+          if (price.audience === "CHILD") {
+            rawChildDiscount += discountForRule;
+          }
+          return sum + discountForRule;
         }, 0) * 100,
       ) / 100;
     const pkgDiscount = Math.min(gross, rawPkgDiscount);
+    const childDiscount = Math.min(
+      pkgDiscount,
+      Math.round(rawChildDiscount * 100) / 100,
+    );
     return {
       gross,
       pkgDiscount,
+      childDiscount,
       net: Math.max(0, Math.round((gross - pkgDiscount) * 100) / 100),
     };
   }
@@ -838,27 +858,67 @@ export function TourBookingFlow({
   const customCoupons = tripDiscounts.filter(
     (price) => price.audience === "CUSTOM" && price.label?.trim(),
   );
+  const childDiscountRule = !appliedCoupon
+    ? tripDiscounts.find((price) => price.audience === "CHILD")
+    : undefined;
+  const coupleDiscountRule = tripDiscounts.find(
+    (price) => price.audience === "COUPLE",
+  );
   const selectedPlanUnitFare = Number(selectedPlan?.amount ?? 0);
-  const { gross: base, pkgDiscount: configuredDiscount } =
-    calculatePlanTotals(selectedPlanUnitFare);
-  const discountType = availability?.discountCap.type ?? "FIXED";
+  const {
+    gross: base,
+    pkgDiscount: configuredDiscount,
+    childDiscount,
+  } = calculatePlanTotals(selectedPlanUnitFare);
+  const otherConfiguredDiscount = Math.max(
+    0,
+    Math.round((configuredDiscount - childDiscount) * 100) / 100,
+  );
+  const childGross = ageCounts.child * selectedPlanUnitFare;
+  const childNet = Math.max(
+    0,
+    Math.round((childGross - childDiscount) * 100) / 100,
+  );
+  const childDiscountOffLabel =
+    childDiscount > 0 && childDiscountRule
+      ? childDiscountRule.amountType === "PERCENTAGE"
+        ? `${Number(childDiscountRule.amount)}% off`
+        : `₹${childDiscount.toLocaleString("en-IN")} off`
+      : "";
+
+  const discountType: "FIXED" | "PERCENTAGE" =
+    discountMode === "FIXED" ? "FIXED" : "PERCENTAGE";
   const remainingFareForManualDiscount = Math.max(0, base - configuredDiscount);
+  const agencyCapType = availability?.discountCap.type ?? "FIXED";
   const agencyDiscountCap = availability?.discountCap.enabled
     ? Number(availability.discountCap.value)
     : 0;
-  const discountCap = !availability?.discountCap.enabled
+  const maxAllowedRupees = !availability?.discountCap.enabled
     ? 0
     : Math.min(
         remainingFareForManualDiscount,
-        discountType === "PERCENTAGE"
-          ? (base * agencyDiscountCap) / 100
+        agencyCapType === "PERCENTAGE"
+          ? (remainingFareForManualDiscount * agencyDiscountCap) / 100
           : agencyDiscountCap,
       );
+  const discountCap = maxAllowedRupees;
+  const maxAllowedPercent =
+    remainingFareForManualDiscount > 0
+      ? Math.min(
+          100,
+          Math.floor(
+            (maxAllowedRupees / remainingFareForManualDiscount) * 100 * 100,
+          ) / 100,
+        )
+      : 0;
   const discountNumber = Number(discountValue);
   const discountInputCap =
-    discountType === "PERCENTAGE" ? agencyDiscountCap : discountCap;
+    discountType === "PERCENTAGE" ? maxAllowedPercent : maxAllowedRupees;
   const discountValid =
     !applyDiscount ||
+    discountMode === "" ||
+    discountMode === "COUPLE" ||
+    discountMode === "COUPON" ||
     discountValue.trim() === "" ||
     (Number.isFinite(discountNumber) &&
       discountNumber > 0 &&
@@ -867,13 +927,16 @@ export function TourBookingFlow({
   const discount =
     !appliedCoupon &&
     applyDiscount &&
+    discountMode !== "" &&
+    discountMode !== "COUPLE" &&
+    discountMode !== "COUPON" &&
     discountValue.trim() !== "" &&
     discountValid
       ? Math.min(
           remainingFareForManualDiscount,
           Math.round(
             (discountType === "PERCENTAGE"
-              ? (base * discountNumber) / 100
+              ? (remainingFareForManualDiscount * discountNumber) / 100
               : discountNumber) * 100,
           ) / 100,
         )
@@ -1159,8 +1222,8 @@ export function TourBookingFlow({
     if (!discountValid) {
       setError(
         discountType === "PERCENTAGE"
-          ? `Enter a discount above zero and no more than ${agencyDiscountCap}%.`
-          : `Enter a discount greater than zero and no more than ₹${discountCap.toFixed(2)}.`,
+          ? `Enter a discount above zero and no more than ${maxAllowedPercent}%.`
+          : `Enter a discount greater than zero and no more than ₹${maxAllowedRupees.toFixed(2)}.`,
       );
       return;
     }
@@ -1200,7 +1263,13 @@ export function TourBookingFlow({
           ? { customerName: customerNameInput.trim() }
           : {}),
         ...(cleanPrimaryPhone ? { customerPhone: cleanPrimaryPhone } : {}),
-        ...(!appliedCoupon && applyDiscount && discountValue.trim() !== ""
+        ...(!appliedCoupon && applyDiscount && discountMode === "COUPLE"
+          ? { applyCoupleDiscount: true }
+          : {}),
+        ...(!appliedCoupon &&
+        applyDiscount &&
+        discountMode !== "COUPLE" &&
+        discountValue.trim() !== ""
           ? { discountType, discountValue: discountNumber }
           : {}),
         ...(appliedCoupon ? { couponCode: appliedCoupon } : {}),
@@ -2383,9 +2452,17 @@ export function TourBookingFlow({
                     )}
                     <div className="places-summary-line">
                       <span>
-                        {selectedPlan
-                          ? `${selectedPlan.label} (${seatQuantity} × ₹${selectedPlanUnitFare.toLocaleString("en-IN")})`
-                          : "Plan (not selected)"}
+                        {selectedPlan ? (
+                          <>
+                            {selectedPlan.label} ({seatQuantity} ×{" "}
+                            <strong style={{ fontWeight: 600 }}>
+                              ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                            </strong>
+                            )
+                          </>
+                        ) : (
+                          "Plan (not selected)"
+                        )}
                       </span>
                       <strong>
                         ₹{selectedPlan ? base.toLocaleString("en-IN") : "0"}
@@ -2394,8 +2471,11 @@ export function TourBookingFlow({
                     {selectedPlan && ageCounts.adult > 0 && (
                       <div className="places-summary-line">
                         <span>
-                          Adult ({ageCounts.adult} × ₹
-                          {selectedPlanUnitFare.toLocaleString("en-IN")})
+                          Adult ({ageCounts.adult} ×{" "}
+                          <strong style={{ fontWeight: 600 }}>
+                            ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                          </strong>
+                          )
                         </span>
                         <strong>
                           ₹
@@ -2408,15 +2488,25 @@ export function TourBookingFlow({
                     {selectedPlan && ageCounts.child > 0 && (
                       <div className="places-summary-line">
                         <span>
-                          Child ({ageCounts.child} × ₹
-                          {selectedPlanUnitFare.toLocaleString("en-IN")})
+                          Child ({ageCounts.child} ×{" "}
+                          <strong style={{ fontWeight: 600 }}>
+                            ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                          </strong>
+                          )
+                          {childDiscount > 0 && (
+                            <small
+                              style={{
+                                marginLeft: 6,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: "#15803d",
+                              }}
+                            >
+                              {childDiscountOffLabel}
+                            </small>
+                          )}
                         </span>
-                        <strong>
-                          ₹
-                          {(
-                            ageCounts.child * selectedPlanUnitFare
-                          ).toLocaleString("en-IN")}
-                        </strong>
+                        <strong>₹{childNet.toLocaleString("en-IN")}</strong>
                       </div>
                     )}
                     {ageCounts.infant > 0 && (
@@ -2425,11 +2515,34 @@ export function TourBookingFlow({
                         <strong>Free</strong>
                       </div>
                     )}
-                    {configuredDiscount > 0 && (
+                    {otherConfiguredDiscount > 0 && (
                       <div className="places-summary-line is-saving">
-                        <span>Package discount</span>
+                        <span>
+                          {applyDiscount && discountMode === "COUPLE" ? (
+                            <>
+                              Couple discount
+                              {coupleDiscountRule && (
+                                <small
+                                  style={{
+                                    marginLeft: 6,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    color: "#15803d",
+                                  }}
+                                >
+                                  {coupleDiscountRule.amountType ===
+                                  "PERCENTAGE"
+                                    ? `${Number(coupleDiscountRule.amount)}% OFF`
+                                    : `₹${Number(coupleDiscountRule.amount).toLocaleString("en-IN")} OFF`}
+                                </small>
+                              )}
+                            </>
+                          ) : (
+                            "Package discount"
+                          )}
+                        </span>
                         <strong>
-                          −₹{configuredDiscount.toLocaleString("en-IN")}
+                          −₹{otherConfiguredDiscount.toLocaleString("en-IN")}
                         </strong>
                       </div>
                     )}
@@ -2928,9 +3041,17 @@ export function TourBookingFlow({
               <div className="places-summary-lines">
                 <div className="places-summary-line">
                   <span>
-                    {selectedPlan
-                      ? `${selectedPlan.label} (${seatQuantity} × ₹${selectedPlanUnitFare.toLocaleString("en-IN")})`
-                      : "Plan (not selected)"}
+                    {selectedPlan ? (
+                      <>
+                        {selectedPlan.label} ({seatQuantity} ×{" "}
+                        <strong style={{ fontWeight: 600 }}>
+                          ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                        </strong>
+                        )
+                      </>
+                    ) : (
+                      "Plan (not selected)"
+                    )}
                   </span>
                   <strong>
                     ₹{selectedPlan ? base.toLocaleString("en-IN") : "0"}
@@ -2939,8 +3060,11 @@ export function TourBookingFlow({
                 {selectedPlan && ageCounts.adult > 0 && (
                   <div className="places-summary-line">
                     <span>
-                      Adult ({ageCounts.adult} × ₹
-                      {selectedPlanUnitFare.toLocaleString("en-IN")})
+                      Adult ({ageCounts.adult} ×{" "}
+                      <strong style={{ fontWeight: 600 }}>
+                        ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                      </strong>
+                      )
                     </span>
                     <strong>
                       ₹
@@ -2953,15 +3077,25 @@ export function TourBookingFlow({
                 {selectedPlan && ageCounts.child > 0 && (
                   <div className="places-summary-line">
                     <span>
-                      Child ({ageCounts.child} × ₹
-                      {selectedPlanUnitFare.toLocaleString("en-IN")})
-                    </span>
-                    <strong>
-                      ₹
-                      {(ageCounts.child * selectedPlanUnitFare).toLocaleString(
-                        "en-IN",
+                      Child ({ageCounts.child} ×{" "}
+                      <strong style={{ fontWeight: 600 }}>
+                        ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                      </strong>
+                      )
+                      {childDiscount > 0 && (
+                        <small
+                          style={{
+                            marginLeft: 6,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: "#15803d",
+                          }}
+                        >
+                          {childDiscountOffLabel}
+                        </small>
                       )}
-                    </strong>
+                    </span>
+                    <strong>₹{childNet.toLocaleString("en-IN")}</strong>
                   </div>
                 )}
                 {ageCounts.infant > 0 && (
@@ -2971,18 +3105,80 @@ export function TourBookingFlow({
                   </div>
                 )}
 
-                {configuredDiscount > 0 && (
+                {otherConfiguredDiscount > 0 && (
                   <div className="places-summary-line is-saving">
-                    <span>Package discount</span>
+                    <span>
+                      {applyDiscount && discountMode === "COUPLE" ? (
+                        <>
+                          Couple discount
+                          {coupleDiscountRule && (
+                            <small
+                              style={{
+                                marginLeft: 6,
+                                fontSize: 11,
+                                fontWeight: 600,
+                                color: "#15803d",
+                              }}
+                            >
+                              {coupleDiscountRule.amountType === "PERCENTAGE"
+                                ? `${Number(coupleDiscountRule.amount)}% OFF`
+                                : `₹${Number(coupleDiscountRule.amount).toLocaleString("en-IN")} OFF`}
+                            </small>
+                          )}
+                        </>
+                      ) : appliedCoupon ? (
+                        <>
+                          Coupon ({appliedCoupon})
+                          <small
+                            style={{
+                              marginLeft: 6,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: "#15803d",
+                            }}
+                          >
+                            {(() => {
+                              const couponRule = customCoupons.find(
+                                (c) =>
+                                  c.label.trim().toLowerCase() ===
+                                  appliedCoupon.trim().toLowerCase(),
+                              );
+                              if (!couponRule) return "";
+                              return couponRule.amountType === "PERCENTAGE"
+                                ? `${Number(couponRule.amount)}% OFF`
+                                : `₹${Number(couponRule.amount).toLocaleString("en-IN")} OFF`;
+                            })()}
+                          </small>
+                        </>
+                      ) : (
+                        "Package discount"
+                      )}
+                    </span>
                     <strong>
-                      −₹{configuredDiscount.toLocaleString("en-IN")}
+                      −₹{otherConfiguredDiscount.toLocaleString("en-IN")}
                     </strong>
                   </div>
                 )}
 
                 {discount > 0 && (
                   <div className="places-summary-line is-saving">
-                    <span>Discount</span>
+                    <span>
+                      Discount
+                      <small
+                        style={{
+                          marginLeft: 6,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: "#15803d",
+                        }}
+                      >
+                        {discountMode === "PERCENTAGE" &&
+                        Number.isFinite(discountNumber) &&
+                        discountNumber > 0
+                          ? `${discountNumber}% OFF`
+                          : `₹${discount.toLocaleString("en-IN")} OFF`}
+                      </small>
+                    </span>
                     <strong>−₹{discount.toLocaleString("en-IN")}</strong>
                   </div>
                 )}
@@ -3006,105 +3202,167 @@ export function TourBookingFlow({
                   </div>
                 )}
 
-                {customCoupons.length > 0 && (
+                {(customCoupons.length > 0 ||
+                  discountCap > 0 ||
+                  Boolean(coupleDiscountRule)) && (
                   <div className="review-discount-block">
-                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      Coupon code
-                    </span>
                     <div
-                      className="review-discount-input-row"
-                      style={{ display: "flex", gap: 8, alignItems: "center" }}
+                      style={{
+                        display: "grid",
+                        gap: 8,
+                      }}
                     >
-                      <input
-                        type="text"
-                        placeholder="Enter coupon code"
-                        value={couponInput}
-                        disabled={Boolean(appliedCoupon)}
-                        onChange={(e) => {
-                          setCouponInput(e.target.value);
-                          setCouponError("");
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+                          gap: 8,
+                          alignItems: "center",
                         }}
-                        style={{ flex: 1, minWidth: 0 }}
-                      />
-                      {appliedCoupon ? (
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          onClick={() => {
-                            setAppliedCoupon("");
-                            setCouponInput("");
-                            setCouponError("");
-                          }}
-                        >
-                          Remove
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="button button-primary"
-                          onClick={() => {
-                            const entered = couponInput.trim().toLowerCase();
-                            const matched = customCoupons.find(
-                              (c) => c.label.trim().toLowerCase() === entered,
-                            );
-                            if (!matched) {
-                              setCouponError("Invalid coupon code.");
+                      >
+                        <CustomSelect
+                          fullWidth
+                          aria-label="Discount type"
+                          value={
+                            appliedCoupon
+                              ? `COUPON:${appliedCoupon}`
+                              : discountMode
+                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw.startsWith("COUPON:")) {
+                              const code = raw.slice("COUPON:".length);
+                              setDiscountMode("COUPON");
+                              setAppliedCoupon(code);
+                              setDiscountValue("");
+                              setApplyDiscount(false);
                               return;
                             }
-                            setAppliedCoupon(matched.label.trim());
-                            setApplyDiscount(false);
-                            setDiscountValue("");
-                            setCouponError("");
+                            const next = raw as
+                              "" | "PERCENTAGE" | "FIXED" | "COUPLE";
+                            setDiscountMode(next);
+                            setAppliedCoupon("");
+                            if (next === "") {
+                              setDiscountValue("");
+                              setApplyDiscount(false);
+                            } else if (next === "COUPLE") {
+                              setDiscountValue("");
+                              setApplyDiscount(true);
+                            } else {
+                              setApplyDiscount(discountValue.trim() !== "");
+                            }
                           }}
                         >
-                          Apply
-                        </button>
-                      )}
-                    </div>
-                    {appliedCoupon && (
-                      <small style={{ color: "#15803d", fontWeight: 600 }}>
-                        Coupon &ldquo;{appliedCoupon}&rdquo; applied
-                      </small>
-                    )}
-                    {couponError && (
-                      <small className="field-error" role="alert">
-                        {couponError}
-                      </small>
-                    )}
-                  </div>
-                )}
+                          <option value="">Discount</option>
+                          {discountCap > 0 && (
+                            <option value="PERCENTAGE">% OFF</option>
+                          )}
+                          {discountCap > 0 && (
+                            <option value="FIXED">₹ OFF</option>
+                          )}
+                          {coupleDiscountRule && (
+                            <option value="COUPLE">
+                              Couple (
+                              {coupleDiscountRule.amountType === "PERCENTAGE"
+                                ? `${Number(coupleDiscountRule.amount)}% OFF`
+                                : `₹${Number(coupleDiscountRule.amount)} OFF`}
+                              )
+                            </option>
+                          )}
+                          {customCoupons.map((coupon) => {
+                            const code = coupon.label.trim();
+                            return (
+                              <option
+                                key={coupon.id ?? code}
+                                value={`COUPON:${code}`}
+                              >
+                                {code} (
+                                {coupon.amountType === "PERCENTAGE"
+                                  ? `${Number(coupon.amount)}% OFF`
+                                  : `₹${Number(coupon.amount)} OFF`}
+                                )
+                              </option>
+                            );
+                          })}
+                        </CustomSelect>
 
-                {discountCap > 0 && !appliedCoupon && (
-                  <div className="review-discount-block">
-                    <label className="review-gst-toggle">
-                      <input
-                        type="checkbox"
-                        checked={applyDiscount}
-                        onChange={(e) => {
-                          setApplyDiscount(e.target.checked);
-                          if (!e.target.checked) setDiscountValue("");
-                        }}
-                      />
-                      <span>Apply discount</span>
-                    </label>
-                    {applyDiscount && (
-                      <div className="review-discount-input-row">
-                        <span>{discountType === "PERCENTAGE" ? "%" : "₹"}</span>
-                        <input
-                          type="number"
-                          min="0.01"
-                          max={discountInputCap}
-                          step="0.01"
-                          placeholder="0"
-                          value={discountValue}
-                          aria-invalid={!discountValid}
-                          onChange={(e) => {
-                            setDiscountValue(e.target.value);
-                            setApplyDiscount(e.target.value !== "");
-                          }}
-                        />
+                        {discountMode === "COUPON" && appliedCoupon ? (
+                          <div className="review-discount-input-row">
+                            <input
+                              type="text"
+                              readOnly
+                              value={`−₹${otherConfiguredDiscount.toLocaleString("en-IN")}`}
+                              aria-label="Coupon discount amount"
+                            />
+                          </div>
+                        ) : discountMode === "COUPLE" ? (
+                          <div className="review-discount-input-row">
+                            <input
+                              type="text"
+                              readOnly
+                              value={
+                                ageCounts.adult >= 2
+                                  ? `−₹${otherConfiguredDiscount.toLocaleString("en-IN")}`
+                                  : "2+ adults needed"
+                              }
+                              aria-label="Couple discount amount"
+                            />
+                          </div>
+                        ) : discountMode === "" ? (
+                          <div className="review-discount-input-row">
+                            <input
+                              type="text"
+                              readOnly
+                              disabled
+                              placeholder="0"
+                              aria-label="Discount value"
+                            />
+                          </div>
+                        ) : (
+                          <div className="review-discount-input-row">
+                            <span>
+                              {discountMode === "PERCENTAGE" ? "%" : "₹"}
+                            </span>
+                            <input
+                              type="number"
+                              min="0.01"
+                              max={discountInputCap}
+                              step="0.01"
+                              placeholder="0"
+                              value={discountValue}
+                              aria-invalid={!discountValid}
+                              onChange={(e) => {
+                                setDiscountValue(e.target.value);
+                                setApplyDiscount(e.target.value !== "");
+                              }}
+                            />
+                          </div>
+                        )}
                       </div>
-                    )}
+
+                      {discountMode === "COUPLE" && ageCounts.adult < 2 && (
+                        <small style={{ color: "#b45309", fontWeight: 600 }}>
+                          Couple discount applies when 2 or more adults are
+                          selected.
+                        </small>
+                      )}
+                      {discountMode === "COUPON" && appliedCoupon && (
+                        <small style={{ color: "#15803d", fontWeight: 600 }}>
+                          Coupon &ldquo;{appliedCoupon}&rdquo; applied
+                        </small>
+                      )}
+                      {!discountValid &&
+                        (discountMode === "PERCENTAGE" ||
+                          discountMode === "FIXED") && (
+                          <small className="field-error" role="alert">
+                            Discount cannot exceed{" "}
+                            {discountMode === "PERCENTAGE"
+                              ? `${discountInputCap}%`
+                              : `₹${discountInputCap.toLocaleString("en-IN")}`}{" "}
+                            (payable limit).
+                          </small>
+                        )}
+                    </div>
                   </div>
                 )}
               </div>

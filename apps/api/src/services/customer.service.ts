@@ -5,11 +5,7 @@ import type { AuthContext } from "../types/auth.js";
 import { isBranchScoped } from "../middleware/tenant-policy.js";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
-import {
-  deletionData,
-  restoreData,
-  type Visibility,
-} from "./soft-delete.service.js";
+import { type Visibility } from "./soft-delete.service.js";
 
 export const customerInput = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -266,7 +262,6 @@ export async function listCustomers(
       const profile = await prisma.customer.findFirst({
         where: {
           id: query.id,
-          deletedAt: null,
           ...(isBranchScoped(context)
             ? { branchId: context.branchId ?? "__missing__" }
             : {}),
@@ -532,7 +527,12 @@ export async function getCustomer(context: AuthContext, id: string) {
   const normalizedId = id.trim();
   if (!normalizedId.includes(":")) {
     const profile = await prisma.customer.findFirst({
-      where: customerRecordScope(context, normalizedId),
+      where: {
+        id: normalizedId,
+        ...(isBranchScoped(context)
+          ? { branchId: context.branchId ?? "__missing__" }
+          : {}),
+      },
       include: {
         trip: { include: { route: true } },
       },
@@ -593,6 +593,7 @@ export async function getCustomer(context: AuthContext, id: string) {
       address: profile.address,
       city: profile.address?.trim() || branchName,
       notes: profile.notes,
+      deletedAt: profile.deletedAt,
       bookings: count,
       totalSpent: financials.totalSpent,
       dueAmount: financials.dueAmount,
@@ -854,8 +855,18 @@ export async function deleteCustomer(context: AuthContext, id: string) {
     });
     if (!source) fail(404, "Customer not found");
     await prisma.$transaction(async (tx) => {
-      const deleted = await tx.customer.create({
-        data: {
+      const deleted = await tx.customer.upsert({
+        where: {
+          firstName_lastName_phone: {
+            firstName: passenger.firstName,
+            lastName: passenger.lastName,
+            phone: passenger.phone,
+          },
+        },
+        update: {
+          deletedAt: new Date(),
+        },
+        create: {
           branchId: source.branchId,
           firstName: passenger.firstName,
           lastName: passenger.lastName,
@@ -880,7 +891,7 @@ export async function deleteCustomer(context: AuthContext, id: string) {
   await prisma.$transaction(async (tx) => {
     await tx.customer.update({
       where: { id },
-      data: deletionData(),
+      data: { deletedAt: new Date() },
     });
     await tx.auditLog.create({
       data: {
@@ -909,7 +920,7 @@ export async function restoreCustomer(context: AuthContext, id: string) {
   await prisma.$transaction(async (tx) => {
     await tx.customer.update({
       where: { id },
-      data: restoreData(),
+      data: { deletedAt: null },
     });
     await tx.auditLog.create({
       data: {

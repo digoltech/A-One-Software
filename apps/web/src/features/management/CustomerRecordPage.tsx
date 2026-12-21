@@ -13,6 +13,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import {
   deleteCustomer,
   getCustomer,
@@ -29,6 +30,7 @@ import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
 import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
+import { RecordSkeleton } from "../../ui/Skeleton";
 import {
   formatCompactRupees,
   formatExactRupees,
@@ -272,13 +274,18 @@ export function CustomerRecordPage({ id }: { id: string }) {
   const sinceYear = customer?.createdAt
     ? new Date(customer.createdAt).getFullYear()
     : null;
+  const isDeleted = Boolean(
+    (customer as { deletedAt?: string | null } | null)?.deletedAt,
+  );
   const statusLabel = !customer
     ? ""
-    : customer.bookings > 1
-      ? t("Repeat customer")
-      : customer.bookings === 1
-        ? t("Active customer")
-        : t("New enquiry");
+    : isDeleted
+      ? t("Deleted")
+      : customer.bookings > 1
+        ? t("Repeat customer")
+        : customer.bookings === 1
+          ? t("Active customer")
+          : t("New enquiry");
 
   const waDigits = customer ? toWhatsAppDigits(customer.phone) : null;
   const waHref = waDigits ? `https://wa.me/${waDigits}` : undefined;
@@ -320,10 +327,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
       )}
 
       {loading ? (
-        <div className="customers-loading" role="status">
-          <LoaderCircle size={18} className="spin" aria-hidden="true" />
-          <span>{t("Loading…")}</span>
-        </div>
+        <RecordSkeleton />
       ) : (
         customer && (
           <div className="customer-detail-grid">
@@ -575,7 +579,7 @@ export function CustomerRecordPage({ id }: { id: string }) {
               {canManage && (
                 <Link
                   href="/dashboard/bookings/new"
-                  className={`customer-action-pill ${(customer.dueAmount ?? 0) > 0 && canCollectPayment ? "" : "is-primary"}`}
+                  className={`customer-action-pill ${(customer.dueAmount ?? 0) > 0 && canCollectPayment ? "is-outline" : "is-primary"}`}
                 >
                   <Ticket size={16} aria-hidden="true" />
                   <span>{t("New booking")}</span>
@@ -771,47 +775,17 @@ export function CustomerRecordPage({ id }: { id: string }) {
         </div>
       )}
 
-      {confirmRemoveOpen && (
-        <div
-          className="customer-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="remove-customer-title"
-        >
-          <div className="customer-delete-dialog">
-            <div className="customer-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="remove-customer-title">{t("Remove this customer?")}</h3>
-              <p>
-                {t(
-                  "Booking records will stay intact. Only removed from customer list.",
-                )}
-              </p>
-            </div>
-            <div className="customer-delete-actions">
-              <button
-                type="button"
-                className="customer-delete-confirm-btn"
-                disabled={deleting}
-                onClick={() => void confirmRemove()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{deleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="customer-delete-keep-btn"
-                disabled={deleting}
-                onClick={() => setConfirmRemoveOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmRemoveOpen}
+        title="Delete customer?"
+        name={displayName}
+        kind="customer"
+        message="Booking records will stay intact. Only removed from customer list."
+        confirmLabel="Delete"
+        busy={deleting}
+        onConfirm={() => void confirmRemove()}
+        onClose={() => setConfirmRemoveOpen(false)}
+      />
     </div>
   );
 }

@@ -37,10 +37,13 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import {
   formatOperatorPhone,
@@ -56,7 +59,6 @@ const PAGE_SIZE = 15;
 export function OperatorsPage() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches, employees } = useAgencyBranchesAndEmployees();
 
@@ -312,43 +314,6 @@ export function OperatorsPage() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: Operator[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getOperators({
-          page: String(nextPage),
-          limit: "50",
-          search: search.trim() || undefined,
-          status: statusFilter || undefined,
-          city: cityFilter || undefined,
-          branchId: branchFilter || undefined,
-          employee: employeeFilter || undefined,
-          sortBy: sort.id,
-          sortDirection: sort.direction,
-        });
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export operators",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -390,31 +355,6 @@ export function OperatorsPage() {
     }
   }
 
-  async function handleDeleteSingleOperator(operator: Operator) {
-    if (bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: operator.name,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
-    setBulkDeleting(true);
-    setError("");
-    try {
-      const preview = await getDeletionPreview("operators", operator.id);
-      await deleteTransportRecord("operators", operator.id, preview.version);
-      setSelectedIds((prev) => prev.filter((id) => id !== operator.id));
-      await loadOperators();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to remove operator",
-      );
-    } finally {
-      setBulkDeleting(false);
-    }
-  }
-
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(total, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -436,10 +376,7 @@ export function OperatorsPage() {
         </div>
 
         {canManage && (
-          <Link
-            href="/dashboard/operators/add"
-            className="operators-primary-pill"
-          >
+          <Link href="/dashboard/operators/add" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New operator")}</span>
           </Link>
@@ -478,7 +415,7 @@ export function OperatorsPage() {
         <div className="operators-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -486,36 +423,45 @@ export function OperatorsPage() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
-          {downloadMenuOpen && (
-            <div className="operators-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Operators"
+            fileName="operators"
+            rows={rows}
+            selectedRows={rows.filter((o) => selectedIds.includes(o.id))}
+            columns={[
+              { id: "name", label: "Name", value: (o) => o.name },
+              {
+                id: "phone",
+                label: "Phone",
+                value: (o) => o.contactPhone ?? "",
+              },
+              { id: "city", label: "City", value: (o) => o.address ?? "" },
+              {
+                id: "commission",
+                label: "Commission (%)",
+                value: (o) => parseOperatorMeta(o.notes).commissionPct,
+              },
+              {
+                id: "buses",
+                label: "Buses",
+                value: (o) => String(o._count?.buses ?? 0),
+              },
+              { id: "gst", label: "GST", value: (o) => o.gstin ?? "" },
+              {
+                id: "status",
+                label: "Status",
+                value: (o) => (operatorIsPaused(o) ? "Paused" : "Active"),
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -730,10 +676,7 @@ export function OperatorsPage() {
             }}
           />
         ) : loading ? (
-          <div className="operators-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="operators-empty">
             <Building2 size={24} aria-hidden="true" />
@@ -894,7 +837,7 @@ export function OperatorsPage() {
                               canDelete && (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === operator.id}
                                   onClick={async () => {
                                     setRestoringId(operator.id);
@@ -941,18 +884,14 @@ export function OperatorsPage() {
                                   </Link>
                                 )}
                                 {canDelete && operator.id !== "self" && (
-                                  <button
-                                    type="button"
-                                    className="icon-action-btn is-danger"
-                                    disabled={bulkDeleting}
-                                    title={t("Delete")}
-                                    aria-label={`${t("Delete")} ${operator.name}`}
-                                    onClick={() =>
-                                      void handleDeleteSingleOperator(operator)
-                                    }
-                                  >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                  </button>
+                                  <DeleteRecordButton
+                                    resource="operators"
+                                    id={operator.id}
+                                    triggerClassName="icon-action-btn is-danger"
+                                    triggerAriaLabel={`${t("Delete")} ${operator.name}`}
+                                    triggerIconOnly
+                                    onDeleted={loadOperators}
+                                  />
                                 )}
                               </>
                             )}
@@ -1032,48 +971,17 @@ export function OperatorsPage() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="operators-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-operator-delete-title"
-        >
-          <div className="operators-delete-dialog">
-            <div className="operators-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-operator-delete-title">{t("Remove selected?")}</h3>
-              <p>
-                {t(
-                  "Trips and bookings stay intact. Unused records are removed or archived safely.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="operators-delete-actions">
-              <button
-                type="button"
-                className="operators-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="operators-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected operators?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="operator"
+        message="Tours and bookings stay intact. Unused operators are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
     </div>
   );
 }

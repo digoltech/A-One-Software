@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Globe2 } from "lucide-react";
 import {
   languageNames,
   loadGeneratedTranslations,
@@ -10,6 +9,19 @@ import {
 } from "./dictionaries";
 import { useLocale, useTranslations } from "./LocaleProvider";
 import { CustomSelect } from "../ui/CustomSelect";
+
+function GoogleTranslateIcon() {
+  return (
+    <img
+      src="/google-translate.png"
+      alt=""
+      width={18}
+      height={18}
+      aria-hidden="true"
+      style={{ flexShrink: 0, display: "block" }}
+    />
+  );
+}
 
 export function LanguageSelector({ className = "" }: { className?: string }) {
   const locale = useLocale();
@@ -31,7 +43,7 @@ export function LanguageSelector({ className = "" }: { className?: string }) {
 
   return (
     <div className={`language-selector ${className}`}>
-      <Globe2 size={16} aria-hidden="true" />
+      <GoogleTranslateIcon />
       <span className="visually-hidden">{t("Language")}</span>
       <CustomSelect
         aria-label={t("Language")}

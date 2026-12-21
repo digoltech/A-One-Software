@@ -790,8 +790,77 @@ html[data-theme="dark"] .tickets-pnr-link {
 }
 
 .tickets-cell-action {
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
+}
+.tickets-icon-actions {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 34px);
+  align-items: center;
+  justify-items: center;
+  gap: 6px;
+}
+.tickets-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #e6dad7;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2b2626;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.tickets-icon-btn:hover {
+  background: #f8f4f3;
+  border-color: #d5c5c1;
+}
+.tickets-icon-btn.is-whatsapp {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+.tickets-icon-btn.is-whatsapp:hover {
+  background: #dcfce7;
+  border-color: #86efac;
+}
+.tickets-icon-btn.is-danger {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #c8102e;
+}
+.tickets-icon-btn.is-danger:hover {
+  background: #ffe4e6;
+  border-color: #fda4af;
+}
+.tickets-icon-btn:focus-visible {
+  outline: 2px solid #d60a22;
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .tickets-icon-btn {
+  background: var(--surface, #17282f);
+  border-color: var(--line, #2a3e47);
+  color: var(--ink, #f4f7f8);
+}
+html[data-theme="dark"] .tickets-icon-btn:hover {
+  background: var(--surface-subtle, #243841);
+}
+html[data-theme="dark"] .tickets-icon-btn.is-whatsapp {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+html[data-theme="dark"] .tickets-icon-btn.is-danger {
+  background: rgba(215, 25, 33, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
 }
 .tickets-view-btn {
   display: inline-flex;

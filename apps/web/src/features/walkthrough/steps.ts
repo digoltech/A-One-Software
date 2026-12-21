@@ -80,7 +80,7 @@ export function buildWalkthroughSteps(
       ...platformSection(
         "agencies",
         "Agencies",
-        "Review the agencies on Traos and open their details.",
+        "Review the agencies on AOne and open their details.",
       ),
       ...platformSection(
         "reports",

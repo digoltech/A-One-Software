@@ -23,6 +23,7 @@ import {
 } from "./soft-delete.service.js";
 import { recordAttribution } from "./record-attribution.service.js";
 import { appCache } from "../utils/in-memory-cache.js";
+import { queueUserNotice } from "./notifications.service.js";
 
 export type AgencyQuery = {
   visibility?: Visibility;
@@ -453,7 +454,7 @@ export async function getBranch(context: AuthContext, branchId: string) {
       },
     },
   });
-  if (!branch || branch.deletedAt) {
+  if (!branch) {
     const error = new Error("Branch not found") as Error & {
       statusCode?: number;
       code?: string;
@@ -526,6 +527,39 @@ export async function createBranch(
       created.id,
       { code: created.code, name: created.name },
     );
+    try {
+      const admins = await prisma.user.findMany({
+        where: {
+          status: RecordStatus.ACTIVE,
+          deletedAt: null,
+          role: {
+            code: { in: ["ADMIN", "AGENCY_ADMIN", "SUPER_ADMIN"] },
+            deletedAt: null,
+          },
+        },
+        select: { id: true },
+      });
+      const actorName =
+        [context.firstName, context.lastName]
+          .filter(Boolean)
+          .join(" ")
+          .trim() || context.email;
+      const location = [created.city, created.state].filter(Boolean).join(", ");
+      const message = `Branch "${created.name}" (${created.code}) was created${location ? ` in ${location}` : ""} by ${actorName}.`;
+      for (const admin of admins) {
+        await queueUserNotice(prisma, {
+          key: `branch-created:${created.id}`,
+          userId: admin.id,
+          branchId: created.id,
+          category: "team",
+          subject: `New branch created: ${created.name}`,
+          message,
+          targetPath: `/dashboard/branches/${created.id}`,
+        });
+      }
+    } catch (notifyError) {
+      console.error("Failed to notify admins of new branch", notifyError);
+    }
     return created;
   } catch (error) {
     if (
@@ -863,7 +897,7 @@ export async function getAgent(context: AuthContext, agentId: string) {
       },
     },
   });
-  if (!agent || agent.deletedAt) {
+  if (!agent) {
     const error = new Error("Agent not found") as Error & {
       statusCode?: number;
       code?: string;

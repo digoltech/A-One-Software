@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Check } from "lucide-react";
+import { AlertCircle, ArrowLeft, Bell, Check, Mail } from "lucide-react";
 import {
   notificationCategories,
   type NotificationCategory,
@@ -12,6 +12,7 @@ import { useAuth } from "../auth/components/AuthProvider";
 import {
   getNotificationPreferences,
   saveNotificationPreferences,
+  sendTestEmailNotification,
 } from "../auth/services/api-client";
 import {
   enableBrowserPush,
@@ -283,13 +284,58 @@ export function NotificationSettings() {
 
   const phoneActive = device === "enabled" || Boolean(preferences?.browser);
 
+  async function handleTestBrowser() {
+    setBusy("test-browser");
+    setError("");
+    setMessage("");
+    try {
+      const registration = await navigator.serviceWorker?.ready;
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) {
+        setError(t("Enable browser notifications on this device first."));
+        return;
+      }
+      await pushRequest("/test", { endpoint: subscription.endpoint });
+      setMessage(t("Test browser notification sent."));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("Unable to send test browser notification."),
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function handleTestEmail() {
+    setBusy("test-email");
+    setError("");
+    setMessage("");
+    try {
+      await sendTestEmailNotification();
+      setMessage(t("Test email notification sent."));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("Unable to send test email notification."),
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
   return (
     <section
       className="notice-prefs-hub"
       aria-label={t("Notification preferences")}
     >
       {/* Header with Circular Back Button (Screenshot 3) */}
-      <header className="notice-prefs-header">
+      <header
+        className="notice-prefs-header"
+        style={{ flexWrap: "wrap", gap: 12 }}
+      >
         <Link
           href="/dashboard/notifications"
           className="notice-prefs-back"
@@ -300,6 +346,64 @@ export function NotificationSettings() {
         <div>
           <h1>{t("Notification preferences")}</h1>
           <p>{t("Which updates you want and where")}</p>
+        </div>
+        <div
+          style={{
+            marginLeft: "auto",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
+          }}
+        >
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy === "test-browser" || device !== "enabled"}
+            title={
+              device !== "enabled"
+                ? t("Enable notifications on this device first")
+                : t("Send a test browser notification")
+            }
+            onClick={() => void handleTestBrowser()}
+            style={{
+              minHeight: 38,
+              padding: "0 14px",
+              borderRadius: 999,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            <Bell size={14} aria-hidden="true" />
+            <span>
+              {busy === "test-browser" ? t("Sending…") : t("Test browser")}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy === "test-email"}
+            onClick={() => void handleTestEmail()}
+            style={{
+              minHeight: 38,
+              padding: "0 14px",
+              borderRadius: 999,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            <Mail size={14} aria-hidden="true" />
+            <span>
+              {busy === "test-email" ? t("Sending…") : t("Test email")}
+            </span>
+          </button>
         </div>
       </header>
 
@@ -325,10 +429,10 @@ export function NotificationSettings() {
           <div className="notice-prefs-banner-text">
             <strong>
               {device === "blocked"
-                ? t("Phone notifications are blocked")
+                ? t("Browser notifications are blocked")
                 : phoneActive
-                  ? t("Phone notifications are on")
-                  : t("Phone notifications are off")}
+                  ? t("Browser notifications are on")
+                  : t("Browser notifications are off")}
             </strong>
             <small>{t("Sound plays on new booking")}</small>
           </div>
@@ -366,6 +470,12 @@ export function NotificationSettings() {
         </p>
       )}
 
+      {message && (
+        <p className="notice-prefs-feedback is-success" role="status">
+          {message}
+        </p>
+      )}
+
       {/* Matrix Card (Phone | Email) */}
       {!preferences && !preferencesFailed ? (
         <div className="notice-prefs-matrix" aria-hidden="true">
@@ -382,7 +492,7 @@ export function NotificationSettings() {
             <div className="notice-prefs-matrix">
               <div className="notice-prefs-matrix-head">
                 <span aria-hidden="true" />
-                <span>{t("Phone")}</span>
+                <span>{t("Browser")}</span>
                 <span>{t("Email")}</span>
               </div>
 
@@ -399,7 +509,7 @@ export function NotificationSettings() {
                     <div className="notice-prefs-check-cell">
                       <label
                         className={`notice-prefs-checkbox${phoneChecked ? " is-checked" : ""}`}
-                        aria-label={`${t(row.titleKey)} — ${t("Phone")}`}
+                        aria-label={`${t(row.titleKey)} — ${t("Browser")}`}
                       >
                         <input
                           type="checkbox"
@@ -443,12 +553,6 @@ export function NotificationSettings() {
               <Check size={17} strokeWidth={2.5} aria-hidden="true" />
               <span>{busy === "save" ? t("Saving…") : t("Save")}</span>
             </button>
-
-            {message && (
-              <p className="notice-prefs-feedback is-success" role="status">
-                {message}
-              </p>
-            )}
           </>
         )
       )}

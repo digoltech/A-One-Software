@@ -1,6 +1,8 @@
+import { createHash, randomBytes } from "node:crypto";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { Prisma, RecordStatus } from "@prisma/client";
+import { prisma } from "../config/prisma.js";
 import {
   createAgency,
   createAgent,
@@ -22,7 +24,10 @@ import {
 } from "../services/management.service.js";
 import { sendError } from "../utils/api-response.js";
 import { createEmailVerificationToken } from "../services/auth.service.js";
-import { sendRegistrationConfirmation } from "../services/email.service.js";
+import {
+  sendRegistrationConfirmation,
+  sendTeamInvitation,
+} from "../services/email.service.js";
 import { environment } from "../config/env.js";
 
 const idParam = z.string().min(1);
@@ -524,22 +529,51 @@ export async function updateAgentController(
         : undefined,
       roleId: payload.roleId,
     });
-    if (
-      payload.email &&
-      payload.email.trim().toLowerCase() === agent.email &&
-      !agent.emailVerifiedAt
-    ) {
-      void createEmailVerificationToken(agent.id)
-        .then((token) =>
-          sendRegistrationConfirmation({
+    if (payload.email && payload.email.trim().toLowerCase() === agent.email) {
+      void (async () => {
+        const pendingInvite = await prisma.invitation.findFirst({
+          where: { userId: agent.id, acceptedAt: null },
+          select: { id: true },
+        });
+        if (pendingInvite) {
+          const token = randomBytes(32).toString("hex");
+          await prisma.invitation.deleteMany({
+            where: { userId: agent.id, acceptedAt: null },
+          });
+          await prisma.invitation.create({
+            data: {
+              userId: agent.id,
+              branchId: agent.branchId ?? null,
+              roleId: agent.roleId,
+              invitedById: request.auth!.userId,
+              email: agent.email,
+              firstName: agent.firstName,
+              lastName: agent.lastName,
+              tokenHash: createHash("sha256").update(token).digest("hex"),
+              expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            },
+          });
+          await sendTeamInvitation({
+            email: agent.email,
+            firstName: agent.firstName,
+            inviterName: `${request.auth!.firstName} ${request.auth!.lastName}`,
+            agencyName: "A-One",
+            invitationUrl: `${environment.WEB_URL}/auth/invite/${encodeURIComponent(token)}`,
+          });
+        } else if (!agent.emailVerifiedAt) {
+          const token = await createEmailVerificationToken(agent.id);
+          await sendRegistrationConfirmation({
             email: agent.email,
             firstName: agent.firstName,
             verificationUrl: `${environment.WEB_URL}/auth/verify-email?token=${encodeURIComponent(token)}`,
-          }),
-        )
-        .catch((error) =>
-          console.error("Team member verification email failed", error),
-        );
+          });
+        }
+      })().catch((error) =>
+        console.error(
+          "Team member invitation/verification email failed",
+          error,
+        ),
+      );
     }
     return response.json({ success: true, data: agent });
   } catch (error) {

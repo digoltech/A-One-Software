@@ -501,7 +501,13 @@ export function BookingRecordPage({
     "CASH" | "UPI" | "BANK_TRANSFER"
   >("UPI");
   const [cancelCustomDeduction, setCancelCustomDeduction] = useState("");
-  const [cancelPolicyPercent, setCancelPolicyPercent] = useState(10);
+  const [cancelPolicyPercent, setCancelPolicyPercent] = useState<number | null>(
+    null,
+  );
+  const [cancelPolicyFeeAmount, setCancelPolicyFeeAmount] = useState<
+    number | null
+  >(null);
+  const [cancelPolicyLoading, setCancelPolicyLoading] = useState(false);
   const [cancelRequestError, setCancelRequestError] = useState("");
   const [openedAt] = useState(() => Date.now());
   const cancelDialog = useRef<HTMLDialogElement>(null);
@@ -828,17 +834,26 @@ export function BookingRecordPage({
     setCancelDetails("");
     setCancelRefundMethod("UPI");
     setCancelCustomDeduction("");
-    setCancelPolicyPercent(10);
+    setCancelPolicyPercent(null);
+    setCancelPolicyFeeAmount(null);
     setDetailSubView("cancel-request");
     if (can("finance:cancel")) {
+      setCancelPolicyLoading(true);
       void getCancellationQuote(booking.id)
         .then((quote) => {
           if (Number.isFinite(quote.feePercent)) {
             setCancelPolicyPercent(quote.feePercent);
           }
+          if (Number.isFinite(quote.feeAmount)) {
+            setCancelPolicyFeeAmount(quote.feeAmount);
+          }
         })
         .catch(() => {
-          // Keep default 10% estimate when quote fetch is unavailable
+          setCancelPolicyPercent(null);
+          setCancelPolicyFeeAmount(null);
+        })
+        .finally(() => {
+          setCancelPolicyLoading(false);
         });
     }
   }
@@ -860,7 +875,9 @@ export function BookingRecordPage({
     const effectiveDeduction =
       customTrimmed !== ""
         ? customNum
-        : Math.round(((paidAmount * cancelPolicyPercent) / 100) * 100) / 100;
+        : cancelPolicyFeeAmount != null
+          ? cancelPolicyFeeAmount
+          : 0;
     const methodLabel =
       cancelRefundMethod === "BANK_TRANSFER"
         ? "Bank transfer"
@@ -1758,7 +1775,12 @@ export function BookingRecordPage({
 
     if (detailSubView === "cancel-request") {
       const defaultDeduction =
-        Math.round(((paidAmount * cancelPolicyPercent) / 100) * 100) / 100;
+        cancelPolicyFeeAmount != null ? cancelPolicyFeeAmount : 0;
+      const policyLabel = cancelPolicyLoading
+        ? "Loading policy…"
+        : cancelPolicyPercent != null
+          ? `${cancelPolicyPercent}%`
+          : "policy";
       const customTrimmed = cancelCustomDeduction.trim();
       const customNum = Number(customTrimmed);
       const customInvalid =
@@ -1865,8 +1887,11 @@ export function BookingRecordPage({
                   <div className="booking-info-banner">
                     <Info size={16} aria-hidden="true" />
                     <span>
-                      Default {cancelPolicyPercent}% deduction applies. Enter a
-                      custom amount below if needed.
+                      {cancelPolicyLoading
+                        ? "Fetching cancellation policy from server…"
+                        : cancelPolicyPercent != null
+                          ? `Current policy deduction is ${cancelPolicyPercent}% (${formatInrWhole(defaultDeduction)}). Enter a custom amount below if needed.`
+                          : "Policy charge will be calculated from your saved cancellation tiers. Enter a custom amount below if needed."}
                     </span>
                   </div>
 
@@ -1889,8 +1914,9 @@ export function BookingRecordPage({
                       }}
                     />
                     <small className="cancel-req-helper">
-                      Leave blank to apply {cancelPolicyPercent}% ={" "}
-                      {formatInrWhole(defaultDeduction)}
+                      {cancelPolicyLoading
+                        ? "Loading policy amount…"
+                        : `Leave blank to apply ${policyLabel} = ${formatInrWhole(defaultDeduction)}`}
                     </small>
                     {customInvalid && (
                       <p className="booking-view-modal-error" role="alert">
@@ -1931,7 +1957,9 @@ export function BookingRecordPage({
                     Deduction (
                     {customTrimmed !== "" && !customInvalid
                       ? "custom"
-                      : `${cancelPolicyPercent}% default`}
+                      : cancelPolicyPercent != null
+                        ? `${cancelPolicyPercent}% policy`
+                        : policyLabel}
                     )
                   </dt>
                   <dd>− {formatInrWhole(effectiveDeduction)}</dd>
@@ -2034,9 +2062,16 @@ export function BookingRecordPage({
     }
     if (booking.cancellation) {
       const ts = formatHistoryTimestamp(booking.cancellation.cancelledAt);
+      const feeNum = Number(
+        booking.cancellation.feeAmount ?? booking.cancellationFee ?? 0,
+      );
+      const feeText =
+        feeNum > 0 ? ` (Deduction ${formatInrWhole(feeNum)})` : "";
       historyEvents.push({
         id: "cancelled",
-        text: ts ? `Booking cancelled · ${ts}` : "Booking cancelled",
+        text: ts
+          ? `Booking cancelled${feeText} · ${ts}`
+          : `Booking cancelled${feeText}`,
       });
     }
     for (const [idx, refund] of (booking.refunds ?? []).entries()) {
@@ -2083,7 +2118,9 @@ export function BookingRecordPage({
           </div>
 
           <div className="booking-view-badges">
-            {ticketCancelled ? (
+            {booking.deletedAt ? (
+              <span className="ticket-status-pill is-cancelled">Deleted</span>
+            ) : ticketCancelled ? (
               <button
                 type="button"
                 className="ticket-status-pill is-cancelled booking-view-status-btn"
@@ -2096,18 +2133,27 @@ export function BookingRecordPage({
             ) : (
               <span className="ticket-status-pill is-confirmed">Confirmed</span>
             )}
-            {booking.status === "CONFIRMED" && pendingCancelRequest && (
-              <span className="booking-view-balance-pill">
-                Cancel requested
-              </span>
-            )}
-            {!ticketCancelled && balanceDue > 0 && (
+            {!booking.deletedAt &&
+              booking.status === "CONFIRMED" &&
+              pendingCancelRequest && (
+                <span className="booking-view-balance-pill">
+                  Cancel requested
+                </span>
+              )}
+            {!booking.deletedAt && !ticketCancelled && balanceDue > 0 && (
               <span className="booking-view-balance-pill">
                 Balance {formatInrWhole(balanceDue)}
               </span>
             )}
           </div>
         </header>
+
+        {booking.deletedAt && (
+          <p className="state-message state-error" role="status">
+            This booking was deleted on{" "}
+            {new Date(booking.deletedAt).toLocaleDateString()}.
+          </p>
+        )}
 
         {error && (
           <p className="state-message state-error" role="alert">
@@ -2292,7 +2338,64 @@ export function BookingRecordPage({
                   <dd>{formatInrWhole(totalAmountNum)}</dd>
                 </div>
                 <div>
-                  <dt>Received</dt>
+                  <dt>
+                    {(booking.payments ?? []).length === 1 ? (
+                      <>
+                        Received{" "}
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 500,
+                            color: "var(--muted, #6b7280)",
+                          }}
+                        >
+                          {[
+                            booking.payments![0]?.method
+                              ? `(${formatMethod(booking.payments![0].method)})`
+                              : "",
+                            formatHistoryTimestamp(
+                              booking.payments![0]?.receivedAt,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div>Received</div>
+                        {(booking.payments ?? []).length > 1 && (
+                          <div
+                            style={{
+                              marginTop: 4,
+                              fontSize: 12,
+                              fontWeight: 500,
+                              color: "var(--muted, #6b7280)",
+                              display: "grid",
+                              gap: 2,
+                            }}
+                          >
+                            {(booking.payments ?? []).map((payment, idx) => {
+                              const ts = formatHistoryTimestamp(
+                                payment.receivedAt,
+                              );
+                              const methodLabel = payment.method
+                                ? `(${formatMethod(payment.method)})`
+                                : "";
+                              const meta = [
+                                formatInrWhole(Number(payment.amount ?? 0)),
+                                methodLabel,
+                                ts,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ");
+                              return <div key={payment.id ?? idx}>{meta}</div>;
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </dt>
                   <dd>{formatInrWhole(paidAmount)}</dd>
                 </div>
                 {booking.status === "CANCELLED" || refundedAmount > 0 ? (
@@ -2310,7 +2413,66 @@ export function BookingRecordPage({
                       </dd>
                     </div>
                     <div className="payment-summary-due">
-                      <dt>Refunded</dt>
+                      <dt>
+                        {(booking.refunds ?? []).length === 1 ? (
+                          <>
+                            Refunded{" "}
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 500,
+                                color: "var(--muted, #6b7280)",
+                              }}
+                            >
+                              {[
+                                booking.refunds![0]?.method
+                                  ? `(${formatMethod(booking.refunds![0].method)})`
+                                  : "",
+                                formatHistoryTimestamp(
+                                  booking.refunds![0]?.refundedAt,
+                                ),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <div>Refunded</div>
+                            {(booking.refunds ?? []).length > 1 && (
+                              <div
+                                style={{
+                                  marginTop: 4,
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  color: "var(--muted, #6b7280)",
+                                  display: "grid",
+                                  gap: 2,
+                                }}
+                              >
+                                {(booking.refunds ?? []).map((refund, idx) => {
+                                  const ts = formatHistoryTimestamp(
+                                    refund.refundedAt,
+                                  );
+                                  const methodLabel = refund.method
+                                    ? `(${formatMethod(refund.method)})`
+                                    : "";
+                                  const meta = [
+                                    formatInrWhole(Number(refund.amount ?? 0)),
+                                    methodLabel,
+                                    ts,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ");
+                                  return (
+                                    <div key={refund.id ?? idx}>{meta}</div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </dt>
                       <dd>{formatInrWhole(refundedAmount)}</dd>
                     </div>
                     {refundableRemaining > 0 && (

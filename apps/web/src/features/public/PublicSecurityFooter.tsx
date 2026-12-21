@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, Lock, FileText, ExternalLink, X, Info, CheckCircle2 } from "lucide-react";
+import {
+  ShieldCheck,
+  Lock,
+  FileText,
+  ExternalLink,
+  X,
+  Info,
+  CheckCircle2,
+} from "lucide-react";
 
 interface PublicSecurityFooterProps {
   agencyName?: string;
@@ -12,12 +20,14 @@ interface PublicSecurityFooterProps {
 }
 
 export function PublicSecurityFooter({
-  agencyName = "Traos Transport",
+  agencyName = "AOne Transport",
   agencyPhone,
   agencyEmail,
   documentType = "ticket",
 }: PublicSecurityFooterProps) {
-  const [activeModal, setActiveModal] = useState<"privacy" | "terms" | null>(null);
+  const [activeModal, setActiveModal] = useState<"privacy" | "terms" | null>(
+    null,
+  );
 
   return (
     <>
@@ -34,7 +44,10 @@ export function PublicSecurityFooter({
           </div>
           <div className="public-trust-item">
             <CheckCircle2 size={15} className="text-slate-600" />
-            <span>Official Verified {documentType === "ticket" ? "E-Ticket" : "Brochure"}</span>
+            <span>
+              Official Verified{" "}
+              {documentType === "ticket" ? "E-Ticket" : "Brochure"}
+            </span>
           </div>
         </div>
 
@@ -42,7 +55,9 @@ export function PublicSecurityFooter({
         <div className="public-privacy-notice">
           <Info size={14} className="public-privacy-notice-icon" />
           <p>
-            This public link is provided for convenience. Passenger contact numbers and email addresses are automatically masked in accordance with data privacy regulations.
+            This public link is provided for convenience. Passenger contact
+            numbers and email addresses are automatically masked in accordance
+            with data privacy regulations.
           </p>
         </div>
 
@@ -71,7 +86,8 @@ export function PublicSecurityFooter({
           <div className="public-footer-support">
             {agencyPhone || agencyEmail ? (
               <span>
-                Support: {[agencyPhone, agencyEmail].filter(Boolean).join(" · ")}
+                Support:{" "}
+                {[agencyPhone, agencyEmail].filter(Boolean).join(" · ")}
               </span>
             ) : (
               <span>Issued by {agencyName}</span>
@@ -82,14 +98,18 @@ export function PublicSecurityFooter({
         {/* Platform Attribution */}
         <div className="public-footer-bottom">
           <span>
-            Powered by <strong>Traos</strong> · DigolTech Transport Management Platform
+            Powered by <strong>AOne</strong> · DigolTech Transport Management
+            Platform
           </span>
         </div>
       </footer>
 
       {/* Quick-View Privacy Policy Modal */}
       {activeModal === "privacy" && (
-        <div className="public-modal-backdrop" onClick={() => setActiveModal(null)}>
+        <div
+          className="public-modal-backdrop"
+          onClick={() => setActiveModal(null)}
+        >
           <div
             className="public-modal-dialog"
             role="dialog"
@@ -117,22 +137,33 @@ export function PublicSecurityFooter({
             <div className="public-modal-body">
               <h4>1. Protection of Passenger Contact Information (PII)</h4>
               <p>
-                To prevent unsolicited contact and identity tracking, passenger telephone numbers and email addresses are automatically masked on all publicly shareable links (e.g. <code>+91 98•••• ••09</code>). Full details are restricted to authorized booking agency staff.
+                To prevent unsolicited contact and identity tracking, passenger
+                telephone numbers and email addresses are automatically masked
+                on all publicly shareable links (e.g.{" "}
+                <code>+91 98•••• ••09</code>). Full details are restricted to
+                authorized booking agency staff.
               </p>
 
               <h4>2. Information Stored on This Document</h4>
               <p>
-                This document contains travel logistics including departure and arrival locations, travel dates, passenger names, seat assignments, and fare totals required for travel verification and boarding clearance.
+                This document contains travel logistics including departure and
+                arrival locations, travel dates, passenger names, seat
+                assignments, and fare totals required for travel verification
+                and boarding clearance.
               </p>
 
               <h4>3. No Payment Card Storage</h4>
               <p>
-                Traos and booking operators do not store raw credit or debit card numbers on public records. All financial transactions are secured in compliance with data security standards.
+                AOne and booking operators do not store raw credit or debit card
+                numbers on public records. All financial transactions are
+                secured in compliance with data security standards.
               </p>
 
               <h4>4. Your Rights</h4>
               <p>
-                Passengers have the right to request access to or correction of their travel records by contacting the issuing agency directly or through the platform privacy center.
+                Passengers have the right to request access to or correction of
+                their travel records by contacting the issuing agency directly
+                or through the platform privacy center.
               </p>
             </div>
 
@@ -160,7 +191,10 @@ export function PublicSecurityFooter({
 
       {/* Quick-View Terms & Conditions Modal */}
       {activeModal === "terms" && (
-        <div className="public-modal-backdrop" onClick={() => setActiveModal(null)}>
+        <div
+          className="public-modal-backdrop"
+          onClick={() => setActiveModal(null)}
+        >
           <div
             className="public-modal-dialog"
             role="dialog"
@@ -188,22 +222,30 @@ export function PublicSecurityFooter({
             <div className="public-modal-body">
               <h4>1. Validity of E-Ticket / Confirmation</h4>
               <p>
-                This e-ticket / confirmation voucher is valid solely for the passenger(s), travel route, date, and service indicated. It is non-transferable once issued.
+                This e-ticket / confirmation voucher is valid solely for the
+                passenger(s), travel route, date, and service indicated. It is
+                non-transferable once issued.
               </p>
 
               <h4>2. Identification Requirement at Boarding</h4>
               <p>
-                Every traveller must present a valid government-issued photo ID card (such as Aadhaar, Driving License, Voter ID, or Passport) matching the passenger name at boarding or tour check-in.
+                Every traveller must present a valid government-issued photo ID
+                card (such as Aadhaar, Driving License, Voter ID, or Passport)
+                matching the passenger name at boarding or tour check-in.
               </p>
 
               <h4>3. Boarding Time & Reporting</h4>
               <p>
-                Passengers are required to report at the assigned boarding point at least 20 minutes prior to scheduled departure. Operators are not liable for delayed arrivals.
+                Passengers are required to report at the assigned boarding point
+                at least 20 minutes prior to scheduled departure. Operators are
+                not liable for delayed arrivals.
               </p>
 
               <h4>4. Cancellations, Rescheduling & Refunds</h4>
               <p>
-                Cancellation fees and refund eligibility are subject to the specific fare rules of the issuing agency. Cancelled tickets are permanently invalidated and cannot be used for travel.
+                Cancellation fees and refund eligibility are subject to the
+                specific fare rules of the issuing agency. Cancelled tickets are
+                permanently invalidated and cannot be used for travel.
               </p>
             </div>
 

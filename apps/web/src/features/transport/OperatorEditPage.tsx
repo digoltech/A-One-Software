@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, LoaderCircle, MapPin } from "lucide-react";
+import { ArrowLeft, Check, MapPin } from "lucide-react";
 import { getOperator, updateOperator } from "../auth/services/api-client";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import {
@@ -15,6 +15,7 @@ import {
 import "../../styles/operators-hub.css";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RequiredMark } from "../../ui/RequiredMark";
+import { RecordSkeleton } from "../../ui/Skeleton";
 
 export function OperatorEditPage({ id }: { id: string }) {
   const router = useRouter();
@@ -158,10 +159,7 @@ export function OperatorEditPage({ id }: { id: string }) {
         )}
 
         {loading ? (
-          <div className="operators-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <RecordSkeleton />
         ) : (
           <>
             <div className="operators-editor-grid">

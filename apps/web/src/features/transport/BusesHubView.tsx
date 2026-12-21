@@ -40,10 +40,13 @@ import {
 } from "../../ui/entity-drafts";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { DeleteRecordButton } from "../../ui/DeleteRecordButton";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { busTypeLabel } from "./fleet-formatters";
 import "../../styles/fleet-hub.css";
@@ -78,7 +81,6 @@ export function BusesHubView() {
   const locale = useLocale();
   const searchParams = useSearchParams();
   const branchParam = searchParams.get("branchId") ?? "";
-  const confirm = useConfirmation();
   const { user } = useAuth();
   const { branches } = useAgencyBranchesAndEmployees();
 
@@ -322,43 +324,6 @@ export function BusesHubView() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      const collected: Bus[] = [];
-      let nextPage = 1;
-      let totalPagesToFetch = 1;
-      do {
-        const res = await getBuses({
-          page: String(nextPage),
-          limit: "50",
-          search: search.trim() || undefined,
-          status: statusFilter || undefined,
-          busType: typeFilter || undefined,
-          operatorId: operatorFilter || undefined,
-          branchId: branchFilter || undefined,
-          sortBy: sort.id,
-          sortDirection: sort.direction,
-        });
-        collected.push(...res.data);
-        totalPagesToFetch = res.meta.totalPages;
-        nextPage += 1;
-      } while (nextPage <= totalPagesToFetch && nextPage <= 20);
-      await buildAndExport(
-        collected,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to export buses",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -400,29 +365,6 @@ export function BusesHubView() {
     }
   }
 
-  async function handleDeleteSingleBus(bus: Bus) {
-    if (bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: bus.busNumber,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
-    setBulkDeleting(true);
-    setError("");
-    try {
-      const preview = await getDeletionPreview("buses", bus.id);
-      await deleteTransportRecord("buses", bus.id, preview.version);
-      setSelectedIds((prev) => prev.filter((id) => id !== bus.id));
-      await loadBuses();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to remove bus");
-    } finally {
-      setBulkDeleting(false);
-    }
-  }
-
   const startIndex = totalBuses === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const endIndex = Math.min(totalBuses, page * PAGE_SIZE);
   const pageNumbers = Array.from({ length: Math.min(pages, 7) }, (_, i) => {
@@ -449,7 +391,7 @@ export function BusesHubView() {
             <span>{t("Drivers")}</span>
           </Link>
           {canCreateBus && (
-            <Link href="/dashboard/buses/new" className="fleet-primary-pill">
+            <Link href="/dashboard/buses/new" className="hub-add-pill">
               <Plus size={16} aria-hidden="true" />
               <span>{t("New bus")}</span>
             </Link>
@@ -489,7 +431,7 @@ export function BusesHubView() {
         <div className="fleet-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -497,36 +439,49 @@ export function BusesHubView() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
-          {downloadMenuOpen && (
-            <div className="fleet-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Buses"
+            fileName="buses"
+            rows={rows}
+            selectedRows={rows.filter((b) => selectedIds.includes(b.id))}
+            columns={[
+              {
+                id: "busNumber",
+                label: "Bus number",
+                value: (b) => b.busNumber,
+              },
+              {
+                id: "type",
+                label: "Type",
+                value: (b) => `${busTypeLabel(b)} ${b.totalSeats} seats`,
+              },
+              { id: "ac", label: "AC", value: (b) => b.climate },
+              {
+                id: "driver",
+                label: "Driver",
+                value: (b) => b.assignedDriver?.name ?? "—",
+              },
+              {
+                id: "operator",
+                label: "Operator",
+                value: (b) => b.operator?.name ?? b.operatorName ?? "Self",
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (b) =>
+                  b.status === "ACTIVE" ? "Active" : "In maintenance",
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -741,10 +696,7 @@ export function BusesHubView() {
             }}
           />
         ) : loading ? (
-          <div className="fleet-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={5} rows={6} />
         ) : rows.length === 0 ? (
           <div className="fleet-empty">
             <BusFront size={24} aria-hidden="true" />
@@ -895,7 +847,7 @@ export function BusesHubView() {
                               canDeleteBus && (
                                 <button
                                   type="button"
-                                  className="tickets-view-btn"
+                                  className="table-restore-btn"
                                   disabled={restoringId === bus.id}
                                   onClick={async () => {
                                     setRestoringId(bus.id);
@@ -942,18 +894,14 @@ export function BusesHubView() {
                                   </Link>
                                 )}
                                 {canDeleteBus && (
-                                  <button
-                                    type="button"
-                                    className="icon-action-btn is-danger"
-                                    disabled={bulkDeleting}
-                                    title={t("Delete")}
-                                    aria-label={`${t("Delete")} ${bus.busNumber}`}
-                                    onClick={() =>
-                                      void handleDeleteSingleBus(bus)
-                                    }
-                                  >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                  </button>
+                                  <DeleteRecordButton
+                                    resource="buses"
+                                    id={bus.id}
+                                    triggerClassName="icon-action-btn is-danger"
+                                    triggerAriaLabel={`${t("Delete")} ${bus.busNumber}`}
+                                    triggerIconOnly
+                                    onDeleted={loadBuses}
+                                  />
                                 )}
                               </>
                             )}
@@ -1038,48 +986,17 @@ export function BusesHubView() {
         </div>
       )}
 
-      {confirmBulkOpen && (
-        <div
-          className="fleet-delete-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-bus-delete-title"
-        >
-          <div className="fleet-delete-dialog">
-            <div className="fleet-delete-icon">
-              <Trash2 size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 id="bulk-bus-delete-title">{t("Remove selected?")}</h3>
-              <p>
-                {t(
-                  "Trips and bookings stay intact. Unused records are removed or archived safely.",
-                )}{" "}
-                ({selectedRecords.length} {t("selected")})
-              </p>
-            </div>
-            <div className="fleet-delete-actions">
-              <button
-                type="button"
-                className="fleet-delete-confirm-btn"
-                disabled={bulkDeleting}
-                onClick={() => void confirmBulkDelete()}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                <span>{bulkDeleting ? t("Loading…") : t("Yes, remove")}</span>
-              </button>
-              <button
-                type="button"
-                className="fleet-delete-keep-btn"
-                disabled={bulkDeleting}
-                onClick={() => setConfirmBulkOpen(false)}
-              >
-                {t("Keep")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected buses?"
+        name={`${selectedRecords.length} ${t("selected")}`}
+        kind="bus"
+        message="Tours and bookings stay intact. Unused buses are removed safely."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
     </div>
   );
 }

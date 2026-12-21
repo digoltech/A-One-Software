@@ -72,7 +72,6 @@ export function ProfileOverview() {
     (user.role === "SUPER_ADMIN" ||
       user.role === "ADMIN" ||
       user.role === "AGENCY_ADMIN" ||
-      user.role === "BRANCH_ADMIN" ||
       user.permissions.includes("company:update") ||
       user.permissions.includes("agency:update")),
   );
@@ -94,13 +93,15 @@ export function ProfileOverview() {
         description="Your account and agency details in one place."
         action={
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <Link
-              href="/dashboard/settings?tab=profile"
-              className="button button-secondary"
-            >
-              <Pencil size={15} />
-              Edit profile
-            </Link>
+            {user?.role !== "AGENT" && (
+              <Link
+                href="/dashboard/settings?tab=profile"
+                className="button button-secondary"
+              >
+                <Pencil size={15} />
+                Edit profile
+              </Link>
+            )}
             {canEditAgency && (
               <Link
                 href="/dashboard/settings?tab=agency"

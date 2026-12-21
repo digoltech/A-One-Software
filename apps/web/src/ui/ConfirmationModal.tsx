@@ -15,6 +15,7 @@ import { AlertTriangle, X } from "lucide-react";
 import { Button } from "./Button";
 import { useTranslations } from "../i18n/LocaleProvider";
 import "../styles/confirmation-modal.css";
+import "../styles/delete-record.css";
 
 export type ConfirmationOptions = {
   title: string;
@@ -73,7 +74,7 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
       {pending && (
         <dialog
           ref={dialog}
-          className="confirmation-modal"
+          className="confirmation-modal delete-record-dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
@@ -88,20 +89,31 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
             if (event.target === event.currentTarget) finish(false);
           }}
         >
-          <div className="confirmation-modal-content">
+          <div className="confirmation-modal-content delete-record-content">
             <button
               type="button"
               className="confirmation-modal-close"
               aria-label={t("Close confirmation")}
               onClick={() => finish(false)}
             >
-              <X size={19} />
+              <X size={18} />
             </button>
-            <span className="confirmation-modal-icon">
-              <AlertTriangle size={26} aria-hidden="true" />
-            </span>
-            <h2 id={titleId}>{t(pending.title)}</h2>
-            <p id={descriptionId}>{t(pending.description)}</p>
+            <div className="delete-record-header">
+              <span className="delete-record-icon">
+                <AlertTriangle size={22} aria-hidden="true" />
+              </span>
+              <div className="delete-record-heading">
+                <p className="delete-record-eyebrow">
+                  {pending.destructive === false
+                    ? t("CONFIRM ACTION")
+                    : t("CONFIRM DELETION")}
+                </p>
+                <h2 id={titleId}>{t(pending.title)}</h2>
+              </div>
+            </div>
+            <p id={descriptionId} className="delete-record-message">
+              {t(pending.description)}
+            </p>
             <div className="confirmation-modal-actions">
               <button
                 ref={cancelButton}
@@ -151,7 +163,7 @@ export async function confirmStatusChange(
       : next === "ACTIVE"
         ? "Reactivate"
         : next === "CANCELLED"
-          ? "Cancel trip"
+          ? "Cancel tour"
           : "Change status";
   return confirm({
     title: `${action}?`,

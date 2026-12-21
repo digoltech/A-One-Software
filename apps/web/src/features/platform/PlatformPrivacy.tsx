@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, ShieldCheck } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { SkeletonList } from "../../ui/Skeleton";
 import {
   downloadPrivacyExport,
   getPrivacyRequests,
@@ -89,7 +90,7 @@ export function PlatformPrivacy() {
         </p>
       ) : null}
       {loading ? (
-        <div className="platform-loading">Loading privacy requests…</div>
+        <SkeletonList rows={5} />
       ) : rows.length ? (
         <div className="platform-request-list">
           {rows.map((row) => (

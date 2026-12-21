@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  sanitizeEmailInput,
+  sanitizeGstInput,
+  sanitizePhoneInput,
+} from "@traos/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Info, Mail, MapPin } from "lucide-react";
@@ -164,12 +169,23 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
     let active = true;
     const timer = window.setTimeout(() => {
       setTripLoading(true);
-      void getTrips({ limit: "50", status: "SCHEDULED" })
+      void getTrips({ limit: "50", visibility: "active" })
         .then((res) => {
-          if (active) setTrips(res.data);
+          if (!active) return;
+          const rows = Array.isArray(res)
+            ? res
+            : Array.isArray(res?.data)
+              ? res.data
+              : [];
+          setTrips(
+            rows.filter(
+              (trip) =>
+                trip.status !== "CANCELLED" && trip.status !== "COMPLETED",
+            ),
+          );
         })
         .catch(() => {
-          // Non-fatal: saving customer still works without linked tour package.
+          if (active) setTrips([]);
         })
         .finally(() => {
           if (active) setTripLoading(false);
@@ -400,7 +416,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                 value={phone}
                 disabled={identityLocked}
                 onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                  setPhone(sanitizePhoneInput(event.target.value, 10))
                 }
                 required
                 maxLength={10}
@@ -424,7 +440,9 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
               <input
                 type="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) =>
+                  setEmail(sanitizeEmailInput(event.target.value))
+                }
                 autoComplete="email"
                 placeholder="meera@gmail.com"
               />
@@ -461,7 +479,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                 type="text"
                 value={gstNumber}
                 onChange={(event) =>
-                  setGstNumber(event.target.value.toUpperCase())
+                  setGstNumber(sanitizeGstInput(event.target.value))
                 }
                 maxLength={30}
                 placeholder="24ABCDE1234F1Z5"
@@ -511,8 +529,9 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                 </option>
                 {trips.map((trip) => (
                   <option key={trip.id} value={trip.id}>
-                    {trip.route.source} → {trip.route.destination} ·{" "}
-                    {trip.tripCode} ({trip.travelDate.slice(0, 10)})
+                    {trip.route?.source ?? ""} → {trip.route?.destination ?? ""}{" "}
+                    · {trip.tripCode} (
+                    {String(trip.travelDate ?? "").slice(0, 10)})
                   </option>
                 ))}
                 {canCreateTrip && (

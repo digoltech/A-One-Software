@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   LoaderCircle,
   Plus,
   Search,
@@ -20,6 +21,9 @@ import {
 } from "lucide-react";
 import { DataTable } from "../../ui/DataTable";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
+import { RestoreRecordButton } from "../../ui/RestoreRecordButton";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
+import { WhatsAppIcon } from "../../ui/WhatsAppIcon";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
 import { useTablePageSize } from "../../ui/useTablePageSize";
 import { CustomSelect } from "../../ui/CustomSelect";
@@ -29,6 +33,8 @@ import { localizeText } from "../../i18n/errors";
 import { formatDecimal, getFormattingLocale } from "../../i18n/format-client";
 import { Translate } from "../../i18n/Translate";
 import { useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { useAgencyBranchesAndEmployees } from "../../ui/useAgencyBranchesAndEmployees";
 import { createTicketDocument } from "@traos/shared/ticket";
@@ -174,7 +180,6 @@ export function BookingHistory({
   const [status, setStatus] = useState(initialStatus);
   const [visibility, setVisibility] = useState<RecordVisibility>("active");
   const [bookingDrafts, setBookingDrafts] = useState<SavedBookingDraft[]>([]);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [branchFilter, setBranchFilter] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("");
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -206,6 +211,8 @@ export function BookingHistory({
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [shareBooking, setShareBooking] = useState<BookingRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BookingRecord | null>(null);
+  const [deletingSingle, setDeletingSingle] = useState(false);
   const [today, setToday] = useState(initialTodayInIndia);
 
   const pageSize = compact ? 5 : Math.min(preferredPageSize || 10, 10);
@@ -215,6 +222,24 @@ export function BookingHistory({
     user?.role === "SUPER_ADMIN" ||
     Boolean(user?.permissions.includes("booking:create"));
 
+  async function confirmDeleteSingleBooking() {
+    if (!deleteTarget || deletingSingle) return;
+    setDeletingSingle(true);
+    setError("");
+    try {
+      await deleteBooking(deleteTarget.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      setDeleteTarget(null);
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete booking",
+      );
+      setDeleteTarget(null);
+    } finally {
+      setDeletingSingle(false);
+    }
+  }
   const isPastBooking = (row: BookingRecord) =>
     row.trip.travelDate.slice(0, 10) < today;
   const isCancelledBooking = (row: BookingRecord) =>
@@ -437,37 +462,6 @@ export function BookingHistory({
       format,
       todayInIndia(),
     );
-  }
-
-  async function handleExport(format: ExportFormat) {
-    if (exporting) return;
-    setExporting(true);
-    setDownloadMenuOpen(false);
-    try {
-      const allRows = await fetchAllPages((nextPage) =>
-        getBookings({
-          page: String(nextPage),
-          limit: "100",
-          search: pnr,
-          tripCode,
-          ...(selectedTripId ? { tripId: selectedTripId } : {}),
-          date,
-          ...(period ? { period } : {}),
-          ...(status ? { status } : {}),
-          ...(branchFilter ? { branchId: branchFilter } : {}),
-          ...(employeeFilter ? { employee: employeeFilter } : {}),
-        }),
-      );
-      await exportBookingList("Bookings", allRows, format);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : localizeText("Unable to export bookings"),
-      );
-    } finally {
-      setExporting(false);
-    }
   }
 
   async function handleExportSelected(format: ExportFormat) {
@@ -958,31 +952,75 @@ export function BookingHistory({
               <Translate text={exporting ? "Exporting…" : "Download"} />
             </span>
           </button>
-          {downloadMenuOpen && (
-            <div className="tickets-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExport("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Booking history"
+            fileName={todayInIndia()}
+            rows={sortedRows}
+            totalRecords={total}
+            selectedRows={sortedRows.filter((item) =>
+              selectedIds.includes(item.id),
+            )}
+            fetchAllRows={() =>
+              fetchAllPages((nextPage) =>
+                getBookings({
+                  page: String(nextPage),
+                  limit: "100",
+                  search: pnr,
+                  tripCode,
+                  ...(selectedTripId ? { tripId: selectedTripId } : {}),
+                  date,
+                  ...(period ? { period } : {}),
+                  ...(status ? { status } : {}),
+                  ...(branchFilter ? { branchId: branchFilter } : {}),
+                  ...(employeeFilter ? { employee: employeeFilter } : {}),
+                }),
+              )
+            }
+            columns={[
+              { id: "pnr", label: "PNR", value: (item) => item.pnr },
+              {
+                id: "customer",
+                label: "Customer",
+                value: (item) => primaryPassengerName(item),
+              },
+              {
+                id: "package",
+                label: "Tour package",
+                value: (item) =>
+                  `${packageLabel(item)} · ${formatShortDate(item.trip.travelDate, locale)}`,
+              },
+              {
+                id: "passengers",
+                label: "Passengers",
+                value: (item) => passengersSummary(item),
+              },
+              {
+                id: "amount",
+                label: "Amount",
+                value: (item) =>
+                  `${item.currency} ${formatDecimal(Number(item.totalAmount))}`,
+              },
+              {
+                id: "paymentMode",
+                label: "Payment mode",
+                value: (item) => paymentMethodsLabel(item.payments) || "—",
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: (item) => {
+                  if (item.cancellationRequest?.status === "PENDING")
+                    return "Cancel request";
+                  if (isCancelledBooking(item)) return "Cancelled";
+                  if ((item.dueAmount ?? 0) > 0.01)
+                    return `Due ${item.currency} ${Math.round(item.dueAmount ?? 0)}`;
+                  return "Confirmed";
+                },
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -1233,10 +1271,7 @@ export function BookingHistory({
             }}
           />
         ) : loading ? (
-          <div className="tickets-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>Loading bookings…</span>
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : sortedRows.length === 0 ? (
           <div className="tickets-empty">
             <Ticket size={24} aria-hidden="true" />
@@ -1351,8 +1386,8 @@ export function BookingHistory({
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th scope="col" className="is-right">
-                      Action
+                    <th scope="col" style={{ textAlign: "center" }}>
+                      Actions
                     </th>
                   </tr>
                 </thead>
@@ -1455,39 +1490,53 @@ export function BookingHistory({
                         </td>
                         <td className="tickets-cell-action">
                           {row.deletedAt ? (
-                            <button
-                              type="button"
-                              className="tickets-view-btn"
-                              disabled={restoringId === row.id}
-                              onClick={async () => {
-                                setRestoringId(row.id);
-                                try {
+                            <div className="tickets-icon-actions">
+                              <Link
+                                prefetch={false}
+                                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                                className="tickets-icon-btn"
+                                aria-label={`View ticket ${row.pnr}`}
+                                title="View"
+                              >
+                                <Eye size={15} aria-hidden="true" />
+                              </Link>
+                              <RestoreRecordButton
+                                onRestore={async () => {
                                   await restoreBooking(row.id);
                                   await load();
-                                } catch (cause) {
-                                  setError(
-                                    cause instanceof Error
-                                      ? cause.message
-                                      : "Unable to restore booking",
-                                  );
-                                } finally {
-                                  setRestoringId(null);
-                                }
-                              }}
-                            >
-                              {restoringId === row.id
-                                ? "Restoring…"
-                                : "Restore"}
-                            </button>
+                                }}
+                              />
+                            </div>
                           ) : (
-                            <Link
-                              prefetch={false}
-                              href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
-                              className="tickets-view-btn"
-                              aria-label={`View ticket ${row.pnr}`}
-                            >
-                              View
-                            </Link>
+                            <div className="tickets-icon-actions">
+                              <Link
+                                prefetch={false}
+                                href={`/dashboard/bookings/${encodeURIComponent(row.pnr)}`}
+                                className="tickets-icon-btn"
+                                aria-label={`View ticket ${row.pnr}`}
+                                title="View"
+                              >
+                                <Eye size={15} aria-hidden="true" />
+                              </Link>
+                              <button
+                                type="button"
+                                className="tickets-icon-btn is-whatsapp"
+                                aria-label={`Share ticket ${row.pnr}`}
+                                title="Share on WhatsApp"
+                                onClick={() => setShareBooking(row)}
+                              >
+                                <WhatsAppIcon size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="tickets-icon-btn is-danger"
+                                aria-label={`Delete ticket ${row.pnr}`}
+                                title="Delete"
+                                onClick={() => setDeleteTarget(row)}
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -1629,6 +1678,18 @@ export function BookingHistory({
           onClose={() => setShareBooking(null)}
         />
       )}
+
+      <UnifiedDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete booking?"
+        name={deleteTarget ? `PNR ${deleteTarget.pnr}` : ""}
+        kind="booking"
+        message="This booking will be moved to deleted records and can be restored later."
+        confirmLabel="Delete"
+        busy={deletingSingle}
+        onConfirm={() => void confirmDeleteSingleBooking()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </section>
   );
 }

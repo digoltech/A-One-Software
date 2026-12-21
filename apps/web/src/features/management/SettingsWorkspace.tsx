@@ -5,7 +5,12 @@ import { ValidatedForm } from "../../ui/ValidatedForm";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Building2, ImageUp, Save } from "lucide-react";
-import type { AgencyBranding } from "@traos/shared";
+import {
+  sanitizeEmailInput,
+  sanitizeGstInput,
+  sanitizePhoneInput,
+  type AgencyBranding,
+} from "@traos/shared";
 import {
   getAgencySettings,
   saveAgencySettings,
@@ -105,7 +110,15 @@ function AgencySettingsContent() {
     };
   }, [user]);
   function change(key: Field, value: string) {
-    setValues((current) => ({ ...current, [key]: value }));
+    const nextValue =
+      key === "gstNumber"
+        ? sanitizeGstInput(value)
+        : key === "phone"
+          ? sanitizePhoneInput(value, 10)
+          : key === "email"
+            ? sanitizeEmailInput(value)
+            : value;
+    setValues((current) => ({ ...current, [key]: nextValue }));
     setNotice("");
   }
   function input(key: Field, label: string, type = "text") {

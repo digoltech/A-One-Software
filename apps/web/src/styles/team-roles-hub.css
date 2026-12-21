@@ -960,6 +960,7 @@
 .member-info-item {
   display: grid;
   gap: 3px;
+  min-width: 0;
 }
 
 .member-info-label {
@@ -973,6 +974,8 @@
   font-weight: 750;
   color: #181414;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .member-actions-row {
@@ -1047,6 +1050,13 @@
   }
   .member-work-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .member-info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 }
 

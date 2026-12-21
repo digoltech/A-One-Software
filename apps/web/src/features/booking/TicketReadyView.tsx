@@ -108,7 +108,7 @@ export function TicketReadyView({
     dueNum <= 0 && totalNum > 0
       ? "Paid in full"
       : paidNum > 0
-        ? "Advance paid"
+        ? `Partial paid · Paid ₹${paidNum.toLocaleString("en-IN")} · Due ₹${dueNum.toLocaleString("en-IN")}`
         : "Pay later";
 
   const paymentModeLabels: Record<string, string> = {
@@ -232,6 +232,33 @@ export function TicketReadyView({
               <ArrowLeft size={16} aria-hidden="true" />
             </Link>
           )}
+          {booking.status !== "CANCELLED" && !booking.deletedAt && (
+            <span
+              key={booking.pnr}
+              className="ticket-ready-success-badge"
+              aria-hidden="true"
+            >
+              <svg
+                className="ticket-ready-success-svg"
+                viewBox="0 0 52 52"
+                width="44"
+                height="44"
+              >
+                <circle
+                  className="ticket-ready-success-circle"
+                  cx="26"
+                  cy="26"
+                  r="24"
+                  fill="none"
+                />
+                <path
+                  className="ticket-ready-success-tick"
+                  fill="none"
+                  d="M14.1 27.2l7.1 7.2 16.7-16.8"
+                />
+              </svg>
+            </span>
+          )}
           <div>
             <h1 id="ticket-ready-heading">
               <Translate text="Ticket ready" />
@@ -244,13 +271,19 @@ export function TicketReadyView({
 
         <span
           className={
-            booking.status === "CANCELLED"
+            booking.deletedAt || booking.status === "CANCELLED"
               ? "ticket-status-pill is-cancelled"
               : "ticket-status-pill is-confirmed"
           }
         >
           <Translate
-            text={booking.status === "CANCELLED" ? "Cancelled" : "Confirmed"}
+            text={
+              booking.deletedAt
+                ? "Deleted"
+                : booking.status === "CANCELLED"
+                  ? "Cancelled"
+                  : "Confirmed"
+            }
           />
         </span>
       </header>

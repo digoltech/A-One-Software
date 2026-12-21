@@ -105,6 +105,22 @@ publicShareRouter.get(
                 phone: true,
                 email: true,
                 seatName: true,
+                tourCategoryLabel: true,
+                tourCategoryFare: true,
+              },
+            },
+            payments: {
+              orderBy: { receivedAt: "asc" },
+              select: {
+                amount: true,
+                method: true,
+                receivedAt: true,
+              },
+            },
+            refunds: {
+              select: {
+                amount: true,
+                method: true,
               },
             },
           },
@@ -156,7 +172,17 @@ publicShareRouter.get(
         phone: maskPhoneNumber(p.phone),
         email: maskEmailAddress(p.email),
         seatName: p.seatName,
+        tourCategoryLabel: p.tourCategoryLabel,
+        tourCategoryFare: p.tourCategoryFare,
       }));
+      const paidAmount = (booking.payments ?? []).reduce(
+        (sum, p) => sum + Number(p.amount ?? 0),
+        0,
+      );
+      const dueAmount = Math.max(
+        0,
+        Math.round((Number(booking.totalAmount ?? 0) - paidAmount) * 100) / 100,
+      );
 
       const sanitizedItinerary = (booking.trip?.itinerary ?? []).map(
         (stop, idx) => ({
@@ -190,6 +216,10 @@ publicShareRouter.get(
           taxAmount: booking.taxAmount,
           taxRate: booking.taxRate,
           totalAmount: booking.totalAmount,
+          paidAmount,
+          dueAmount,
+          payments: booking.payments,
+          refunds: booking.refunds,
           createdAt: booking.createdAt,
           agency: company ? { ...company, brandColor: null } : null,
           branch: branch ?? booking.trip?.branch ?? null,

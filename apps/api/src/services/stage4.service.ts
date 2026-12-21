@@ -955,7 +955,7 @@ export async function sendTestEmailNotification(context: AuthContext) {
   try {
     await sendEmail({
       to: context.email,
-      subject: "Your Traos by DigolTech test notification",
+      subject: "Your AOne by DigolTech test notification",
       text: "Email notifications are working for your account.",
       html: emailLayout(
         "Test notification",

@@ -28,6 +28,18 @@ export async function exportBrochureElementToPdf(
   });
 
   try {
+    const images = Array.from(element.querySelectorAll("img"));
+    await Promise.all(
+      images.map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener("load", () => resolve(), { once: true });
+              img.addEventListener("error", () => resolve(), { once: true });
+            }),
+      ),
+    );
+
     const canvas = await html2canvas(element, {
       scale: 2,
       useCORS: true,

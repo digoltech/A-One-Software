@@ -8,13 +8,13 @@ import {
   Download,
   Eye,
   FileText,
-  LoaderCircle,
   Search,
   SlidersHorizontal,
   Wallet,
   X,
 } from "lucide-react";
 import { Translate } from "../../i18n/Translate";
+import { TableSkeleton } from "../../ui/Skeleton";
 import { useTranslations } from "../../i18n/LocaleProvider";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
@@ -663,12 +663,7 @@ export function FinanceLedgerPanel({
 
       <div className="finance-table-card">
         {loading ? (
-          <div className="finance-loading-state" role="status">
-            <LoaderCircle size={20} className="spin" aria-hidden="true" />
-            <span>
-              <Translate text="Loading ledger entries…" />
-            </span>
-          </div>
+          <TableSkeleton columns={6} rows={6} />
         ) : pagedRows.length === 0 ? (
           <div className="finance-empty-state">
             <Wallet size={24} aria-hidden="true" />

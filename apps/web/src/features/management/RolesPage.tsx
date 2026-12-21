@@ -25,8 +25,10 @@ import {
 } from "../auth/services/api-client";
 import { useAuth } from "../auth/components/AuthProvider";
 import { useLocale, useTranslations } from "../../i18n/LocaleProvider";
+import { TableSkeleton } from "../../ui/Skeleton";
+import { TableExportModal } from "../../ui/TableExportModal";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
-import { useConfirmation } from "../../ui/ConfirmationModal";
+import { UnifiedDeleteModal } from "../../ui/UnifiedDeleteModal";
 import { CustomSelect } from "../../ui/CustomSelect";
 import { RecordOwnershipCell } from "../../ui/RecordOwnershipCell";
 import {
@@ -40,7 +42,8 @@ type RoleSortId = "name" | "scope" | "userCount" | "branch";
 export function RolesPage() {
   const t = useTranslations();
   const locale = useLocale();
-  const confirm = useConfirmation();
+  const [deleteTarget, setDeleteTarget] = useState<WorkspaceRole | null>(null);
+  const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
   const { user } = useAuth();
 
   const [roles, setRoles] = useState<WorkspaceRole[]>([]);
@@ -254,20 +257,6 @@ export function RolesPage() {
     );
   }
 
-  async function handleExportFiltered(format: ExportFormat) {
-    setDownloadMenuOpen(false);
-    setExporting(true);
-    try {
-      await buildAndExport(
-        filteredRoles,
-        format,
-        hasAnyFilter ? "filtered" : "all",
-      );
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleExportSelected(format: ExportFormat) {
     setSelectedMenuOpen(false);
     if (selectedRecords.length === 0) return;
@@ -279,15 +268,13 @@ export function RolesPage() {
     }
   }
 
-  async function handleBulkDelete() {
+  function handleBulkDelete() {
     if (deletableSelected.length === 0 || bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: `${t("Yes, remove")} (${deletableSelected.length})`,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+    setConfirmBulkOpen(true);
+  }
+
+  async function confirmBulkDelete() {
+    if (deletableSelected.length === 0 || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
@@ -295,36 +282,33 @@ export function RolesPage() {
         await deleteWorkspaceRole(role.id, user?.agencyId ?? undefined);
       }
       setSelectedIds([]);
+      setConfirmBulkOpen(false);
       await loadRoles();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete roles",
       );
+      setConfirmBulkOpen(false);
       await loadRoles();
     } finally {
       setBulkDeleting(false);
     }
   }
 
-  async function handleDeleteSingleRole(role: WorkspaceRole) {
-    if (role.isSystem || bulkDeleting) return;
-    const accepted = await confirm({
-      title: t("Remove selected?"),
-      description: role.name,
-      confirmLabel: t("Yes, remove"),
-      destructive: true,
-    });
-    if (!accepted) return;
+  async function confirmDeleteSingleRole() {
+    if (!deleteTarget || deleteTarget.isSystem || bulkDeleting) return;
     setBulkDeleting(true);
     setError("");
     try {
-      await deleteWorkspaceRole(role.id, user?.agencyId ?? undefined);
-      setSelectedIds((prev) => prev.filter((id) => id !== role.id));
+      await deleteWorkspaceRole(deleteTarget.id, user?.agencyId ?? undefined);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      setDeleteTarget(null);
       await loadRoles();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete role",
       );
+      setDeleteTarget(null);
       await loadRoles();
     } finally {
       setBulkDeleting(false);
@@ -349,7 +333,7 @@ export function RolesPage() {
         </div>
 
         {canManageRoles && (
-          <Link href="/dashboard/roles/new" className="team-primary-pill">
+          <Link href="/dashboard/roles/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New role")}</span>
           </Link>
@@ -382,7 +366,7 @@ export function RolesPage() {
         <div className="team-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting || filteredRoles.length === 0}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -390,36 +374,38 @@ export function RolesPage() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
-          {downloadMenuOpen && (
-            <div className="team-download-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("csv")}
-              >
-                CSV (.csv)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("xlsx")}
-              >
-                Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => void handleExportFiltered("pdf")}
-              >
-                PDF (.pdf)
-              </button>
-            </div>
-          )}
+          <TableExportModal
+            open={downloadMenuOpen}
+            title="Roles"
+            fileName="roles"
+            rows={filteredRoles}
+            selectedRows={selectedRecords}
+            columns={[
+              { id: "role", label: "Role", value: (r) => r.name },
+              {
+                id: "scope",
+                label: "Scope",
+                value: (r) => roleScopeLabel(r.scope),
+              },
+              {
+                id: "members",
+                label: "Members",
+                value: (r) => String(r.userCount),
+              },
+              {
+                id: "capabilities",
+                label: "What they can do",
+                value: (r) => summarizeRoleCapabilities(r).join(", "),
+              },
+            ]}
+            onClose={() => setDownloadMenuOpen(false)}
+          />
         </div>
       </div>
 
@@ -561,10 +547,7 @@ export function RolesPage() {
 
       <div className="team-table-card">
         {loading ? (
-          <div className="team-loading" role="status">
-            <LoaderCircle size={18} className="spin" aria-hidden="true" />
-            <span>{t("Loading…")}</span>
-          </div>
+          <TableSkeleton columns={4} rows={5} />
         ) : filteredRoles.length === 0 ? (
           <div className="team-empty">
             <Shield size={24} aria-hidden="true" />
@@ -697,7 +680,7 @@ export function RolesPage() {
                               disabled={bulkDeleting}
                               aria-label={`${t("Delete")} ${role.name}`}
                               title={t("Delete")}
-                              onClick={() => void handleDeleteSingleRole(role)}
+                              onClick={() => setDeleteTarget(role)}
                             >
                               <Trash2 size={15} aria-hidden="true" />
                             </button>
@@ -712,6 +695,29 @@ export function RolesPage() {
           </div>
         )}
       </div>
+      <UnifiedDeleteModal
+        open={confirmBulkOpen}
+        title="Delete selected roles?"
+        name={`${deletableSelected.length} ${t("selected")}`}
+        kind="role"
+        message="Members assigned to deleted roles may lose access until reassigned."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmBulkDelete()}
+        onClose={() => setConfirmBulkOpen(false)}
+      />
+
+      <UnifiedDeleteModal
+        open={Boolean(deleteTarget)}
+        title="Delete role?"
+        name={deleteTarget?.name ?? ""}
+        kind="role"
+        message="Members assigned to this role may lose access until reassigned."
+        confirmLabel="Delete"
+        busy={bulkDeleting}
+        onConfirm={() => void confirmDeleteSingleRole()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
