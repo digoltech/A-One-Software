@@ -187,6 +187,22 @@ export async function createSession(
     .sign(secret);
 }
 
+const sessionCache = new Map<
+  string,
+  { expiresAt: number; userId: string; value: Record<string, unknown> }
+>();
+const SESSION_CACHE_TTL_MS = 30_000;
+
+export function invalidateSessionCache(userId?: string) {
+  if (!userId) {
+    sessionCache.clear();
+    return;
+  }
+  for (const [key, entry] of sessionCache) {
+    if (entry.userId === userId) sessionCache.delete(key);
+  }
+}
+
 export async function verifySession(
   token: string,
   realm: "CUSTOMER" | "ADMIN" = "CUSTOMER",
@@ -206,9 +222,18 @@ export async function verifySession(
     typeof payload.jti !== "string"
   )
     return null;
+  const tokenHash = hashToken(payload.jti);
+  const cacheKey = `${realm}:${tokenHash}`;
+  if (realm === "CUSTOMER") {
+    const cached = sessionCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value as never;
+    }
+    if (cached) sessionCache.delete(cacheKey);
+  }
   const session = await prisma.session.findUnique({
     where: {
-      tokenHash: hashToken(payload.jti),
+      tokenHash,
       userId: payload.sub,
       revokedAt: null,
       expiresAt: { gt: new Date() },
@@ -261,11 +286,19 @@ export async function verifySession(
         where: { roleId: user.roleId },
         select: { permission: { select: { code: true } } },
       });
-  return {
+  const result = {
     ...user,
     sessionId: session!.id,
     role: { ...user.role, permissions },
   };
+  if (realm === "CUSTOMER") {
+    sessionCache.set(cacheKey, {
+      expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+      userId: user.id,
+      value: result,
+    });
+  }
+  return result;
 }
 
 export function sessionIsActive(
@@ -291,18 +324,22 @@ export async function revokeSession(token: string) {
   } catch {
     return;
   }
-  if (sessionId)
+  if (sessionId) {
+    const hash = hashToken(sessionId);
+    sessionCache.delete(`CUSTOMER:${hash}`);
+    sessionCache.delete(`ADMIN:${hash}`);
     await prisma.session.updateMany({
-      where: { tokenHash: hashToken(sessionId) },
+      where: { tokenHash: hash },
       data: { revokedAt: new Date() },
     });
-  if (sessionId)
     await prisma.browserPushSubscription.deleteMany({
-      where: { session: { tokenHash: hashToken(sessionId) } },
+      where: { session: { tokenHash: hash } },
     });
+  }
 }
 
 export async function revokeAllSessions(userId: string) {
+  invalidateSessionCache(userId);
   await prisma.session.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },

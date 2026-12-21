@@ -393,10 +393,7 @@ export default function CustomersPage() {
         </div>
 
         {canManage && (
-          <Link
-            href="/dashboard/customers/new"
-            className="customers-primary-btn"
-          >
+          <Link href="/dashboard/customers/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New customer")}</span>
           </Link>
@@ -435,7 +432,7 @@ export default function CustomersPage() {
         <div className="customers-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -443,10 +440,11 @@ export default function CustomersPage() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           <TableExportModal
             open={downloadMenuOpen}

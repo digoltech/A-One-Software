@@ -391,7 +391,7 @@ export function BusesHubView() {
             <span>{t("Drivers")}</span>
           </Link>
           {canCreateBus && (
-            <Link href="/dashboard/buses/new" className="fleet-primary-pill">
+            <Link href="/dashboard/buses/new" className="hub-add-pill">
               <Plus size={16} aria-hidden="true" />
               <span>{t("New bus")}</span>
             </Link>
@@ -431,7 +431,7 @@ export function BusesHubView() {
         <div className="fleet-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -439,10 +439,11 @@ export function BusesHubView() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           <TableExportModal
             open={downloadMenuOpen}

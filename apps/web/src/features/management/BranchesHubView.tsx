@@ -343,10 +343,7 @@ export function BranchesHubView() {
         </div>
 
         {canCreate && (
-          <Link
-            href="/dashboard/branches/new"
-            className="branches-primary-pill"
-          >
+          <Link href="/dashboard/branches/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New branch")}</span>
           </Link>
@@ -385,7 +382,7 @@ export function BranchesHubView() {
         <div className="branches-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -393,10 +390,11 @@ export function BranchesHubView() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           <TableExportModal
             open={downloadMenuOpen}

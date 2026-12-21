@@ -406,7 +406,7 @@ export function TeamHubView() {
             </Link>
           )}
           {canCreateMember && (
-            <Link href="/dashboard/team/new" className="team-primary-pill">
+            <Link href="/dashboard/team/new" className="hub-add-pill">
               <Plus size={16} aria-hidden="true" />
               <span>{t("Add member")}</span>
             </Link>
@@ -446,7 +446,7 @@ export function TeamHubView() {
         <div className="team-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -454,10 +454,11 @@ export function TeamHubView() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           <TableExportModal
             open={downloadMenuOpen}

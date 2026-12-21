@@ -333,7 +333,7 @@ export function RolesPage() {
         </div>
 
         {canManageRoles && (
-          <Link href="/dashboard/roles/new" className="team-primary-pill">
+          <Link href="/dashboard/roles/new" className="hub-add-pill">
             <Plus size={16} aria-hidden="true" />
             <span>{t("New role")}</span>
           </Link>
@@ -366,7 +366,7 @@ export function RolesPage() {
         <div className="team-download-wrap" ref={downloadRef}>
           <button
             type="button"
-            className="icon-action-btn is-lg is-soft-brand"
+            className="hub-download-pill"
             disabled={exporting || filteredRoles.length === 0}
             aria-expanded={downloadMenuOpen}
             aria-label={exporting ? t("Exporting…") : t("Download")}
@@ -374,10 +374,11 @@ export function RolesPage() {
             onClick={() => setDownloadMenuOpen((open) => !open)}
           >
             {exporting ? (
-              <LoaderCircle size={17} className="spin" aria-hidden="true" />
+              <LoaderCircle size={15} className="spin" aria-hidden="true" />
             ) : (
-              <Download size={17} aria-hidden="true" />
+              <Download size={15} aria-hidden="true" />
             )}
+            <span>{exporting ? t("Exporting…") : t("Download")}</span>
           </button>
           <TableExportModal
             open={downloadMenuOpen}
