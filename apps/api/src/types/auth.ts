@@ -9,6 +9,7 @@ export type AuthContext = {
   agencyId: string | null;
   agencyName?: string | null;
   branchId: string | null;
+  branchCode?: string | null;
   branchIds?: string[];
   permissions: string[];
   onboardingCompleted?: boolean;

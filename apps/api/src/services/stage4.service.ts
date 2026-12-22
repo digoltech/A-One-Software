@@ -7,6 +7,7 @@ import { actorAndBranchNames } from "./record-attribution.service.js";
 import { environment } from "../config/env.js";
 import type { AuthContext } from "../types/auth.js";
 import {
+  activeBranchScope,
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
@@ -621,12 +622,11 @@ export async function listCancellationRequests(
   context: AuthContext,
   status: "PENDING" | "APPROVED" | "REJECTED" | "ALL" = "PENDING",
 ) {
+  const viewBranchId = activeBranchScope(context);
   const requests = await prisma.cancellationRequest.findMany({
     where: {
       ...agencyScope(context),
-      ...(isBranchScoped(context)
-        ? { booking: { branchId: context.branchId ?? "__missing__" } }
-        : {}),
+      ...(viewBranchId ? { booking: { branchId: viewBranchId } } : {}),
       ...(status === "ALL" ? {} : { status }),
     },
     include: {
@@ -1001,6 +1001,7 @@ export async function listAuditLogs(
       "FORBIDDEN",
       "You can only view activity in your assigned branch",
     );
+  const viewBranchId = activeBranchScope(context);
   const entries = await prisma.auditLog.findMany({
     where: {
       ...agencyScope(context),
@@ -1012,9 +1013,11 @@ export async function listAuditLogs(
                 : [context.branchId ?? "__missing__"],
             },
           }
-        : filters.branchId
-          ? { branchId: filters.branchId }
-          : {}),
+        : viewBranchId
+          ? { branchId: viewBranchId }
+          : filters.branchId
+            ? { branchId: filters.branchId }
+            : {}),
       ...(filters.from || filters.to
         ? {
             createdAt: {

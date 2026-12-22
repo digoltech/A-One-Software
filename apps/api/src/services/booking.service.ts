@@ -7,6 +7,7 @@ import {
 } from "./record-attribution.service.js";
 import type { AuthContext } from "../types/auth.js";
 import {
+  activeBranchScope,
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
@@ -481,11 +482,10 @@ export async function listBookings(
       : {}),
   };
 
+  const viewBranchId = activeBranchScope(context);
   const baseScope: Prisma.BookingWhereInput = {
     ...visibilityWhere(query.visibility),
-    ...(isBranchScoped(context)
-      ? { branchId: context.branchId ?? "__missing__" }
-      : {}),
+    ...(viewBranchId ? { branchId: viewBranchId } : {}),
   };
   const createdRange = query.period
     ? bookingPeriodRange(query.period)
@@ -574,7 +574,7 @@ export async function listBookings(
       : {}),
     ...(Object.keys(tripWhere).length > 0 ? { trip: tripWhere } : {}),
   };
-  if (query.branchId?.trim() && !isBranchScoped(context)) {
+  if (query.branchId?.trim() && !viewBranchId && !isBranchScoped(context)) {
     const bTerm = query.branchId.trim();
     const matchedBranches = await (prisma.branch?.findMany
       ? prisma.branch.findMany({
@@ -832,19 +832,18 @@ export async function getBookingDashboardSummary(context: AuthContext) {
   );
   const endOfDay = new Date(startOfDay);
   endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+  const viewBranchId = activeBranchScope(context);
   const scope: Prisma.BookingWhereInput = {
     deletedAt: null,
-    ...(isBranchScoped(context)
-      ? { branchId: context.branchId ?? "__missing__" }
-      : {}),
+    ...(viewBranchId ? { branchId: viewBranchId } : {}),
   };
   const todayWhere: Prisma.BookingWhereInput = {
     ...scope,
     createdAt: { gte: startOfDay, lt: endOfDay },
     status: "CONFIRMED",
   };
-  const tripScope: Prisma.TripWhereInput = isBranchScoped(context)
-    ? { branchId: context.branchId ?? "__missing__" }
+  const tripScope: Prisma.TripWhereInput = viewBranchId
+    ? { branchId: viewBranchId }
     : {};
   const upcomingTripWhere: Prisma.TripWhereInput = {
     ...tripScope,

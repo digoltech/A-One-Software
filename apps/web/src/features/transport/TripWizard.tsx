@@ -723,6 +723,33 @@ export function TripWizard({
   const selectedBus = buses.find((b) => b.id === draft.busId);
   const selectedDriver = drivers.find((d) => d.id === draft.driverId);
 
+  const repeatDatesPreview = useMemo(() => {
+    if (tripId || repeatChoice !== "REPEAT" || !draft.travelDate) return [];
+    const start = new Date(`${draft.travelDate}T00:00:00.000Z`);
+    if (!Number.isFinite(start.getTime())) return [];
+    const fallbackEnd = new Date(start.getTime() + 27 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const endDate =
+      repeatStyle === "DATES"
+        ? [...exactDates].sort().at(-1) || draft.travelDate
+        : repeatEndDate || fallbackEnd;
+    return buildTourRepeatDates(
+      draft.travelDate,
+      endDate,
+      repeatStyle === "WEEKLY" ? weekdays : [],
+      repeatStyle === "DATES" ? exactDates : [],
+    );
+  }, [
+    tripId,
+    repeatChoice,
+    repeatStyle,
+    draft.travelDate,
+    repeatEndDate,
+    weekdays,
+    exactDates,
+  ]);
+
   const findInUseTrip = (
     kind: "bus" | "driver",
     id: string,
@@ -730,14 +757,35 @@ export function TripWizard({
     const today = todayInIndia();
     const dStart = draft.travelDate;
     const dEnd = draft.returnDate || draft.travelDate;
+    const spanMs =
+      dStart && dEnd
+        ? Math.max(
+            0,
+            new Date(`${dEnd}T00:00:00.000Z`).getTime() -
+              new Date(`${dStart}T00:00:00.000Z`).getTime(),
+          )
+        : 0;
+    const dateRanges: { start: string; end: string }[] =
+      !tripId && repeatChoice === "REPEAT" && repeatDatesPreview.length > 0
+        ? repeatDatesPreview.map((start) => ({
+            start,
+            end: new Date(new Date(`${start}T00:00:00.000Z`).getTime() + spanMs)
+              .toISOString()
+              .slice(0, 10),
+          }))
+        : dStart
+          ? [{ start: dStart, end: dEnd }]
+          : [];
     return existingTrips.find((t) => {
       if (tripId && t.id === tripId) return false;
       if (kind === "bus" ? t.bus?.id !== id : t.driver?.id !== id) return false;
       if (t.status === "CANCELLED" || t.status === "COMPLETED") return false;
       const tStart = t.travelDate.slice(0, 10);
       const tEnd = (t.returnDate || t.travelDate).slice(0, 10);
-      if (dStart) {
-        return tStart <= dEnd && tEnd >= dStart;
+      if (dateRanges.length > 0) {
+        return dateRanges.some(
+          (range) => tStart <= range.end && tEnd >= range.start,
+        );
       }
       return tEnd >= today;
     });
@@ -745,12 +793,22 @@ export function TripWizard({
   const findInUseTripForBus = (busId: string) => findInUseTrip("bus", busId);
   const findInUseTripForDriver = (driverId: string) =>
     findInUseTrip("driver", driverId);
+  const selectedBusConflict = selectedBus
+    ? findInUseTripForBus(selectedBus.id)
+    : undefined;
 
   const selectBus = (busId: string) => {
     setError("");
     const pickedBus = buses.find((b) => b.id === busId);
     if (!pickedBus) {
       setDraft((prev) => ({ ...prev, busId }));
+      return;
+    }
+    const conflict = findInUseTripForBus(busId);
+    if (conflict) {
+      setError(
+        `This bus is already assigned to an overlapping trip (${conflict.tripCode}). Select another bus.`,
+      );
       return;
     }
     const config = deriveSeatConfigFromBus(pickedBus);
@@ -898,33 +956,6 @@ export function TripWizard({
     setEditingStopIndex(null);
   }
 
-  const repeatDatesPreview = useMemo(() => {
-    if (tripId || repeatChoice !== "REPEAT" || !draft.travelDate) return [];
-    const start = new Date(`${draft.travelDate}T00:00:00.000Z`);
-    if (!Number.isFinite(start.getTime())) return [];
-    const fallbackEnd = new Date(start.getTime() + 27 * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const endDate =
-      repeatStyle === "DATES"
-        ? [...exactDates].sort().at(-1) || draft.travelDate
-        : repeatEndDate || fallbackEnd;
-    return buildTourRepeatDates(
-      draft.travelDate,
-      endDate,
-      repeatStyle === "WEEKLY" ? weekdays : [],
-      repeatStyle === "DATES" ? exactDates : [],
-    );
-  }, [
-    tripId,
-    repeatChoice,
-    repeatStyle,
-    draft.travelDate,
-    repeatEndDate,
-    weekdays,
-    exactDates,
-  ]);
-
   function collectIssues(): ValidationIssue[] {
     const found: ValidationIssue[] = [];
     const nextPricingErrors: Record<string, string> = {};
@@ -958,6 +989,13 @@ export function TripWizard({
         step: 1,
         label: "Bus",
         message: "Select a bus and seat layout.",
+      });
+    } else if (selectedBusConflict) {
+      found.push({
+        key: "busId",
+        step: 1,
+        label: "Bus",
+        message: `The selected bus is already assigned to an overlapping trip (${selectedBusConflict.tripCode}). Choose another bus.`,
       });
     }
     if (!draft.travelDate) {
@@ -1252,7 +1290,8 @@ export function TripWizard({
               arrivalTime: shiftIso(basePayload.arrivalTime, delta),
               itinerary: basePayload.itinerary.map((stop) => ({
                 ...stop,
-                visitDate: shiftIso(stop.visitDate, delta),
+                visitDate:
+                  shiftIso(stop.visitDate, delta)?.slice(0, 10) ?? null,
                 arrivalTime: shiftIso(stop.arrivalTime, delta),
                 departureTime: shiftIso(stop.departureTime, delta),
               })),
@@ -1825,9 +1864,7 @@ export function TripWizard({
                     const operatorLabel =
                       bus.operator?.name || bus.operatorName || "Self";
                     const inUseTrip = findInUseTripForBus(bus.id);
-                    const isDisabled = Boolean(
-                      inUseTrip && bus.id !== draft.busId,
-                    );
+                    const isDisabled = Boolean(inUseTrip);
                     return (
                       <option key={bus.id} value={bus.id} disabled={isDisabled}>
                         {bus.busNumber} · {seatLabel} ({bus.totalSeats} seats) ·{" "}
@@ -1839,6 +1876,14 @@ export function TripWizard({
                     );
                   })}
                 </CustomSelect>
+                {selectedBusConflict && (
+                  <small
+                    style={{ color: "#b91c1c", fontSize: 12, fontWeight: 600 }}
+                  >
+                    Already assigned to overlapping trip (
+                    {selectedBusConflict.tripCode}). Please select another bus.
+                  </small>
+                )}
                 {selectedBus && (
                   <span
                     className="twiz-field-label"

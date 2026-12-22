@@ -11,39 +11,21 @@ export const standardRoleDescriptions: Record<string, string> = {
     "Full operational and system administration over the company, all branches, and staff.",
   AGENCY_ADMIN:
     "Full operational and system administration over the company, all branches, and staff.",
-  BRANCH_ADMIN: "Runs this branch and manages its employees.",
+  BRANCH_ADMIN:
+    "Runs this branch and manages its employees. Can view tours, fleet, and routes and create ticket bookings.",
   AGENT:
-    "Works with bookings, customers, finance, trips, and fleet in this branch. Cannot manage staff or company settings.",
+    "Can view tours, fleet, and routes, create ticket bookings, and manage branch customers and finance. Cannot create or edit tours, buses, drivers, routes, operators, staff, or company settings.",
 };
 
-const operations = [
+const branchOperations = [
   "agency:read",
   "branch:read",
   "bus:read",
-  "bus:create",
-  "bus:update",
-  "bus:delete",
   "driver:read",
-  "driver:create",
-  "driver:update",
-  "driver:delete",
   "route:read",
-  "route:create",
-  "route:update",
-  "route:delete",
   "stop:read",
-  "stop:create",
-  "stop:update",
-  "stop:delete",
   "boarding_point:read",
-  "boarding_point:create",
-  "boarding_point:update",
-  "boarding_point:delete",
   "trip:read",
-  "trip:create",
-  "trip:update",
-  "trip:delete",
-  "trip:cancel",
   "booking:read",
   "booking:create",
   "finance:read",
@@ -52,17 +34,41 @@ const operations = [
   "finance:cancel",
 ];
 
+const adminTransportOperations = [
+  "bus:create",
+  "bus:update",
+  "bus:delete",
+  "driver:create",
+  "driver:update",
+  "driver:delete",
+  "route:create",
+  "route:update",
+  "route:delete",
+  "stop:create",
+  "stop:update",
+  "stop:delete",
+  "boarding_point:create",
+  "boarding_point:update",
+  "boarding_point:delete",
+  "trip:create",
+  "trip:update",
+  "trip:delete",
+  "trip:cancel",
+];
+
+const adminOperations = [...branchOperations, ...adminTransportOperations];
+
 export const standardRolePermissions: Record<string, readonly string[]> = {
-  AGENT: operations,
+  AGENT: branchOperations,
   BRANCH_ADMIN: [
-    ...operations,
+    ...branchOperations,
     "agent:read",
     "agent:create",
     "agent:update",
     "agent:delete",
   ],
   ADMIN: [
-    ...operations,
+    ...adminOperations,
     "finance:settlement",
     "agency:update",
     "branch:create",
@@ -75,7 +81,7 @@ export const standardRolePermissions: Record<string, readonly string[]> = {
     "finance:settings",
   ],
   AGENCY_ADMIN: [
-    ...operations,
+    ...adminOperations,
     "finance:settlement",
     "agency:update",
     "branch:create",

@@ -1469,13 +1469,18 @@ export function getTourAvailability(tripId: string) {
     trip: Trip;
     bookedSeats?: string[];
     availablePlaces: number | null;
-    pricing: { taxRate: number; gstAfterDiscount: boolean };
+    pricing: {
+      taxRate: number;
+      gstAfterDiscount: boolean;
+      childWithSeatRatePercent?: number;
+      childWithoutSeatRatePercent?: number;
+    };
     discountCap: {
       type: "FIXED" | "PERCENTAGE";
       value: number;
       enabled: boolean;
     };
-  }>(`/api/bookings/tours/${tripId}/availability`);
+  }>(`/api/bookings/tours/${tripId}/availability`, { cache: "no-store" });
 }
 export function createTourHold(
   tripId: string,
@@ -1501,9 +1506,11 @@ export function confirmTourBooking(data: {
   passengers: (BookingPassengerInput & {
     categoryPriceId?: string;
     seatName?: string;
+    seatType?: "ADULT" | "CHILD_WITH_SEAT" | "CHILD_WITHOUT_SEAT";
   })[];
   customerName?: string;
   customerPhone?: string;
+  alternatePhone?: string;
   discountType?: "FIXED" | "PERCENTAGE";
   discountValue?: number;
   applyCoupleDiscount?: boolean;
@@ -1581,11 +1588,14 @@ export function getFinanceSettings(agencyId?: string) {
     settings:
       | (Omit<FinanceSettingsContract, "tiers"> & {
           softDeleteRetentionDays?: number;
+          childWithSeatRatePercent?: number;
+          childWithoutSeatRatePercent?: number;
         })
       | null;
     tiers: FinanceSettingsContract["tiers"];
   }>(
     `/api/finance/settings${agencyId ? `?agencyId=${encodeURIComponent(agencyId)}` : ""}`,
+    { cache: "no-store" },
   );
 }
 export function saveFinanceSettings(
@@ -1596,6 +1606,8 @@ export function saveFinanceSettings(
     gstRate: number;
     commissionValue: number;
     softDeleteRetentionDays?: number;
+    childWithSeatRatePercent?: number;
+    childWithoutSeatRatePercent?: number;
     tiers: { hoursBeforeDeparture: number; feePercent: number }[];
   },
 ) {

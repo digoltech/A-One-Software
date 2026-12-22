@@ -373,13 +373,6 @@ export function DriversHubView() {
             </p>
           </div>
         </div>
-
-        {canCreateDriver && (
-          <Link href="/dashboard/drivers/new" className="hub-add-pill">
-            <Plus size={16} aria-hidden="true" />
-            <span>{t("New driver")}</span>
-          </Link>
-        )}
       </div>
 
       <div className="fleet-toolbar">
@@ -410,6 +403,13 @@ export function DriversHubView() {
             </button>
           )}
         </div>
+
+        {canCreateDriver && (
+          <Link href="/dashboard/drivers/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New driver")}</span>
+          </Link>
+        )}
 
         <div className="fleet-download-wrap" ref={downloadRef}>
           <button

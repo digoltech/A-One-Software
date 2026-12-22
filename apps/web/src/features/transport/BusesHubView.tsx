@@ -390,12 +390,6 @@ export function BusesHubView() {
             <SteeringIcon />
             <span>{t("Drivers")}</span>
           </Link>
-          {canCreateBus && (
-            <Link href="/dashboard/buses/new" className="hub-add-pill">
-              <Plus size={16} aria-hidden="true" />
-              <span>{t("New bus")}</span>
-            </Link>
-          )}
         </div>
       </div>
 
@@ -427,6 +421,13 @@ export function BusesHubView() {
             </button>
           )}
         </div>
+
+        {canCreateBus && (
+          <Link href="/dashboard/buses/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New bus")}</span>
+          </Link>
+        )}
 
         <div className="fleet-download-wrap" ref={downloadRef}>
           <button

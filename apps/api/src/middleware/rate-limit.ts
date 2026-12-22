@@ -79,9 +79,10 @@ export const generalLimit = rateLimit("general", 300, 300);
 // The webhook is mounted before the JSON parser and general API limiter so its
 // signature can be checked against the original bytes. Bound it separately.
 export const webhookLimit = rateLimit("razorpay-webhook", 120, 60);
+const isProd = process.env.NODE_ENV === "production";
 export const loginLimit = [
-  rateLimit("login-ip", 20, 900),
-  rateLimit("login-account", 10, 900, emailOrIp),
+  rateLimit("login-ip", isProd ? 20 : 200, 900),
+  rateLimit("login-account", isProd ? 10 : 100, 900, emailOrIp),
 ];
 export const registerLimit = rateLimit("register", 3, 3600);
 export const resetLimit = [
