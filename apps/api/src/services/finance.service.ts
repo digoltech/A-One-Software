@@ -10,6 +10,7 @@ import {
 } from "./finance-calculations.js";
 import type { AuthContext } from "../types/auth.js";
 import {
+  activeBranchScope,
   canAccessTenant,
   isBranchScoped,
 } from "../middleware/tenant-policy.js";
@@ -137,6 +138,51 @@ function cancellationQuote(
     refundableNow: eligibleRefund,
   };
 }
+export const DEFAULT_CHILD_WITH_SEAT_RATE = 100;
+export const DEFAULT_CHILD_WITHOUT_SEAT_RATE = 50;
+
+export async function getChildFareRates(): Promise<{
+  childWithSeatRatePercent: number;
+  childWithoutSeatRatePercent: number;
+}> {
+  const log = prisma.auditLog?.findFirst
+    ? await prisma.auditLog.findFirst({
+        where: {
+          entityType: "FinanceSettings",
+          entityId: "default",
+          action: "CHILD_FARE_SETTINGS_UPDATED",
+        },
+        orderBy: { createdAt: "desc" },
+        select: { details: true },
+      })
+    : null;
+  const details = log?.details as
+    | {
+        childWithSeatRatePercent?: unknown;
+        childWithoutSeatRatePercent?: unknown;
+      }
+    | null
+    | undefined;
+  const withSeat =
+    typeof details?.childWithSeatRatePercent === "number" &&
+    Number.isFinite(details.childWithSeatRatePercent) &&
+    details.childWithSeatRatePercent >= 0 &&
+    details.childWithSeatRatePercent <= 100
+      ? details.childWithSeatRatePercent
+      : DEFAULT_CHILD_WITH_SEAT_RATE;
+  const withoutSeat =
+    typeof details?.childWithoutSeatRatePercent === "number" &&
+    Number.isFinite(details.childWithoutSeatRatePercent) &&
+    details.childWithoutSeatRatePercent >= 0 &&
+    details.childWithoutSeatRatePercent <= 100
+      ? details.childWithoutSeatRatePercent
+      : DEFAULT_CHILD_WITHOUT_SEAT_RATE;
+  return {
+    childWithSeatRatePercent: withSeat,
+    childWithoutSeatRatePercent: withoutSeat,
+  };
+}
+
 export async function saveSettings(
   context: AuthContext,
   input: {
@@ -145,6 +191,8 @@ export async function saveSettings(
     commissionType: "FIXED" | "PERCENTAGE";
     commissionValue: number;
     softDeleteRetentionDays?: number;
+    childWithSeatRatePercent?: number;
+    childWithoutSeatRatePercent?: number;
     tiers: { hoursBeforeDeparture: number; feePercent: number }[];
   },
 ) {
@@ -221,10 +269,38 @@ export async function saveSettings(
       });
       setConfiguredRetentionDays(input.softDeleteRetentionDays);
     }
+    const hasChildRates =
+      typeof input.childWithSeatRatePercent === "number" ||
+      typeof input.childWithoutSeatRatePercent === "number";
+    const childWithSeatRatePercent =
+      typeof input.childWithSeatRatePercent === "number"
+        ? input.childWithSeatRatePercent
+        : DEFAULT_CHILD_WITH_SEAT_RATE;
+    const childWithoutSeatRatePercent =
+      typeof input.childWithoutSeatRatePercent === "number"
+        ? input.childWithoutSeatRatePercent
+        : DEFAULT_CHILD_WITHOUT_SEAT_RATE;
+    if (hasChildRates) {
+      await tx.auditLog.create({
+        data: {
+          actorId: context.userId,
+          action: "CHILD_FARE_SETTINGS_UPDATED",
+          entityType: "FinanceSettings",
+          entityId: "default",
+          details: {
+            childWithSeatRatePercent,
+            childWithoutSeatRatePercent,
+          },
+        },
+      });
+    }
     return {
       ...settings,
       ...(typeof input.softDeleteRetentionDays === "number"
         ? { softDeleteRetentionDays: input.softDeleteRetentionDays }
+        : {}),
+      ...(hasChildRates
+        ? { childWithSeatRatePercent, childWithoutSeatRatePercent }
         : {}),
       tiers: input.tiers,
     };
@@ -236,7 +312,7 @@ export async function getSettings(
 ) {
   void _context;
   void _requestedAgencyId;
-  const [settings, tiers, retentionLog] = await Promise.all([
+  const [settings, tiers, retentionLog, childFareRates] = await Promise.all([
     prisma.financeSettings.findUnique({ where: { id: "default" } }),
     prisma.cancellationTier.findMany({
       orderBy: { hoursBeforeDeparture: "desc" },
@@ -250,6 +326,7 @@ export async function getSettings(
       orderBy: { createdAt: "desc" },
       select: { details: true },
     }),
+    getChildFareRates(),
   ]);
   const rawRetention = (
     retentionLog?.details as { retentionDays?: unknown } | null | undefined
@@ -261,7 +338,13 @@ export async function getSettings(
   setConfiguredRetentionDays(softDeleteRetentionDays);
   return {
     settings: settings
-      ? { ...settings, softDeleteRetentionDays }
+      ? {
+          ...settings,
+          softDeleteRetentionDays,
+          childWithSeatRatePercent: childFareRates.childWithSeatRatePercent,
+          childWithoutSeatRatePercent:
+            childFareRates.childWithoutSeatRatePercent,
+        }
       : {
           id: "default",
           gstRate: 0,
@@ -269,6 +352,9 @@ export async function getSettings(
           commissionType: "PERCENTAGE" as const,
           commissionValue: 0,
           softDeleteRetentionDays,
+          childWithSeatRatePercent: childFareRates.childWithSeatRatePercent,
+          childWithoutSeatRatePercent:
+            childFareRates.childWithoutSeatRatePercent,
         },
     tiers,
   };
@@ -885,9 +971,7 @@ export async function getCancellationActivity(
     filters.branchId !== context.branchId
   )
     fail(403, "FORBIDDEN", "You can only report on your assigned branch");
-  const branchId = isBranchScoped(context)
-    ? (context.branchId ?? "__missing__")
-    : filters.branchId;
+  const branchId = activeBranchScope(context) ?? filters.branchId;
   const booking = {
     ...(branchId ? { branchId } : {}),
     ...(filters.agentId ? { bookedById: filters.agentId } : {}),
@@ -1074,9 +1158,7 @@ export async function getReports(
     filters.branchId !== context.branchId
   )
     fail(403, "FORBIDDEN", "You can only report on your assigned branch");
-  const branchId = isBranchScoped(context)
-    ? (context.branchId ?? "__missing__")
-    : filters.branchId;
+  const branchId = activeBranchScope(context) ?? filters.branchId;
   const selfOnlyCommission =
     context.role === "AGENT" ||
     (context.roleScope === "BRANCH" &&
@@ -1326,9 +1408,7 @@ function visibleScopeFilter(context: AuthContext, requestedBranchId?: string) {
   ) {
     fail(403, "FORBIDDEN", "You can only report on your assigned branch");
   }
-  const branchId = isBranchScoped(context)
-    ? (context.branchId ?? "__missing__")
-    : requestedBranchId;
+  const branchId = activeBranchScope(context) ?? requestedBranchId;
   const selfOnly =
     context.role === "AGENT" ||
     (context.roleScope === "BRANCH" &&

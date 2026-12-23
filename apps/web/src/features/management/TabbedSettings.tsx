@@ -867,9 +867,10 @@ export function SettingsWorkspace({
               >
                 {t(item.label)}
               </label>
-              <div className="settings-input-shell">
+              <div className="settings-input-wrap">
                 <input
                   id={`biz-${item.key}`}
+                  className="settings-input"
                   type="url"
                   value={agencyExtras[item.key] ?? ""}
                   disabled={!canEditAgency || !agencyLoaded}

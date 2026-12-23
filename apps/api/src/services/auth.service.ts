@@ -26,7 +26,11 @@ export type UserWithAccess = User & {
     deletedAt?: Date | null;
     permissions: { permission: { code: string } }[];
   };
-  branch?: { status: string; deletedAt?: Date | null } | null;
+  branch?: {
+    code?: string | null;
+    status: string;
+    deletedAt?: Date | null;
+  } | null;
 };
 
 export function accountIsActive(user: UserWithAccess) {
@@ -59,6 +63,7 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
     agencyId: null,
     agencyName: "A-One",
     branchId: user.branchId,
+    branchCode: user.branch?.code ?? null,
     branchIds: user.branchIds?.length
       ? user.branchIds
       : user.branchId
@@ -91,6 +96,7 @@ export function toSafeUser(context: AuthContext): SafeUser {
     agencyId: context.agencyId,
     agencyName: context.agencyName ?? null,
     branchId: context.branchId,
+    branchCode: context.branchCode ?? null,
     branchIds:
       context.branchIds ?? (context.branchId ? [context.branchId] : []),
     permissions: context.permissions,
@@ -122,7 +128,7 @@ export async function findUserByLoginIdentifier(identifier: string) {
     take: 2,
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
-      branch: { select: { status: true } },
+      branch: { select: { code: true, status: true } },
     },
   });
   return candidates.length === 1 ? candidates[0] : null;
@@ -133,7 +139,7 @@ export async function findUserByEmail(email: string) {
     where: { email: email.toLowerCase() },
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
-      branch: { select: { status: true } },
+      branch: { select: { code: true, status: true } },
     },
   });
 }
@@ -143,7 +149,7 @@ export async function findUserById(id: string) {
     where: { id },
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
-      branch: { select: { status: true } },
+      branch: { select: { code: true, status: true } },
     },
   });
 }
@@ -249,7 +255,7 @@ export async function verifySession(
           role: {
             select: { code: true, name: true, scope: true, deletedAt: true },
           },
-          branch: { select: { status: true, deletedAt: true } },
+          branch: { select: { code: true, status: true, deletedAt: true } },
         },
       },
     },
@@ -874,6 +880,7 @@ export async function selectActiveBranch(
     where: { id: context.userId },
     data: { branchId: branch.id },
   });
+  invalidateSessionCache(context.userId);
   const updated = await findUserById(context.userId);
   if (!updated) throw new Error("Unable to reload account");
   return toAuthContext(updated);

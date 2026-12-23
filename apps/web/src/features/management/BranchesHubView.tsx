@@ -341,13 +341,6 @@ export function BranchesHubView() {
             {total === 1 ? t("branch") : t("branches")}
           </p>
         </div>
-
-        {canCreate && (
-          <Link href="/dashboard/branches/new" className="hub-add-pill">
-            <Plus size={16} aria-hidden="true" />
-            <span>{t("New branch")}</span>
-          </Link>
-        )}
       </div>
 
       <div className="branches-toolbar">
@@ -378,6 +371,13 @@ export function BranchesHubView() {
             </button>
           )}
         </div>
+
+        {canCreate && (
+          <Link href="/dashboard/branches/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New branch")}</span>
+          </Link>
+        )}
 
         <div className="branches-download-wrap" ref={downloadRef}>
           <button

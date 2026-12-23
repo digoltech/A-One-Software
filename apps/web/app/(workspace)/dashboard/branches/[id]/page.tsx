@@ -25,6 +25,7 @@ import {
 } from "../../../../../src/features/auth/services/api-client";
 import { useAuth } from "../../../../../src/features/auth/components/AuthProvider";
 import { Translate } from "../../../../../src/i18n/Translate";
+import { RecordSkeleton } from "../../../../../src/ui/Skeleton";
 import "../../../../../src/styles/branches-hub.css";
 
 type BranchMember = {
@@ -120,8 +121,7 @@ export default function BranchProfilePage() {
           <div className="branch-detail-title-copy">
             <div className="branch-detail-title-row">
               <h1 id="branch-detail-title">
-                {branch?.name ??
-                  (loading ? "Loading branch…" : "Branch profile")}
+                {branch?.name ?? (loading ? "Branch" : "Branch profile")}
               </h1>
               {branch && (
                 <span
@@ -161,6 +161,8 @@ export default function BranchProfilePage() {
           {error}
         </div>
       )}
+
+      {loading && !branch && <RecordSkeleton />}
 
       {branch && (
         <>

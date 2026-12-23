@@ -408,13 +408,6 @@ export function RoutesHubView() {
             {total === 1 ? t("route") : t("routes")}
           </p>
         </div>
-
-        {canManageRoutes && (
-          <Link href="/dashboard/routes/new" className="hub-add-pill">
-            <Plus size={16} aria-hidden="true" />
-            <span>{t("New route")}</span>
-          </Link>
-        )}
       </div>
 
       <div className="routes-toolbar">
@@ -445,6 +438,13 @@ export function RoutesHubView() {
             </button>
           )}
         </div>
+
+        {canManageRoutes && (
+          <Link href="/dashboard/routes/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New route")}</span>
+          </Link>
+        )}
 
         <div className="routes-download-wrap" ref={downloadRef}>
           <button

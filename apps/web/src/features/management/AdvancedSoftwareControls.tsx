@@ -21,11 +21,17 @@ type TierRow = {
 };
 
 type AdvancedSubTab =
-  "retention" | "gst" | "commission" | "discount" | "cancellation";
+  | "retention"
+  | "gst"
+  | "childPricing"
+  | "commission"
+  | "discount"
+  | "cancellation";
 
 const ADVANCED_TABS: { id: AdvancedSubTab; label: string }[] = [
   { id: "retention", label: "Deleted records" },
   { id: "gst", label: "Tax & GST" },
+  { id: "childPricing", label: "Child pricing" },
   { id: "commission", label: "Commission" },
   { id: "discount", label: "Discounts" },
   { id: "cancellation", label: "Cancellation" },
@@ -44,6 +50,8 @@ export function AdvancedSoftwareControls() {
   const [retentionDays, setRetentionDays] = useState<string>("180");
   const [gstRate, setGstRate] = useState("0");
   const [gstAfterDiscount, setGstAfterDiscount] = useState(true);
+  const [childWithSeatRate, setChildWithSeatRate] = useState("100");
+  const [childWithoutSeatRate, setChildWithoutSeatRate] = useState("50");
   const [commissionType, setCommissionType] = useState<"PERCENTAGE" | "FIXED">(
     "PERCENTAGE",
   );
@@ -75,6 +83,16 @@ export function AdvancedSoftwareControls() {
           }
           setGstRate(String(finRes.settings.gstRate ?? "0"));
           setGstAfterDiscount(finRes.settings.gstAfterDiscount ?? true);
+          if (typeof finRes.settings.childWithSeatRatePercent === "number") {
+            setChildWithSeatRate(
+              String(finRes.settings.childWithSeatRatePercent),
+            );
+          }
+          if (typeof finRes.settings.childWithoutSeatRatePercent === "number") {
+            setChildWithoutSeatRate(
+              String(finRes.settings.childWithoutSeatRatePercent),
+            );
+          }
           setCommissionType(
             finRes.settings.commissionType === "FIXED" ? "FIXED" : "PERCENTAGE",
           );
@@ -113,11 +131,24 @@ export function AdvancedSoftwareControls() {
     setSavedNotice("");
 
     const gst = Number(gstRate);
+    const withSeat = Number(childWithSeatRate);
+    const withoutSeat = Number(childWithoutSeatRate);
     const comm = Number(commissionValue);
     const disc = Number(discountValue);
 
     if (!Number.isFinite(gst) || gst < 0 || gst > 100) {
       setError(t("GST must be between 0% and 100%."));
+      return;
+    }
+    if (
+      !Number.isFinite(withSeat) ||
+      withSeat < 0 ||
+      withSeat > 100 ||
+      !Number.isFinite(withoutSeat) ||
+      withoutSeat < 0 ||
+      withoutSeat > 100
+    ) {
+      setError(t("Child fare percentages must be between 0% and 100%."));
       return;
     }
     if (
@@ -167,6 +198,8 @@ export function AdvancedSoftwareControls() {
         commissionType,
         commissionValue: comm,
         softDeleteRetentionDays: Number(retentionDays) || 180,
+        childWithSeatRatePercent: withSeat,
+        childWithoutSeatRatePercent: withoutSeat,
         tiers: validTiers,
       });
       await saveBookingDiscountCap({
@@ -257,6 +290,56 @@ export function AdvancedSoftwareControls() {
                   <option value="365">{t("365 days (1 year)")}</option>
                 </CustomSelect>
               </label>
+            </section>
+          )}
+
+          {/* 2. Child pricing */}
+          {subTab === "childPricing" && (
+            <section>
+              <h3 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 600 }}>
+                {t("Child fare percentages")}
+              </h3>
+              <p style={{ margin: "0 0 12px", fontSize: 12.5, opacity: 0.7 }}>
+                {t(
+                  "Set what percentage of the adult fare is charged for children with a seat and children without a seat.",
+                )}
+              </p>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gap: 12,
+                }}
+              >
+                <label className="settings-field">
+                  <span>{t("Children with seat (% of adult fare)")}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={childWithSeatRate}
+                    onChange={(event) =>
+                      setChildWithSeatRate(event.target.value)
+                    }
+                    placeholder="100"
+                  />
+                </label>
+                <label className="settings-field">
+                  <span>{t("Children without seat (% of adult fare)")}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={childWithoutSeatRate}
+                    onChange={(event) =>
+                      setChildWithoutSeatRate(event.target.value)
+                    }
+                    placeholder="50"
+                  />
+                </label>
+              </div>
             </section>
           )}
 

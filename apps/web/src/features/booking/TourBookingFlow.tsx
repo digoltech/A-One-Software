@@ -133,7 +133,7 @@ function getTourDuration(
 const AGE_GROUPS = [
   {
     key: "adult" as const,
-    label: "Adults",
+    label: "Adult",
     shortLabel: "Adult",
     rangeHint: "12+ yrs",
     minAge: 12,
@@ -142,8 +142,8 @@ const AGE_GROUPS = [
   },
   {
     key: "child" as const,
-    label: "Children",
-    shortLabel: "Child",
+    label: "Children with seat",
+    shortLabel: "Child (with seat)",
     rangeHint: "5–11 yrs",
     minAge: 5,
     maxAge: 11,
@@ -151,8 +151,8 @@ const AGE_GROUPS = [
   },
   {
     key: "infant" as const,
-    label: "Below 5 yrs",
-    shortLabel: "Below 5",
+    label: "Children without seat",
+    shortLabel: "Child (no seat)",
     rangeHint: "0–4 yrs",
     minAge: 0,
     maxAge: 4,
@@ -208,9 +208,7 @@ export function TourBookingFlow({
   const [selectedPlanId, setSelectedPlanId] = useState<string>(
     () => initialDraft?.selectedPlanId ?? "",
   );
-  const [applyGst, setApplyGst] = useState(
-    () => initialDraft?.applyGst ?? false,
-  );
+  const applyGst = true;
   const [applyDiscount, setApplyDiscount] = useState(false);
   const [discountMode, setDiscountMode] = useState<
     "" | "PERCENTAGE" | "FIXED" | "COUPLE" | "COUPON"
@@ -249,6 +247,9 @@ export function TourBookingFlow({
   const [customerNameInput, setCustomerNameInput] = useState("");
   const [customerPhoneInput, setCustomerPhoneInput] = useState(
     () => initialDraft?.customerPhoneInput ?? "",
+  );
+  const [alternatePhoneInput, setAlternatePhoneInput] = useState(
+    () => initialDraft?.alternatePhoneInput ?? "",
   );
   const [returningCustomer, setReturningCustomer] =
     useState<CustomerRecord | null>(null);
@@ -422,6 +423,13 @@ export function TourBookingFlow({
 
   const phoneDigitsOnly = customerPhoneInput.replace(/\D/g, "");
   const isPhoneValid = phoneDigitsOnly.length === 10;
+  const altPhoneDigitsOnly = alternatePhoneInput.replace(/\D/g, "");
+  const isAltPhoneSameAsPrimary =
+    altPhoneDigitsOnly.length === 10 &&
+    phoneDigitsOnly.length === 10 &&
+    altPhoneDigitsOnly === phoneDigitsOnly;
+  const isAltPhoneValid =
+    altPhoneDigitsOnly.length === 10 && !isAltPhoneSameAsPrimary;
 
   useEffect(() => {
     if (step !== 1 || phoneDigitsOnly.length < 10) {
@@ -518,6 +526,7 @@ export function TourBookingFlow({
       ageCounts,
       selectedPlanId,
       customerPhoneInput,
+      alternatePhoneInput,
       pickupPoint,
       specialNote,
       travellerNames,
@@ -534,6 +543,7 @@ export function TourBookingFlow({
     ageCounts,
     selectedPlanId,
     customerPhoneInput,
+    alternatePhoneInput,
     pickupPoint,
     specialNote,
     travellerNames,
@@ -604,7 +614,17 @@ export function TourBookingFlow({
       (phoneDigitsOnly.length === 0 || phoneDigitsOnly.length !== 10) &&
       (!primaryPhone || !/^\+?\d{10,12}$/.test(primaryPhone))
     ) {
-      setError("Enter a valid 10-digit phone number for the customer.");
+      setError("Enter a valid 10-digit primary phone number for the customer.");
+      return;
+    }
+    if (quantity > 0 && altPhoneDigitsOnly.length !== 10) {
+      setError("Enter a valid 10-digit second (alternate) phone number.");
+      return;
+    }
+    if (quantity > 0 && isAltPhoneSameAsPrimary) {
+      setError(
+        "The second phone number must be different from the primary phone number.",
+      );
       return;
     }
     const invalidCoPhone = passengers.slice(1).some((p) => {
@@ -768,11 +788,28 @@ export function TourBookingFlow({
     []
   ).filter((price) => price.kind === "DISCOUNT");
 
+  const childWithSeatRate =
+    typeof availability?.pricing.childWithSeatRatePercent === "number"
+      ? availability.pricing.childWithSeatRatePercent
+      : 100;
+  const childWithoutSeatRate =
+    typeof availability?.pricing.childWithoutSeatRatePercent === "number"
+      ? availability.pricing.childWithoutSeatRatePercent
+      : 50;
+
   function calculatePlanTotals(planFare: number) {
+    const childWithSeatFare = Math.round(planFare * childWithSeatRate) / 100;
+    const childWithoutSeatFare =
+      Math.round(planFare * childWithoutSeatRate) / 100;
     const fares = passengerSlots.map((slot) =>
-      slot.key === "infant" ? 0 : planFare,
+      slot.key === "infant"
+        ? childWithoutSeatFare
+        : slot.key === "child"
+          ? childWithSeatFare
+          : planFare,
     );
-    const gross = fares.reduce((sum, fare) => sum + fare, 0);
+    const gross =
+      Math.round(fares.reduce((sum, fare) => sum + fare, 0) * 100) / 100;
     const matchedCoupon = appliedCoupon
       ? tripDiscounts.find(
           (price) =>
@@ -786,24 +823,15 @@ export function TourBookingFlow({
     const activeDiscounts = matchedCoupon
       ? [matchedCoupon]
       : tripDiscounts.filter(
-          (price) =>
-            price.audience === "CHILD" ||
-            (applyCoupleRule && price.audience === "COUPLE"),
+          (price) => applyCoupleRule && price.audience === "COUPLE",
         );
-    const adultFares = fares.filter((_, index) => {
-      if (passengerSlots[index]?.key === "infant") return false;
-      const enteredAge = passengers[index]?.age;
-      const resolvedAge =
-        typeof enteredAge === "number" && !Number.isNaN(enteredAge)
-          ? enteredAge
-          : (passengerSlots[index]?.defaultAge ?? 28);
-      return resolvedAge > 12;
-    });
+    const adultFares = fares.filter(
+      (_, index) => passengerSlots[index]?.key === "adult",
+    );
     const couplePairs: number[] = [];
     for (let i = 0; i + 1 < adultFares.length; i += 2) {
       couplePairs.push(adultFares[i] + adultFares[i + 1]);
     }
-    let rawChildDiscount = 0;
     const rawPkgDiscount =
       Math.round(
         activeDiscounts.reduce((sum, price) => {
@@ -812,22 +840,11 @@ export function TourBookingFlow({
               ? gross > 0
                 ? couplePairs
                 : []
-              : price.audience === "CHILD"
-                ? fares.filter((_, index) => {
-                    if (passengerSlots[index]?.key === "infant") return false;
-                    const enteredAge = passengers[index]?.age;
-                    const resolvedAge =
-                      typeof enteredAge === "number" &&
-                      !Number.isNaN(enteredAge)
-                        ? enteredAge
-                        : (passengerSlots[index]?.defaultAge ?? 28);
-                    return resolvedAge >= 5 && resolvedAge <= 12;
-                  })
-                : price.audience === "CUSTOM"
-                  ? gross > 0
-                    ? [gross]
-                    : []
-                  : [];
+              : price.audience === "CUSTOM"
+                ? gross > 0
+                  ? [gross]
+                  : []
+                : [];
           const discountForRule = eligibleFares.reduce(
             (acc, fare) =>
               acc +
@@ -836,21 +853,14 @@ export function TourBookingFlow({
                 : Number(price.amount)),
             0,
           );
-          if (price.audience === "CHILD") {
-            rawChildDiscount += discountForRule;
-          }
           return sum + discountForRule;
         }, 0) * 100,
       ) / 100;
     const pkgDiscount = Math.min(gross, rawPkgDiscount);
-    const childDiscount = Math.min(
-      pkgDiscount,
-      Math.round(rawChildDiscount * 100) / 100,
-    );
     return {
       gross,
       pkgDiscount,
-      childDiscount,
+      childDiscount: 0,
       net: Math.max(0, Math.round((gross - pkgDiscount) * 100) / 100),
     };
   }
@@ -858,9 +868,6 @@ export function TourBookingFlow({
   const customCoupons = tripDiscounts.filter(
     (price) => price.audience === "CUSTOM" && price.label?.trim(),
   );
-  const childDiscountRule = !appliedCoupon
-    ? tripDiscounts.find((price) => price.audience === "CHILD")
-    : undefined;
   const coupleDiscountRule = tripDiscounts.find(
     (price) => price.audience === "COUPLE",
   );
@@ -874,17 +881,17 @@ export function TourBookingFlow({
     0,
     Math.round((configuredDiscount - childDiscount) * 100) / 100,
   );
-  const childGross = ageCounts.child * selectedPlanUnitFare;
+  const childWithSeatUnitFare =
+    Math.round(selectedPlanUnitFare * childWithSeatRate) / 100;
+  const childWithoutSeatUnitFare =
+    Math.round(selectedPlanUnitFare * childWithoutSeatRate) / 100;
+  const childGross = ageCounts.child * childWithSeatUnitFare;
   const childNet = Math.max(
     0,
     Math.round((childGross - childDiscount) * 100) / 100,
   );
-  const childDiscountOffLabel =
-    childDiscount > 0 && childDiscountRule
-      ? childDiscountRule.amountType === "PERCENTAGE"
-        ? `${Number(childDiscountRule.amount)}% off`
-        : `₹${childDiscount.toLocaleString("en-IN")} off`
-      : "";
+  const childWithoutSeatTotal =
+    Math.round(ageCounts.infant * childWithoutSeatUnitFare * 100) / 100;
 
   const discountType: "FIXED" | "PERCENTAGE" =
     discountMode === "FIXED" ? "FIXED" : "PERCENTAGE";
@@ -943,7 +950,7 @@ export function TourBookingFlow({
       : 0;
   const totalDiscount = configuredDiscount + discount;
   const configuredTaxRate = Number(availability?.pricing.taxRate ?? 0);
-  const taxRate = applyGst ? configuredTaxRate : 0;
+  const taxRate = configuredTaxRate;
   const taxableFare =
     availability?.pricing.gstAfterDiscount === false
       ? base
@@ -1109,6 +1116,7 @@ export function TourBookingFlow({
       ageCounts,
       selectedPlanId,
       customerPhoneInput,
+      alternatePhoneInput,
       pickupPoint,
       specialNote,
       travellerNames,
@@ -1178,6 +1186,8 @@ export function TourBookingFlow({
       (phoneDigitsOnly.length >= 10 ? `+91${phoneDigitsOnly.slice(-10)}` : "")
     ).replace(/[ ()-]/g, "");
     const phoneMissing = !/^\+?\d{7,15}$/.test(cleanPrimaryPhone);
+    const altPhoneMissing =
+      altPhoneDigitsOnly.length !== 10 || isAltPhoneSameAsPrimary;
     const primaryName =
       travellerNames[0]?.trim() ||
       [passengers[0]?.firstName, passengers[0]?.lastName]
@@ -1195,9 +1205,14 @@ export function TourBookingFlow({
       primaryPassenger.age < primarySlot.minAge ||
       primaryPassenger.age > primarySlot.maxAge;
 
-    if (phoneMissing || missingName || invalidAge) {
+    if (phoneMissing || altPhoneMissing || missingName || invalidAge) {
       const parts = [
-        phoneMissing ? "customer phone" : null,
+        phoneMissing ? "primary phone" : null,
+        altPhoneMissing
+          ? isAltPhoneSameAsPrimary
+            ? "a different second phone number"
+            : "second phone number"
+          : null,
         missingName ? "traveller names" : null,
         invalidAge ? "valid traveller ages" : null,
       ].filter(Boolean);
@@ -1263,6 +1278,9 @@ export function TourBookingFlow({
           ? { customerName: customerNameInput.trim() }
           : {}),
         ...(cleanPrimaryPhone ? { customerPhone: cleanPrimaryPhone } : {}),
+        ...(altPhoneDigitsOnly.length === 10
+          ? { alternatePhone: `+91${altPhoneDigitsOnly}` }
+          : {}),
         ...(!appliedCoupon && applyDiscount && discountMode === "COUPLE"
           ? { applyCoupleDiscount: true }
           : {}),
@@ -1281,6 +1299,12 @@ export function TourBookingFlow({
             const slot = passengerSlots[index] ?? AGE_GROUPS[0];
             const seatName =
               slot.key === "infant" ? undefined : selectedSeats[seatedCursor++];
+            const seatType =
+              slot.key === "infant"
+                ? ("CHILD_WITHOUT_SEAT" as const)
+                : slot.key === "child"
+                  ? ("CHILD_WITH_SEAT" as const)
+                  : ("ADULT" as const);
             return {
               firstName:
                 p.firstName?.trim() ||
@@ -1302,6 +1326,7 @@ export function TourBookingFlow({
               documentType: p.documentType || undefined,
               documentReference: p.documentReference?.trim() || undefined,
               ...(seatName ? { seatName } : {}),
+              seatType,
               categoryPriceId: categories.length ? selectedPlan?.id : undefined,
             };
           });
@@ -1845,7 +1870,7 @@ export function TourBookingFlow({
                   <span>
                     {seatQuantity} {seatQuantity === 1 ? "seat" : "seats"} held
                     {ageCounts.infant > 0
-                      ? ` + ${ageCounts.infant} below 5 yrs (no seat)`
+                      ? ` + ${ageCounts.infant} child without seat`
                       : ""}{" "}
                     for 10 minutes · Time left{" "}
                     <strong role="timer" aria-live="off">
@@ -1856,8 +1881,8 @@ export function TourBookingFlow({
                 ) : (
                   <span>
                     {seatQuantity > 0
-                      ? `${seatQuantity} ${seatQuantity === 1 ? "seat" : "seats"} selected${ageCounts.infant > 0 ? ` + ${ageCounts.infant} below 5 yrs (no seat)` : ""} — held for 10 minutes once you continue`
-                      : "Add at least one Adult or Child to reserve seats"}
+                      ? `${seatQuantity} ${seatQuantity === 1 ? "seat" : "seats"} selected${ageCounts.infant > 0 ? ` + ${ageCounts.infant} child without seat` : ""} — held for 10 minutes once you continue`
+                      : "Add at least one Adult or Child with seat to reserve seats"}
                     {availablePlaces != null
                       ? ` · ${availablePlaces} left`
                       : ""}
@@ -1881,7 +1906,13 @@ export function TourBookingFlow({
                       <div className="places-age-card" key={group.key}>
                         <div className="places-age-card-head">
                           <strong>{group.label}</strong>
-                          <span>{group.rangeHint}</span>
+                          <span>
+                            {group.key === "child"
+                              ? `With seat · ${childWithSeatRate}%`
+                              : group.key === "infant"
+                                ? `No seat · ${childWithoutSeatRate}%`
+                                : "12+ yrs · 100%"}
+                          </span>
                         </div>
                         <div
                           className="places-counter"
@@ -2488,31 +2519,29 @@ export function TourBookingFlow({
                     {selectedPlan && ageCounts.child > 0 && (
                       <div className="places-summary-line">
                         <span>
-                          Child ({ageCounts.child} ×{" "}
+                          Children with seat ({ageCounts.child} ×{" "}
                           <strong style={{ fontWeight: 600 }}>
                             ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
                           </strong>
-                          )
-                          {childDiscount > 0 && (
-                            <small
-                              style={{
-                                marginLeft: 6,
-                                fontSize: 11,
-                                fontWeight: 600,
-                                color: "#15803d",
-                              }}
-                            >
-                              {childDiscountOffLabel}
-                            </small>
-                          )}
+                          ) ({childWithSeatRate}%)
                         </span>
                         <strong>₹{childNet.toLocaleString("en-IN")}</strong>
                       </div>
                     )}
-                    {ageCounts.infant > 0 && (
-                      <div className="places-summary-line is-saving">
-                        <span>Below 5 yrs ({ageCounts.infant} · no seat)</span>
-                        <strong>Free</strong>
+                    {selectedPlan && ageCounts.infant > 0 && (
+                      <div className="places-summary-line">
+                        <span>
+                          Children without seat ({ageCounts.infant} ×{" "}
+                          <strong style={{ fontWeight: 600 }}>
+                            ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                          </strong>
+                          ) ({childWithoutSeatRate}%)
+                        </span>
+                        <strong>
+                          {childWithoutSeatTotal > 0
+                            ? `₹${childWithoutSeatTotal.toLocaleString("en-IN")}`
+                            : "Free"}
+                        </strong>
                       </div>
                     )}
                     {otherConfiguredDiscount > 0 && (
@@ -2614,7 +2643,7 @@ export function TourBookingFlow({
 
                   <div className="traveller-field-group">
                     <label htmlFor="traveller-customer-phone">
-                      Customer phone <RequiredMark required />
+                      Primary phone <RequiredMark required />
                     </label>
                     <div
                       className={cn(
@@ -2645,6 +2674,50 @@ export function TourBookingFlow({
                         </span>
                       )}
                     </div>
+                  </div>
+                </div>
+
+                <div className="traveller-two-col">
+                  <div className="traveller-field-group">
+                    <label htmlFor="traveller-alternate-phone">
+                      Alternate phone <RequiredMark required />
+                    </label>
+                    <div
+                      className={cn(
+                        "traveller-phone-box",
+                        isAltPhoneValid && "is-valid",
+                      )}
+                    >
+                      <span className="traveller-phone-prefix">+91</span>
+                      <input
+                        id="traveller-alternate-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                        autoComplete="tel-national"
+                        placeholder="Second 10-digit number"
+                        value={alternatePhoneInput}
+                        onChange={(e) =>
+                          setAlternatePhoneInput(
+                            e.target.value.replace(/\D/g, "").slice(0, 10),
+                          )
+                        }
+                      />
+                      {isAltPhoneValid && (
+                        <span
+                          className="traveller-phone-check"
+                          aria-hidden="true"
+                        >
+                          <Check size={15} strokeWidth={2.6} />
+                        </span>
+                      )}
+                    </div>
+                    {isAltPhoneSameAsPrimary && (
+                      <small style={{ color: "#b91c1c", fontSize: 12 }}>
+                        Enter a different phone number from the primary phone.
+                      </small>
+                    )}
                   </div>
                 </div>
 
@@ -2772,7 +2845,12 @@ export function TourBookingFlow({
                           <label htmlFor={ageFieldId}>
                             Age{" "}
                             <span className="traveller-optional-text">
-                              ({slot.rangeHint}
+                              (
+                              {slot.key === "child"
+                                ? `With seat · ${childWithSeatRate}%`
+                                : slot.key === "infant"
+                                  ? `No seat · ${childWithoutSeatRate}%`
+                                  : `${slot.rangeHint} · 100%`}
                               {index > 0 ? ", optional" : ""})
                             </span>
                             {index === 0 && <RequiredMark required />}
@@ -3077,31 +3155,29 @@ export function TourBookingFlow({
                 {selectedPlan && ageCounts.child > 0 && (
                   <div className="places-summary-line">
                     <span>
-                      Child ({ageCounts.child} ×{" "}
+                      Children with seat ({ageCounts.child} ×{" "}
                       <strong style={{ fontWeight: 600 }}>
                         ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
                       </strong>
-                      )
-                      {childDiscount > 0 && (
-                        <small
-                          style={{
-                            marginLeft: 6,
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: "#15803d",
-                          }}
-                        >
-                          {childDiscountOffLabel}
-                        </small>
-                      )}
+                      ) ({childWithSeatRate}%)
                     </span>
                     <strong>₹{childNet.toLocaleString("en-IN")}</strong>
                   </div>
                 )}
-                {ageCounts.infant > 0 && (
-                  <div className="places-summary-line is-saving">
-                    <span>Below 5 yrs ({ageCounts.infant} · no seat)</span>
-                    <strong>Free</strong>
+                {selectedPlan && ageCounts.infant > 0 && (
+                  <div className="places-summary-line">
+                    <span>
+                      Children without seat ({ageCounts.infant} ×{" "}
+                      <strong style={{ fontWeight: 600 }}>
+                        ₹{selectedPlanUnitFare.toLocaleString("en-IN")}
+                      </strong>
+                      ) ({childWithoutSeatRate}%)
+                    </span>
+                    <strong>
+                      {childWithoutSeatTotal > 0
+                        ? `₹${childWithoutSeatTotal.toLocaleString("en-IN")}`
+                        : "Free"}
+                    </strong>
                   </div>
                 )}
 
@@ -3185,20 +3261,8 @@ export function TourBookingFlow({
 
                 {configuredTaxRate > 0 && (
                   <div className="places-summary-line review-gst-row">
-                    <label className="review-gst-toggle">
-                      <input
-                        type="checkbox"
-                        checked={applyGst}
-                        onChange={(e) => setApplyGst(e.target.checked)}
-                      />
-                      <span>
-                        GST {configuredTaxRate}%{" "}
-                        {applyGst ? "(included)" : "(optional)"}
-                      </span>
-                    </label>
-                    <strong>
-                      {applyGst ? `₹${tax.toLocaleString("en-IN")}` : "₹0"}
-                    </strong>
+                    <span>GST ({configuredTaxRate}%)</span>
+                    <strong>₹{tax.toLocaleString("en-IN")}</strong>
                   </div>
                 )}
 

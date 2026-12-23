@@ -391,13 +391,6 @@ export default function CustomersPage() {
             {total === 1 ? t("customer") : t("customers")}
           </p>
         </div>
-
-        {canManage && (
-          <Link href="/dashboard/customers/new" className="hub-add-pill">
-            <Plus size={16} aria-hidden="true" />
-            <span>{t("New customer")}</span>
-          </Link>
-        )}
       </div>
 
       <div className="customers-toolbar">
@@ -428,6 +421,13 @@ export default function CustomersPage() {
             </button>
           )}
         </div>
+
+        {canManage && (
+          <Link href="/dashboard/customers/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("New customer")}</span>
+          </Link>
+        )}
 
         <div className="customers-download-wrap" ref={downloadRef}>
           <button

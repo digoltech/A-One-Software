@@ -23,10 +23,15 @@ export function RecordOwnershipCell({
     : branchName?.trim()
       ? [branchName.trim()]
       : [agencyWide ? "Agency-wide" : "Branch unknown"];
+  const visible = branches.slice(0, 2);
+  const extraCount = branches.length - visible.length;
   return (
     <div className="record-ownership-cell">
       <span className="record-ownership-branches" title={branches.join(", ")}>
-        {branches.join(" · ")}
+        {visible.join(" · ")}
+        {extraCount > 0 && (
+          <span className="record-ownership-more">+{extraCount}</span>
+        )}
       </span>
       <small>
         {actorLabel} {addedBy?.trim() || fallbackActor}

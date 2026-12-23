@@ -405,12 +405,6 @@ export function TeamHubView() {
               <span>{t("Roles")}</span>
             </Link>
           )}
-          {canCreateMember && (
-            <Link href="/dashboard/team/new" className="hub-add-pill">
-              <Plus size={16} aria-hidden="true" />
-              <span>{t("Add member")}</span>
-            </Link>
-          )}
         </div>
       </div>
 
@@ -442,6 +436,13 @@ export function TeamHubView() {
             </button>
           )}
         </div>
+
+        {canCreateMember && (
+          <Link href="/dashboard/team/new" className="hub-add-pill">
+            <Plus size={16} aria-hidden="true" />
+            <span>{t("Add member")}</span>
+          </Link>
+        )}
 
         <div className="team-download-wrap" ref={downloadRef}>
           <button

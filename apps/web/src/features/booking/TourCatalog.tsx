@@ -919,7 +919,7 @@ export function TourCatalog({
                     />
                     <TableSortHeader
                       columnKey="seats"
-                      label="Places"
+                      label="Seats"
                       currentKey={sortKey}
                       currentDirection={sortDirection}
                       onSort={handleSort}

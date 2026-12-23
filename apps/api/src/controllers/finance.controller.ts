@@ -146,6 +146,12 @@ export const settings = (req: Request, res: Response) =>
                 .min(1)
                 .max(3650)
                 .optional(),
+              childWithSeatRatePercent: z.number().min(0).max(100).optional(),
+              childWithoutSeatRatePercent: z
+                .number()
+                .min(0)
+                .max(100)
+                .optional(),
               tiers: z.array(
                 z.object({
                   hoursBeforeDeparture: z.number().min(0),

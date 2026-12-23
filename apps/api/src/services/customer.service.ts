@@ -2,7 +2,10 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import type { AuthContext } from "../types/auth.js";
-import { isBranchScoped } from "../middleware/tenant-policy.js";
+import {
+  activeBranchScope,
+  isBranchScoped,
+} from "../middleware/tenant-policy.js";
 import { notifyAgencyActivity } from "./activity-notifications.service.js";
 import { actorAndBranchNames } from "./record-attribution.service.js";
 import { type Visibility } from "./soft-delete.service.js";
@@ -284,11 +287,12 @@ export async function listCustomers(
     }
   }
 
-  const bookingScope = isBranchScoped(context)
-    ? Prisma.sql`b."branchId" = ${context.branchId ?? "__missing__"}`
+  const viewBranchId = activeBranchScope(context);
+  const bookingScope = viewBranchId
+    ? Prisma.sql`b."branchId" = ${viewBranchId}`
     : Prisma.sql`TRUE`;
-  const customerScope = isBranchScoped(context)
-    ? Prisma.sql`c."branchId" = ${context.branchId ?? "__missing__"}`
+  const customerScope = viewBranchId
+    ? Prisma.sql`c."branchId" = ${viewBranchId}`
     : Prisma.sql`TRUE`;
 
   const visibility = query.visibility ?? "active";

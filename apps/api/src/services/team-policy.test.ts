@@ -72,13 +72,29 @@ describe("simplified team hierarchy", () => {
       expect(() => assertManagedMember(branchAdmin, target)).toThrow();
   });
   test("a branch admin can manage an agent assigned to their branch as a secondary branch", () => {
-    expect(() => assertManagedMember(branchAdmin, { ...member, branchId: "branch-b", branchIds: ["branch-b", "branch-a"] })).not.toThrow();
-    expect(() => assertManagedMember(branchAdmin, { ...member, branchId: "branch-b", branchIds: ["branch-b"] })).toThrow();
+    expect(() =>
+      assertManagedMember(branchAdmin, {
+        ...member,
+        branchId: "branch-b",
+        branchIds: ["branch-b", "branch-a"],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertManagedMember(branchAdmin, {
+        ...member,
+        branchId: "branch-b",
+        branchIds: ["branch-b"],
+      }),
+    ).toThrow();
   });
   test("a branch admin assigned to two branches can manage agents in either branch", () => {
     const manager = { ...branchAdmin, branchIds: ["branch-a", "branch-b"] };
-    expect(() => assertManagedMember(manager, { ...member, branchId: "branch-b" })).not.toThrow();
-    expect(() => assertManagedMember(manager, { ...member, branchId: "branch-c" })).toThrow();
+    expect(() =>
+      assertManagedMember(manager, { ...member, branchId: "branch-b" }),
+    ).not.toThrow();
+    expect(() =>
+      assertManagedMember(manager, { ...member, branchId: "branch-c" }),
+    ).toThrow();
   });
   test("employees cannot manage staff, and nobody can change their own access", () => {
     expect(() => assertTeamManager(employee)).toThrow();
@@ -104,21 +120,33 @@ describe("simplified team hierarchy", () => {
       assertAssignableRole(owner, role("SUPER_ADMIN"), "agency-a"),
     ).toThrow();
     expect(() =>
-      assertAssignableRole(
-        branchAdmin,
-        { code: "CUSTOM", isSystem: false },
-      ),
+      assertAssignableRole(branchAdmin, { code: "CUSTOM", isSystem: false }),
     ).toThrow();
   });
-  test("employees have operational permissions without staff or agency controls", () => {
+  test("only main admins can create or modify tours, buses, drivers, routes, and operators", () => {
     expect(standardRoleNames.AGENT).toBe("Employee");
-    expect(standardRolePermissions.AGENT).toContain("trip:create");
+    expect(standardRolePermissions.AGENT).toContain("trip:read");
+    expect(standardRolePermissions.AGENT).toContain("booking:create");
+    expect(standardRolePermissions.AGENT).not.toContain("trip:create");
+    expect(standardRolePermissions.AGENT).not.toContain("bus:create");
+    expect(standardRolePermissions.AGENT).not.toContain("driver:create");
+    expect(standardRolePermissions.AGENT).not.toContain("route:create");
+    expect(standardRolePermissions.AGENT).not.toContain("route:update");
     expect(standardRolePermissions.AGENT).toContain("finance:refund");
     expect(standardRolePermissions.AGENT).not.toContain("finance:settlement");
     expect(standardRolePermissions.AGENT).not.toContain("agent:update");
-    expect(standardRolePermissions.AGENT).not.toContain("route:update");
     expect(standardRolePermissions.BRANCH_ADMIN).toContain("agent:create");
+    expect(standardRolePermissions.BRANCH_ADMIN).toContain("trip:read");
+    expect(standardRolePermissions.BRANCH_ADMIN).toContain("booking:create");
+    expect(standardRolePermissions.BRANCH_ADMIN).not.toContain("trip:create");
+    expect(standardRolePermissions.BRANCH_ADMIN).not.toContain("bus:create");
+    expect(standardRolePermissions.BRANCH_ADMIN).not.toContain("driver:create");
+    expect(standardRolePermissions.BRANCH_ADMIN).not.toContain("route:create");
     expect(standardRolePermissions.BRANCH_ADMIN).not.toContain("branch:create");
+    expect(standardRolePermissions.ADMIN).toContain("trip:create");
+    expect(standardRolePermissions.ADMIN).toContain("bus:create");
+    expect(standardRolePermissions.ADMIN).toContain("driver:create");
+    expect(standardRolePermissions.ADMIN).toContain("route:create");
   });
   test("the last active owner cannot be demoted or deactivated", async () => {
     const calls: string[] = [];

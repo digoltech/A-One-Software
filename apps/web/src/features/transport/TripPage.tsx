@@ -706,7 +706,7 @@ export function TripPage({
               formatTripShortDate(row.travelDate, formattingLocale),
             ),
           },
-          { header: "Places", values: rows.map((row) => tripPlacesLabel(row)) },
+          { header: "Seats", values: rows.map((row) => tripPlacesLabel(row)) },
           {
             header: "Status",
             values: rows.map((row) => tripStatusBadge(row).label),
@@ -1197,7 +1197,7 @@ export function TripPage({
                   },
                   {
                     id: "places",
-                    label: "Places",
+                    label: "Seats",
                     value: (row) => tripPlacesLabel(row),
                   },
                   {
@@ -1581,7 +1581,7 @@ export function TripPage({
                             className={`trips-sort-btn ${sortKey === "places" ? "is-active" : ""}`}
                             onClick={() => toggleSort("places")}
                           >
-                            <span>Places</span>
+                            <span>Seats</span>
                             {renderSortIcon("places")}
                           </button>
                         </th>

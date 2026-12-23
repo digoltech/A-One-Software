@@ -21,6 +21,7 @@ export type SavedBookingDraft = {
   ageCounts?: { adult: number; child: number; infant: number };
   selectedPlanId?: string;
   customerPhoneInput: string;
+  alternatePhoneInput?: string;
   pickupPoint: string;
   specialNote: string;
   travellerNames: Record<number, string>;

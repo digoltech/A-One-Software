@@ -1,6 +1,6 @@
 import { isTransactionConflict } from "../utils/database-conflict.js";
 import { Prisma, type DiscountType } from "@prisma/client";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
 import { canAccessTenant } from "../middleware/tenant-policy.js";
 import type { AuthContext } from "../types/auth.js";
@@ -9,6 +9,7 @@ import {
   calculateTax,
   money,
 } from "./finance-calculations.js";
+import { getChildFareRates } from "./finance.service.js";
 import { queueNotificationEvent } from "./notification-events.js";
 
 type ServiceError = Error & { statusCode?: number; code?: string };
@@ -18,6 +19,47 @@ function fail(statusCode: number, code: string, message: string): never {
   error.code = code;
   throw error;
 }
+function branchPnrPrefix(
+  branch?: { code?: string | null; name?: string | null } | null,
+): string {
+  const fromCode = (branch?.code ?? "").replace(/[^A-Za-z]/g, "").toUpperCase();
+  if (fromCode.length >= 3) return fromCode.slice(0, 3);
+  const fromName = (branch?.name ?? "").replace(/[^A-Za-z]/g, "").toUpperCase();
+  if (fromName.length >= 3) return fromName.slice(0, 3);
+  return (fromCode || fromName || "BRN").padEnd(3, "X").slice(0, 3);
+}
+
+async function generateBranchPnr(
+  tx: Prisma.TransactionClient,
+  branchId: string,
+): Promise<string> {
+  const branch = tx.branch?.findUnique
+    ? await tx.branch.findUnique({
+        where: { id: branchId },
+        select: { code: true, name: true },
+      })
+    : null;
+  const prefix = branchPnrPrefix(branch);
+  const latest = tx.booking?.findMany
+    ? await tx.booking.findMany({
+        where: { pnr: { startsWith: prefix } },
+        orderBy: { pnr: "desc" },
+        select: { pnr: true },
+        take: 50,
+      })
+    : [];
+  const pattern = new RegExp(`^${prefix}(\\d{9})$`);
+  let nextSeq = 1;
+  for (const row of latest) {
+    const match = row.pnr.match(pattern);
+    if (match) {
+      nextSeq = Number.parseInt(match[1], 10) + 1;
+      break;
+    }
+  }
+  return `${prefix}${String(nextSeq).padStart(9, "0")}`;
+}
+
 async function tour(context: AuthContext, tripId: string) {
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
@@ -69,18 +111,20 @@ async function remaining(
 }
 export async function availability(context: AuthContext, tripId: string) {
   const trip = await tour(context, tripId);
-  const [availablePlaces, settings, company, bookedRows] = await Promise.all([
-    prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity)),
-    prisma.financeSettings.findUnique({ where: { id: "default" } }),
-    prisma.companyProfile.findUnique({ where: { id: "default" } }),
-    prisma.bookingPassenger.findMany({
-      where: {
-        seatName: { not: null },
-        booking: { tripId, status: "CONFIRMED" },
-      },
-      select: { seatName: true },
-    }),
-  ]);
+  const [availablePlaces, settings, company, bookedRows, childFareRates] =
+    await Promise.all([
+      prisma.$transaction((tx) => remaining(tx, tripId, trip.capacity)),
+      prisma.financeSettings.findUnique({ where: { id: "default" } }),
+      prisma.companyProfile.findUnique({ where: { id: "default" } }),
+      prisma.bookingPassenger.findMany({
+        where: {
+          seatName: { not: null },
+          booking: { tripId, status: "CONFIRMED" },
+        },
+        select: { seatName: true },
+      }),
+      getChildFareRates(),
+    ]);
   const bookedSeats = bookedRows
     .map((r) => r.seatName)
     .filter((s): s is string => Boolean(s));
@@ -92,6 +136,8 @@ export async function availability(context: AuthContext, tripId: string) {
     pricing: {
       taxRate: Number(settings?.gstRate ?? 0),
       gstAfterDiscount: settings?.gstAfterDiscount !== false,
+      childWithSeatRatePercent: childFareRates.childWithSeatRatePercent,
+      childWithoutSeatRatePercent: childFareRates.childWithoutSeatRatePercent,
     },
     discountCap: {
       type: company?.maxDiscountType ?? "PERCENTAGE",
@@ -187,6 +233,7 @@ export type TourBookingInput = {
   applyGst?: boolean;
   customerName?: string;
   customerPhone?: string;
+  alternatePhone?: string;
   discountType?: DiscountType;
   discountValue?: number;
   applyCoupleDiscount?: boolean;
@@ -207,6 +254,7 @@ export type TourBookingInput = {
     documentType?: string;
     documentReference?: string;
     seatName?: string;
+    seatType?: "ADULT" | "CHILD_WITH_SEAT" | "CHILD_WITHOUT_SEAT";
     categoryPriceId?: string;
   }[];
 };
@@ -231,16 +279,35 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const company = await prisma.companyProfile.findUnique({
     where: { id: "default" },
   });
+  if (input.alternatePhone) {
+    const primaryDigits = (input.customerPhone ?? "")
+      .replace(/\D/g, "")
+      .slice(-10);
+    const altDigits = input.alternatePhone.replace(/\D/g, "");
+    if (altDigits.length < 10 || altDigits.length > 15) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "Enter a valid second (alternate) phone number",
+      );
+    }
+    if (primaryDigits && altDigits.slice(-10) === primaryDigits) {
+      fail(
+        400,
+        "INVALID_REQUEST",
+        "The second phone number must be different from the primary phone number",
+      );
+    }
+  }
+  const childFareRates = await getChildFareRates();
   const bookingBranchId = context.branchId ?? trip.branchId;
   if (!input.passengers.length)
     fail(400, "INVALID_REQUEST", "Add at least one traveller");
-  const seatPassengers = input.passengers.filter((p) => p.age >= 5);
+  const seatPassengers = input.passengers.filter((p) =>
+    p.seatType ? p.seatType !== "CHILD_WITHOUT_SEAT" : p.age >= 5,
+  );
   if (!seatPassengers.length)
-    fail(
-      400,
-      "INVALID_REQUEST",
-      "Add at least one traveller aged 5 years or older",
-    );
+    fail(400, "INVALID_REQUEST", "Add at least one Adult or Child with seat");
   const categories = (trip.prices ?? []).filter(
     (price) => price.kind === "PRICE" && price.busType && price.seatType,
   );
@@ -257,9 +324,22 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
       "INVALID_TOUR_CATEGORY",
       "Choose an available tour package category",
     );
-  const passengerFares = passengerCategories.map((category, index) =>
-    input.passengers[index].age < 5 ? 0 : Number(category?.amount ?? trip.fare),
-  );
+  const passengerFares = passengerCategories.map((category, index) => {
+    const passenger = input.passengers[index];
+    const adultFare = Number(category?.amount ?? trip.fare);
+    if (passenger.seatType === "CHILD_WITHOUT_SEAT") {
+      return money(
+        (adultFare * childFareRates.childWithoutSeatRatePercent) / 100,
+      );
+    }
+    if (passenger.seatType === "CHILD_WITH_SEAT") {
+      return money((adultFare * childFareRates.childWithSeatRatePercent) / 100);
+    }
+    if (passenger.seatType === "ADULT") {
+      return adultFare;
+    }
+    return passenger.age < 5 ? 0 : adultFare;
+  });
   const baseFare = money(passengerFares.reduce((sum, fare) => sum + fare, 0));
   const normalizedCoupon = input.couponCode?.trim().toLowerCase() ?? "";
   const customDiscounts = (trip.prices ?? []).filter(
@@ -281,9 +361,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           (price.audience === "CHILD" ||
             (input.applyCoupleDiscount && price.audience === "COUPLE")),
       );
-  const adultFares = passengerFares.filter(
-    (_, index) => input.passengers[index].age > 12,
-  );
+  const adultFares = passengerFares.filter((_, index) => {
+    const p = input.passengers[index];
+    return p.seatType ? p.seatType === "ADULT" : p.age > 12;
+  });
   const couplePairs: number[] = [];
   for (let i = 0; i + 1 < adultFares.length; i += 2) {
     couplePairs.push(adultFares[i] + adultFares[i + 1]);
@@ -295,11 +376,11 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
           ? couplePairs
           : []
         : price.audience === "CHILD"
-          ? passengerFares.filter(
-              (_, index) =>
-                input.passengers[index].age >= 5 &&
-                input.passengers[index].age <= 12,
-            )
+          ? passengerFares.filter((_, index) => {
+              const p = input.passengers[index];
+              if (p.seatType) return false;
+              return p.age >= 5 && p.age <= 12;
+            })
           : price.audience === "CUSTOM"
             ? baseFare > 0
               ? [baseFare]
@@ -368,7 +449,7 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
   const settings = await prisma.financeSettings.findUnique({
     where: { id: "default" },
   });
-  const taxRate = input.applyGst ? Number(settings?.gstRate ?? 0) : 0;
+  const taxRate = Number(settings?.gstRate ?? 0);
   const taxAmount = calculateTax(
     baseFare,
     discountAmount,
@@ -466,9 +547,10 @@ export async function confirm(context: AuthContext, input: TourBookingInput) {
               `Seat(s) ${taken.map((t) => t.seatName).join(", ")} are already booked`,
             );
         }
+        const pnr = await generateBranchPnr(tx, bookingBranchId);
         const created = await tx.booking.create({
           data: {
-            pnr: `A1${randomBytes(5).toString("hex").toUpperCase()}`,
+            pnr,
             idempotencyKey: input.idempotencyKey,
             holdToken: input.holdToken,
             branchId: bookingBranchId,

@@ -159,6 +159,9 @@ const passengerInputSchema = z.object({
   documentType: z.string().optional(),
   documentReference: z.string().optional(),
   seatName: z.string().trim().max(20).optional(),
+  seatType: z
+    .enum(["ADULT", "CHILD_WITH_SEAT", "CHILD_WITHOUT_SEAT"])
+    .optional(),
   categoryPriceId: id.optional(),
 });
 
@@ -168,11 +171,12 @@ const tourBookingPayload = z.object({
   idempotencyKey: z.string().uuid(),
   customerName: z.string().trim().max(160).optional(),
   customerPhone: z.string().trim().max(25).optional(),
+  alternatePhone: z.string().trim().max(25).optional(),
   discountType: z.enum(["FIXED", "PERCENTAGE"]).optional(),
   discountValue: z.number().min(0).optional(),
   applyCoupleDiscount: z.boolean().optional().default(false),
   couponCode: z.string().trim().max(80).optional(),
-  applyGst: z.boolean().optional().default(false),
+  applyGst: z.boolean().optional().default(true),
   categoryPriceId: id.optional(),
   initialPayment: z
     .object({
