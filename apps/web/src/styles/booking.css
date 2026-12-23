@@ -422,21 +422,35 @@ html:not([data-theme="dark"]) .app-shell:has(.tickets-page) .dashboard-footer {
   max-width: 100%;
   box-sizing: border-box;
 }
-.tickets-advanced-filters :is(select, input) {
-  min-height: 38px;
-  padding: 6px 10px;
+.tickets-advanced-filters :is(select, input, .custom-select-trigger) {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid #e5e0de;
-  border-radius: 9px;
+  border-radius: 12px;
   background: #ffffff;
   color: #141923;
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
+}
+.tickets-advanced-filters .custom-select-trigger:hover {
+  border-color: #d6ccc9;
+}
+.tickets-advanced-filters
+  :is(
+    select:focus-visible,
+    input:focus-visible,
+    .custom-select-trigger[aria-expanded="true"]
+  ) {
+  outline: none;
+  border-color: #d71921;
 }
 .tickets-reset-button {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid #f5d0d4;
-  border-radius: 9px;
+  border-radius: 12px;
   background: #fbe9eb;
   color: #c8102e;
   font: inherit;

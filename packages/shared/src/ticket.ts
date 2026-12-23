@@ -894,6 +894,16 @@ function renderReceiptMarkup(
 .rcpt-sign-tbl td{padding:0;font-size:10.5px;font-weight:700}
 .rcpt-sum-lbl{border:1px solid #111827;padding:6px 7px;font-weight:700;vertical-align:middle;line-height:1.25;font-size:10.5px}
 .rcpt-sum-val{border:1px solid #111827;padding:6px 7px;font-weight:700;vertical-align:middle;line-height:1.25;text-align:right;font-variant-numeric:tabular-nums;font-size:11px}
+.rcpt-rules-page{break-before:page;page-break-before:always;margin-top:16px}
+.rcpt-rules-img{display:block;width:100%;height:auto;max-height:270mm;object-fit:contain;margin:0 auto;border:0}
+.rcpt-rules-en{border:2px solid #111827;border-radius:10px;padding:18px 22px;background:#fff;color:#111827;font-family:Arial,'Noto Sans',sans-serif;box-sizing:border-box}
+.rcpt-rules-en-title{text-align:center;font-size:18px;font-weight:700;letter-spacing:0.4px;margin:0 0 12px;padding-bottom:8px;border-bottom:1.5px solid #111827}
+.rcpt-rules-en-list{width:100%;border-collapse:collapse;font-size:10.2px;line-height:1.42;margin:0}
+.rcpt-rules-en-list td{vertical-align:top;padding:0 0 5px;border:0}
+.rcpt-rules-en-list td.rcpt-rule-num{width:24px;text-align:right;padding-right:8px;white-space:nowrap;font-weight:600}
+.rcpt-rules-en-list tr{break-inside:avoid;page-break-inside:avoid}
+.rcpt-rules-en-list strong{font-weight:700}
+@media print{.rcpt-rules-page{margin-top:0}}
 ${standalone ? "" : "}"}</style>`;
 
   const renderReceiptPage = (pageIndex: number) =>
@@ -967,8 +977,56 @@ ${standalone ? "" : "}"}</style>`;
     renderReceiptPage(pageIndex),
   ).join("");
 
-  return `${styles}<div data-ticket-document>${pagesMarkup}</div>`;
+  const origin =
+    typeof globalThis !== "undefined" &&
+    typeof (globalThis as { location?: { origin?: string } }).location
+      ?.origin === "string" &&
+    (globalThis as { location?: { origin?: string } }).location!.origin !==
+      "null"
+      ? (globalThis as { location?: { origin?: string } }).location!.origin
+      : "";
+  const gujaratiRulesImg = `${origin}/rules-gujarati.jpg`;
+  const englishRules = ENGLISH_TOUR_RULES;
+  const gujaratiRulesPage = `<div data-ticket-page class="rcpt-sheet rcpt-rules-page"><img src="${e(gujaratiRulesImg)}" alt="નિયમો" class="rcpt-rules-img" /></div>`;
+  const englishRulesPage = `<div data-ticket-page class="rcpt-sheet rcpt-rules-page"><div class="rcpt-rules-en"><h2 class="rcpt-rules-en-title">-::: RULES :::-</h2><table class="rcpt-rules-en-list" role="presentation"><tbody>${englishRules
+    .map((rule, idx) => {
+      const bold = idx === 24 || idx === 25;
+      const content = bold ? `<strong>${e(rule)}</strong>` : e(rule);
+      return `<tr><td class="rcpt-rule-num">${bold ? `<strong>${idx + 1}.</strong>` : `${idx + 1}.`}</td><td>${content}</td></tr>`;
+    })
+    .join("")}</tbody></table></div></div>`;
+
+  return `${styles}<div data-ticket-document>${pagesMarkup}${gujaratiRulesPage}${englishRulesPage}</div>`;
 }
+export const ENGLISH_TOUR_RULES: string[] = [
+  "At the time of booking, Rs. 2,001/- per seat must be paid, and the remaining balance must be paid 10 days prior to the tour departure. (If the remaining balance is not paid 10 days before departure, the ticket will be cancelled.)",
+  "During the tour, tea/coffee and breakfast once daily, and meals twice daily will be provided.",
+  "Pilgrimage taxes (Yatraveri), guide fees, sightseeing entry fees, horse riding charges, porter/labour charges, etc., must be borne separately by the passengers.",
+  "Passengers must carry their own clothing bag, water bottle, Aadhaar card, and essential medicines.",
+  "In sleeper coach buses, luggage (clothing bags) must be kept inside your own seat area or placed on top of the bus. (Please carry a small bag.)",
+  "If any sightseeing spot or temple along the route is closed during the tour, the bus will not stop there. No refund of any kind will be given if a destination cannot be visited due to strikes, natural calamities, or any other reason, or if a passenger leaves the tour midway. Do not leave the group or get off the bus without informing the tour manager.",
+  "The company (travels) is not responsible for the bus or any kind of accident. The management reserves the right to make any changes to the tour itinerary/program during the tour, and every passenger must accept the same.",
+  "A sleeper coach bus will depart only if there is a minimum of 30 passengers. (If fewer passengers are booked, the tour will be conducted in a 2×2 seating mini bus.)",
+  "One seat will be allotted between two half tickets. A single half ticket must be accommodated on the passenger's lap.",
+  "If any accident occurs during the tour, the tour will be considered completed, and no refund of ticket fare of any kind will be payable.",
+  "The date-wise detailed tour program will be provided 4 days prior to departure.",
+  "Passengers must travel at their own expense to places where our bus cannot go.",
+  "If the tour is cancelled, passengers will be informed 5 days in advance. No additional compensation will be payable for the same.",
+  "If the tour is extended, an extra charge of Rs. 1,500/- per day must be paid separately.",
+  "Passengers travelling to Nepal must pay Rs. 700/- separately towards customs charges.",
+  "In case of any sudden increase in state government taxes or diesel prices, every passenger must pay the difference accordingly.",
+  "At certain locations during the tour, there may be electricity or water shortages; all passengers are requested to cooperate with the tour manager.",
+  "No refund of any kind will be given to anyone cancelling a booking within the last 5 days prior to departure.",
+  "Carrying prohibited/illegal goods on the bus is strictly not allowed. If a passenger is caught carrying prohibited items, they will be handed over to the police. Neither the tour manager nor the bus driver is responsible for this.",
+  "Night stays will be arranged in regular-grade good hotels decided by the company manager. For more than two extra passengers with a family/group, separate floor bedding will be provided in a double-bed room. Three to four passengers will be accommodated in a double-bed room. Room arrangements will be made per family/group. During the Char Dham Yatra, 3 to 4 persons will share one room.",
+  "Hotel rooms will be allotted and must be vacated strictly as per the hotel's standard check-in and check-out timings.",
+  "In cities such as Mahabaleshwar, Lonavala, Shimla, Manali, Dalhousie, Amritsar, Haridwar, Rishikesh, Delhi, Ujjain, Nashik, etc., local sightseeing must be done in small vehicles at the passengers' own expense.",
+  "En-route meals during the journey will be prepared at suitable locations such as petrol pumps, temple dhabas, gardens, etc.",
+  "If circumstances require running a 2×2 bus instead of a 3×2 bus, passengers must pay the fare difference for the 2×2 bus. The tour may be organized using buses from A-One Tourism or hired from other companies.",
+  "If any mechanical issue causes the AC to stop working during the tour, no refund of any kind will be given. AC will be kept off while the bus is parked/stationary. Furthermore, if any fault (breakdown) occurs in a sleeper coach bus, the onward journey will be arranged in a seating bus, and no refund will be given for the same.",
+  "All disputes shall be subject to Vadodara Court jurisdiction only.",
+];
+
 export function renderTicketMarkup(
   ticket: TicketDocument,
   format: TicketFormat = "standard",

@@ -8,6 +8,7 @@ import { sendPasswordResetOtp } from "./email.service.js";
 import {
   standardRoleNames,
   standardRolePermissions,
+  stripAdminOnlyTransportPermissions,
 } from "@traos/shared/team-access";
 import {
   assertAssignableRole,
@@ -69,10 +70,11 @@ export function toAuthContext(user: UserWithAccess): AuthContext {
       : user.branchId
         ? [user.branchId]
         : [],
-    permissions: [
-      ...(standardRolePermissions[user.role.code] ??
-        user.role.permissions.map(({ permission }) => permission.code)),
-    ],
+    permissions: stripAdminOnlyTransportPermissions(
+      user.role.code,
+      standardRolePermissions[user.role.code] ??
+        user.role.permissions.map(({ permission }) => permission.code),
+    ),
     onboardingCompleted: user.onboardingCompleted === true,
     walkthroughVersion: user.walkthroughVersion,
     walkthroughOutcome: user.walkthroughOutcome as

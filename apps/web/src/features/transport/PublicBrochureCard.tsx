@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Calendar, Clock, Compass, Tag, Users } from "lucide-react";
+import { ENGLISH_TOUR_RULES } from "@traos/shared/ticket";
 import type { Trip } from "../auth/services/api-client";
 
 export function PublicBrochureCard({
@@ -266,6 +267,87 @@ export function PublicBrochureCard({
       )}
 
       {actions}
+
+      <section
+        className="public-section brochure-rules-preview"
+        aria-label="Tour rules"
+        style={{ display: "grid", gap: 16, marginTop: 18 }}
+      >
+        <img
+          src="/rules-gujarati.jpg"
+          alt="નિયમો"
+          style={{
+            display: "block",
+            width: "100%",
+            height: "auto",
+            borderRadius: 10,
+            border: "1px solid #e5e7eb",
+          }}
+        />
+        <div
+          style={{
+            border: "2px solid #111827",
+            borderRadius: 10,
+            padding: "18px 22px",
+            background: "#ffffff",
+            color: "#111827",
+          }}
+        >
+          <h2
+            style={{
+              textAlign: "center",
+              fontSize: 18,
+              fontWeight: 700,
+              letterSpacing: "0.4px",
+              margin: "0 0 12px",
+              paddingBottom: 8,
+              borderBottom: "1.5px solid #111827",
+            }}
+          >
+            -::: RULES :::-
+          </h2>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              fontSize: 12,
+              lineHeight: 1.48,
+            }}
+            role="presentation"
+          >
+            <tbody>
+              {ENGLISH_TOUR_RULES.map((rule, idx) => {
+                const bold = idx === 24 || idx === 25;
+                return (
+                  <tr key={idx}>
+                    <td
+                      style={{
+                        width: 28,
+                        textAlign: "right",
+                        padding: "0 8px 6px 0",
+                        verticalAlign: "top",
+                        whiteSpace: "nowrap",
+                        fontWeight: bold ? 700 : 600,
+                      }}
+                    >
+                      {idx + 1}.
+                    </td>
+                    <td
+                      style={{
+                        verticalAlign: "top",
+                        padding: "0 0 6px",
+                        fontWeight: bold ? 700 : 400,
+                      }}
+                    >
+                      {rule}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </article>
   );
 }

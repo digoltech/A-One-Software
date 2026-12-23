@@ -10,6 +10,8 @@ import {
   Ban,
   BedDouble,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Info,
   MapPin,
@@ -305,6 +307,7 @@ export function TourBookingFlow({
   const [paymentMethod, setPaymentMethod] = useState<
     "CASH" | "BANK_TRANSFER" | "CARD" | "UPI" | "OTHER"
   >("UPI");
+  const [paymentSlide, setPaymentSlide] = useState<0 | 1>(0);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentDate, setPaymentDate] = useState(() =>
@@ -3475,6 +3478,7 @@ export function TourBookingFlow({
                         [
                           { id: "CASH", label: "Cash" },
                           { id: "UPI", label: "UPI" },
+                          { id: "BANK_TRANSFER", label: "Bank" },
                           { id: "CARD", label: "Card" },
                         ] as const
                       ).map(({ id: methodId, label }) => {
@@ -3492,6 +3496,12 @@ export function TourBookingFlow({
                             )}
                             onClick={() => {
                               setPaymentMethod(methodId);
+                              setPaymentSlide(
+                                methodId === "BANK_TRANSFER" ||
+                                  methodId === "CARD"
+                                  ? 1
+                                  : 0,
+                              );
                               if (paymentMode === "LATER") {
                                 setPaymentMode("FULL");
                               }
@@ -3603,9 +3613,11 @@ export function TourBookingFlow({
                             <label htmlFor="payment-ref-input">
                               {paymentMethod === "UPI"
                                 ? "UPI reference number"
-                                : paymentMethod === "CARD"
-                                  ? "Card reference number"
-                                  : "Receipt reference"}
+                                : paymentMethod === "BANK_TRANSFER"
+                                  ? "Bank reference / UTR number"
+                                  : paymentMethod === "CARD"
+                                    ? "Card reference number"
+                                    : "Receipt reference"}
                             </label>
                             <input
                               id="payment-ref-input"
@@ -3613,9 +3625,11 @@ export function TourBookingFlow({
                               placeholder={
                                 paymentMethod === "UPI"
                                   ? "e.g. 4128 9930 1127"
-                                  : paymentMethod === "CARD"
-                                    ? "Auth code / Last 4 digits"
-                                    : "Receipt #"
+                                  : paymentMethod === "BANK_TRANSFER"
+                                    ? "e.g. UTR / NEFT / IMPS reference"
+                                    : paymentMethod === "CARD"
+                                      ? "Auth code / Last 4 digits"
+                                      : "Receipt #"
                               }
                               value={paymentReference}
                               onChange={(e) =>
@@ -3676,6 +3690,131 @@ export function TourBookingFlow({
             </div>
 
             <aside className="places-summary-card" aria-label="Payment summary">
+              <div className="payment-info-slider">
+                <div
+                  className="payment-info-tabs"
+                  role="tablist"
+                  aria-label="Payment details"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={paymentSlide === 0}
+                    className={cn(
+                      "payment-info-tab",
+                      paymentSlide === 0 && "is-active",
+                    )}
+                    onClick={() => setPaymentSlide(0)}
+                  >
+                    QR Code
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={paymentSlide === 1}
+                    className={cn(
+                      "payment-info-tab",
+                      paymentSlide === 1 && "is-active",
+                    )}
+                    onClick={() => setPaymentSlide(1)}
+                  >
+                    Bank Details
+                  </button>
+                </div>
+
+                <div className="payment-info-viewport">
+                  <div
+                    className="payment-info-track"
+                    style={{
+                      transform: `translateX(-${paymentSlide * 100}%)`,
+                    }}
+                  >
+                    <div className="payment-info-slide">
+                      <img
+                        src="/payment-qr.png"
+                        alt="A One Tourism Paytm UPI QR Code"
+                        className="payment-qr-preview"
+                      />
+                    </div>
+                    <div className="payment-info-slide">
+                      <div className="payment-bank-box">
+                        <div className="payment-bank-header">
+                          <div className="payment-bank-title">Bank Details</div>
+                          <img
+                            src="/receipt-qr.png"
+                            alt="Bank payment QR code"
+                            className="payment-bank-qr"
+                          />
+                        </div>
+                        <div className="payment-bank-row">
+                          <span>Bank</span>
+                          <strong>HDFC BANK</strong>
+                        </div>
+                        <div className="payment-bank-row">
+                          <span>Branch</span>
+                          <strong>CHHANI</strong>
+                        </div>
+                        <div className="payment-bank-row">
+                          <span>Bank A/c No.</span>
+                          <strong>50200120118861</strong>
+                        </div>
+                        <div className="payment-bank-row">
+                          <span>IFSC No.</span>
+                          <strong>HDFC0009194</strong>
+                        </div>
+                        <div className="payment-bank-row">
+                          <span>GSTIN</span>
+                          <strong>24ESZPS950Q1Z5</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="payment-info-nav">
+                  <button
+                    type="button"
+                    className="payment-info-arrow"
+                    aria-label="Previous slide"
+                    onClick={() =>
+                      setPaymentSlide((current) => (current === 0 ? 1 : 0))
+                    }
+                  >
+                    <ChevronLeft size={15} aria-hidden="true" />
+                  </button>
+                  <div className="payment-info-dots" aria-hidden="true">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className={cn(
+                        "payment-info-dot",
+                        paymentSlide === 0 && "is-active",
+                      )}
+                      onClick={() => setPaymentSlide(0)}
+                    />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className={cn(
+                        "payment-info-dot",
+                        paymentSlide === 1 && "is-active",
+                      )}
+                      onClick={() => setPaymentSlide(1)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="payment-info-arrow"
+                    aria-label="Next slide"
+                    onClick={() =>
+                      setPaymentSlide((current) => (current === 0 ? 1 : 0))
+                    }
+                  >
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
               <div className="payment-summary-head">
                 <span>Payable</span>
                 <strong>₹{total.toLocaleString("en-IN")}</strong>

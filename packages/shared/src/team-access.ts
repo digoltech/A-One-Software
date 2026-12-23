@@ -34,7 +34,7 @@ const branchOperations = [
   "finance:cancel",
 ];
 
-const adminTransportOperations = [
+export const adminOnlyTransportPermissions = [
   "bus:create",
   "bus:update",
   "bus:delete",
@@ -54,9 +54,23 @@ const adminTransportOperations = [
   "trip:update",
   "trip:delete",
   "trip:cancel",
-];
+] as const;
 
-const adminOperations = [...branchOperations, ...adminTransportOperations];
+const adminOnlyTransportPermissionSet = new Set<string>(
+  adminOnlyTransportPermissions,
+);
+
+const adminOperations = [...branchOperations, ...adminOnlyTransportPermissions];
+
+export function stripAdminOnlyTransportPermissions(
+  roleCode: string | undefined,
+  permissions: readonly string[],
+): string[] {
+  if (isAgencyOwner(roleCode)) return [...permissions];
+  return permissions.filter(
+    (code) => !adminOnlyTransportPermissionSet.has(code),
+  );
+}
 
 export const standardRolePermissions: Record<string, readonly string[]> = {
   AGENT: branchOperations,

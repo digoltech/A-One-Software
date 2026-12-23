@@ -15,6 +15,8 @@ import {
 import { Translate } from "../../i18n/Translate";
 import { TableSkeleton } from "../../ui/Skeleton";
 import { useTranslations } from "../../i18n/LocaleProvider";
+import { PaymentInfoSlider } from "../booking/PaymentInfoSlider";
+import { PaymentMethodLogo } from "../booking/PaymentMethodLogo";
 import { useFormattingLocale } from "../../i18n/format-client";
 import { downloadTable, type ExportFormat } from "../../ui/table-export";
 import { fetchAllPages } from "../../ui/fetch-all-pages";
@@ -989,7 +991,7 @@ export function FinancePaymentsPanel({
           }}
         >
           <form
-            className="finance-modal-card"
+            className="finance-modal-card is-wide"
             role="dialog"
             aria-modal="true"
             aria-labelledby="take-payment-title"
@@ -1015,79 +1017,113 @@ export function FinancePaymentsPanel({
               </button>
             </div>
 
-            <div className="finance-modal-field">
-              <span>
-                <Translate text="Amount (₹)" /> ({t("Due")}:{" "}
-                {formatInr(activeRow.balance)})
-              </span>
-              <input
-                type="number"
-                min="0.01"
-                max={activeRow.balance}
-                step="0.01"
-                required
-                value={payAmount}
-                onChange={(event) => setPayAmount(event.target.value)}
-              />
-            </div>
+            <div className="finance-modal-split">
+              <div className="finance-modal-left">
+                <div className="finance-modal-field">
+                  <span>
+                    <Translate text="Payment method" />
+                  </span>
+                  <div className="finance-method-grid">
+                    {TAKE_PAYMENT_METHODS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`finance-method-tile ${payMethod === item.id ? "is-active" : ""}`}
+                        onClick={() => setPayMethod(item.id)}
+                      >
+                        <PaymentMethodLogo method={item.id} />
+                        <span>
+                          <Translate text={item.label} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="finance-modal-field">
-              <span>
-                <Translate text="Payment method" />
-              </span>
-              <div className="finance-method-pills">
-                {TAKE_PAYMENT_METHODS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`finance-method-pill ${payMethod === item.id ? "is-active" : ""}`}
-                    onClick={() => setPayMethod(item.id)}
-                  >
-                    <Translate text={item.label} />
-                  </button>
-                ))}
-              </div>
-            </div>
+                <div className="finance-modal-field">
+                  <span>
+                    <Translate text="Amount (₹)" /> ({t("Due")}:{" "}
+                    {formatInr(activeRow.balance)})
+                  </span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    max={activeRow.balance}
+                    step="0.01"
+                    required
+                    value={payAmount}
+                    onChange={(event) => setPayAmount(event.target.value)}
+                  />
+                  {(() => {
+                    const entered = Number(payAmount);
+                    const remaining =
+                      Number.isFinite(entered) && entered >= 0
+                        ? Math.max(
+                            0,
+                            Math.round((activeRow.balance - entered) * 100) /
+                              100,
+                          )
+                        : activeRow.balance;
+                    const settled = remaining === 0;
+                    return (
+                      <small
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: settled ? "#15803d" : "#b45309",
+                        }}
+                      >
+                        <Translate text="Remains" />: {formatInr(remaining)}
+                      </small>
+                    );
+                  })()}
+                </div>
 
-            <div className="finance-modal-field">
-              <span>
-                <Translate text="Reference / UTR (optional)" />
-              </span>
-              <input
-                type="text"
-                maxLength={180}
-                value={payReference}
-                onChange={(event) => setPayReference(event.target.value)}
-                placeholder={t("UTR / receipt / ref no.")}
-              />
-            </div>
+                <div className="finance-modal-field">
+                  <span>
+                    <Translate text="Reference / UTR (optional)" />
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={180}
+                    value={payReference}
+                    onChange={(event) => setPayReference(event.target.value)}
+                    placeholder={t("UTR / receipt / ref no.")}
+                  />
+                </div>
 
-            {payError && (
-              <div className="state-message state-error" role="alert">
-                {payError}
-              </div>
-            )}
-
-            <div className="finance-modal-actions">
-              <button
-                type="button"
-                className="finance-secondary-pill"
-                disabled={savingPayment}
-                onClick={() => setActiveRow(null)}
-              >
-                <Translate text="Cancel" />
-              </button>
-              <button
-                type="submit"
-                className="finance-primary-pill"
-                disabled={savingPayment}
-              >
-                {savingPayment ? (
-                  <Translate text="Saving…" />
-                ) : (
-                  <Translate text="Save payment" />
+                {payError && (
+                  <div className="state-message state-error" role="alert">
+                    {payError}
+                  </div>
                 )}
-              </button>
+
+                <div className="finance-modal-actions">
+                  <button
+                    type="button"
+                    className="finance-secondary-pill"
+                    disabled={savingPayment}
+                    onClick={() => setActiveRow(null)}
+                  >
+                    <Translate text="Cancel" />
+                  </button>
+                  <button
+                    type="submit"
+                    className="finance-primary-pill"
+                    disabled={savingPayment}
+                  >
+                    {savingPayment ? (
+                      <Translate text="Saving…" />
+                    ) : (
+                      <Translate text="Save payment" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="finance-modal-right">
+                <PaymentInfoSlider method={payMethod} compact />
+              </div>
             </div>
           </form>
         </div>
