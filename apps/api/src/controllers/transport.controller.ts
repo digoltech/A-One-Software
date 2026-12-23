@@ -23,16 +23,6 @@ const operatorPhone = z
     (value) => value.replace(/\D/g, "").length >= 7,
     "Enter a valid phone number",
   );
-const optionalOperatorPhone = z
-  .string()
-  .trim()
-  .max(30)
-  .refine(
-    (value) =>
-      !value ||
-      (/^[+()\d\s.-]+$/.test(value) && value.replace(/\D/g, "").length >= 7),
-    "Enter a valid phone number",
-  );
 const operatorWebsite = z
   .string()
   .trim()
@@ -263,7 +253,7 @@ export const createOperatorController = created(async (r) =>
         name: z.string().trim().min(1).max(160),
         contactPhone: operatorPhone,
         contactPerson: z.string().trim().max(120).optional(),
-        alternatePhone: optionalOperatorPhone.optional(),
+        alternatePhone: operatorPhone,
         email: z.email().optional().or(z.literal("")),
         address: z.string().trim().max(500).optional(),
         gstin: z.string().trim().max(15).optional(),
@@ -288,7 +278,7 @@ export const updateOperatorController = wrap(async (r) =>
         name: z.string().trim().min(1).max(160),
         contactPhone: operatorPhone,
         contactPerson: z.string().trim().max(120),
-        alternatePhone: optionalOperatorPhone,
+        alternatePhone: operatorPhone,
         email: z.email().or(z.literal("")),
         address: z.string().trim().max(500),
         gstin: z.string().trim().max(15),
